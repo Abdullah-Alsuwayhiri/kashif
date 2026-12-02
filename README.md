@@ -235,6 +235,6 @@ endorsed by MITRE, the DeTT&CT authors, SigmaHQ or the Center for Threat-Informe
 
 **Abdullah Alsuwayhiri** – Detection Engineering · Threat Hunting
 
-[LinkedIn](https://www.linkedin.com/in/YOUR-LINKEDIN) · [GitHub](https://github.com/abdullah-alsuwayhiri)
+[LinkedIn](https://www.linkedin.com/in/abdullah-alsuwayhiri/) · [GitHub](https://github.com/abdullah-alsuwayhiri)
 
 If Kashif helps your team, a star or a note about how you use it is very welcome.
