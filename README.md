@@ -87,14 +87,45 @@ guided input, checks, versioning, matrices and the report. See [docs/architectur
 
 ## Quick start
 
-Needs Docker with Compose v2.
+Needs Docker with Compose v2. Windows needs Docker Desktop (it sets up WSL 2 itself); nothing else to install.
+Docker Desktop needs a paid subscription in larger companies (more than 250 employees or USD 10 million revenue).
+
+**Download the compose file** (into an empty folder):
 
 ```bash
+# Linux
 curl -fsSLO https://github.com/abdullah-alsuwayhiri/kashif/releases/latest/download/docker-compose.yml
+```
+```powershell
+# Windows PowerShell
+curl.exe -fsSLO https://github.com/abdullah-alsuwayhiri/kashif/releases/latest/download/docker-compose.yml
+```
+
+**Option 1 – Use it on this machine** (Linux and Windows):
+
+```bash
 docker compose up -d
 ```
 
-Open **http://127.0.0.1:8000/**. That is the Lite edition; for Full use `docker compose --profile full up -d`.
+Open **http://127.0.0.1:8000**.
+
+**Option 2 – Installed in a VM or on a server, open it from another machine:**
+
+```bash
+# Linux
+echo "KASHIF_BIND=0.0.0.0" >> .env
+docker compose up -d
+```
+```powershell
+# Windows PowerShell
+Set-Content -Path .env -Value "KASHIF_BIND=0.0.0.0" -Encoding ascii
+docker compose up -d
+```
+
+Open **http://&lt;the machine's IP&gt;:8000** (find the IP with `ip a` on Linux or `ipconfig` on Windows; a VM needs a
+bridged network or a port forward). Kashif has no user accounts yet; do this only on a trusted network.
+
+That is the Lite edition; for Full use `docker compose --profile full up -d`.
 Stop with `docker compose down` (your data stays in the `kashif-data` volume). Upgrade with
 `docker compose pull && docker compose up -d`.
 
@@ -163,6 +194,7 @@ options: [.env.example](.env.example)) and run `docker compose up -d` again.
 `KASHIF_BIND=10.0.0.5`) or `0.0.0.0` for all interfaces. Kashif has no user accounts yet: put it behind your
 reverse proxy with single sign-on, or restrict access with a firewall, before you do this. There are no default
 credentials anywhere.
+On Linux, ports published by Docker bypass UFW rules: restrict access in the `DOCKER-USER` chain or on the network instead.
 
 ## Data and privacy
 
