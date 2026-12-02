@@ -1,0 +1,30 @@
+version: 1.2
+file_type: technique-administration
+name: harbor-pine-email-and-endpoint-detection
+domain: enterprise-attack
+platform:
+- Windows
+- macOS
+- Linux
+techniques:
+- technique_id: T1204
+  technique_name: User Execution
+  detection:
+  - applicable_to:
+    - all
+    location:
+    - 'EDR: Office application starts a script interpreter'
+    comment: Fictional sample entry.
+    score_logbook:
+    - date: 2026-01-20
+      score: 2
+      comment: Rule logic review, not tested
+  visibility:
+  - applicable_to:
+    - workstations
+    comment: ''
+    score_logbook:
+    - date: 2026-01-20 10:00:00
+      score: 3
+      comment: ''
+      auto_generated: true

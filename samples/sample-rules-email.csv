@@ -1,0 +1,13 @@
+name,system,techniques,score,note,applies_to
+Macro attachment from external sender,Email gateway,T1566.001,2,Fictional sample rule,
+Risky attachment type delivered (ISO/LNK/HTA),Email gateway,T1566.001,1,Fictional sample rule,
+Link to newly registered domain in email,Email gateway,T1566.002,2,Fictional sample rule,
+User clicked a rewritten link that was later flagged,SIEM,T1204.001,2,Fictional sample rule,
+Office application starts a script interpreter,EDR,T1204.002 T1059.001,3,Fictional sample rule,
+Encoded PowerShell command line,EDR,T1059.001,3,Fictional sample rule,workstations
+Script interpreter downloads an executable,EDR,T1105,2,Fictional sample rule,
+New Run key pointing into the user profile,EDR,T1547.001,2,Fictional sample rule,
+Scheduled task created by a script host,SIEM,T1053.005,0,Logged and searchable only; no alert,servers
+Regular HTTPS beacon to a rare domain,SIEM,T1071.001,1,Fictional sample rule,
+Large upload to cloud storage after archiving,SIEM,T1567.002,1,Fictional sample rule,
+Proxy log of uploads to file-sharing sites,Web proxy,T1567.002,0,Logged and searchable only; no alert,

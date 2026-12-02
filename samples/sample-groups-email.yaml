@@ -1,0 +1,22 @@
+# Kashif sample – the threat of the fictional company: invoice-phishing actors. Technique IDs are each group's
+# own techniques in MITRE ATT&CK 16.1, limited to the email-to-endpoint chain.
+version: 1
+file_type: group-administration
+platform:
+- all
+groups:
+- group_name: FIN7 (MITRE G0046) - email slice
+  campaign: ATT&CK v16.1 group profile
+  technique_id: [T1566.001, T1566.002, T1204.001, T1204.002, T1059.001, T1105, T1547.001, T1567.002]
+  software_id:
+  enabled: true
+- group_name: Wizard Spider (MITRE G0102) - email slice
+  campaign: ATT&CK v16.1 group profile
+  technique_id: [T1566.001, T1566.002, T1204.001, T1204.002, T1059.001, T1071.001, T1105, T1053.005]
+  software_id:
+  enabled: true
+- group_name: Kimsuky (MITRE G0094) - email slice
+  campaign: ATT&CK v16.1 group profile
+  technique_id: [T1566.001, T1204.002, T1059.001, T1071.001, T1567.002, T1053.005]
+  software_id:
+  enabled: true

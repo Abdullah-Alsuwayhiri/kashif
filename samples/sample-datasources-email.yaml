@@ -1,0 +1,202 @@
+# Kashif sample – fictional company "Harbor & Pine Logistics". Not real data; any resemblance is accidental.
+version: 1.1
+file_type: data-source-administration
+name: harbor-pine-email-and-endpoint
+domain: enterprise-attack
+systems:
+- applicable_to: workstations
+  platform: [Windows, macOS]
+- applicable_to: servers
+  platform: [Windows, Linux]
+data_sources:
+- data_source_name: Email [DeTT&CT data source]
+  data_source:
+  - applicable_to:
+    - all
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - Email security gateway
+    - Mail server
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 4
+      data_field_completeness: 3
+      timeliness: 4
+      consistency: 3
+      retention: 3
+- data_source_name: Web [DeTT&CT data source]
+  data_source:
+  - applicable_to:
+    - all
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - Web proxy
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 3
+      data_field_completeness: 2
+      timeliness: 3
+      consistency: 3
+      retention: 2
+- data_source_name: Internal DNS [DeTT&CT data source]
+  data_source:
+  - applicable_to:
+    - all
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - DNS server
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 3
+      data_field_completeness: 3
+      timeliness: 2
+      consistency: 2
+      retention: 2
+- data_source_name: Process Creation
+  data_source:
+  - applicable_to:
+    - workstations
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - EDR
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 4
+      data_field_completeness: 4
+      timeliness: 4
+      consistency: 3
+      retention: 2
+  - applicable_to:
+    - servers
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - Sysmon
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 2
+      data_field_completeness: 3
+      timeliness: 3
+      consistency: 2
+      retention: 2
+- data_source_name: Command Execution
+  data_source:
+  - applicable_to:
+    - workstations
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - EDR
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 4
+      data_field_completeness: 3
+      timeliness: 4
+      consistency: 3
+      retention: 2
+- data_source_name: Script Execution
+  data_source:
+  - applicable_to:
+    - workstations
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - EDR
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 3
+      data_field_completeness: 3
+      timeliness: 3
+      consistency: 2
+      retention: 2
+- data_source_name: Network Connection Creation
+  data_source:
+  - applicable_to:
+    - workstations
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - EDR
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 4
+      data_field_completeness: 3
+      timeliness: 4
+      consistency: 2
+      retention: 1
+- data_source_name: Network Traffic Flow
+  data_source:
+  - applicable_to:
+    - all
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - Firewall
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 3
+      data_field_completeness: 2
+      timeliness: 2
+      consistency: 3
+      retention: 2
+- data_source_name: File Creation
+  data_source:
+  - applicable_to:
+    - workstations
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - EDR
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 3
+      data_field_completeness: 3
+      timeliness: 3
+      consistency: 2
+      retention: 2
+- data_source_name: Windows Registry Key Modification
+  data_source:
+  - applicable_to:
+    - workstations
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - EDR
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 3
+      data_field_completeness: 3
+      timeliness: 3
+      consistency: 2
+      retention: 2
+- data_source_name: Scheduled Job Creation
+  data_source:
+  - applicable_to:
+    - servers
+    date_registered: 2026-01-15
+    date_connected: 2025-06-01
+    products:
+    - Windows event logs
+    available_for_data_analytics: true
+    comment: ''
+    data_quality:
+      device_completeness: 2
+      data_field_completeness: 2
+      timeliness: 2
+      consistency: 2
+      retention: 2

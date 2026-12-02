@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}New report{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/reports">reports</a> / new</p>
+<h1>New report</h1>
+{% include "_messages.html" %}
+<form method="post" action="/reports/new" class="card" id="report-new">
+  <label>Assessment run<select name="run" required>{% for r in runs %}<option value="{{ r.id }}" {% if r.id == chosen %}selected{% endif %}>{{ r.created_local }} – {{ r.title }} ({{ r.summary.techniques }} techniques)</option>{% endfor %}</select></label>
+  <div class="grid3">
+    <label>Report name (file)<input name="name" required placeholder="email-coverage-2026-12"></label>
+    <label>Title<input name="title" required placeholder="Email Security Detection Coverage Assessment"></label>
+    <label>Author<input name="author" placeholder="Threat Hunting"></label>
+  </div>
+  <label>Date<input name="date" value="{{ today }}" pattern="\d{4}-\d{2}-\d{2}" class="date"></label>
+  <p><button class="btn" type="submit">Create report</button> <span class="muted small">Text starts with generated sentences; edit them next.</span></p>
+</form>
+{% endblock %}

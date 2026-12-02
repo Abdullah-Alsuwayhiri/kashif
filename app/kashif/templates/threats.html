@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% set attack_ids = True %}
+{% block title %}Threat scenarios{% endblock %}
+{% block body %}
+{{ g.head('Threat scenarios', 'The threat decides which attack techniques an assessment looks at: known attacker groups and campaigns, a file you already have, or a scenario you build by picking techniques. Every change is a new version.', [('Home', '/'), ('Expert tools', '/runs')]) }}
+{% include "_messages.html" %}
+<div class="list-actions">
+  <a class="btn" href="/threats/new" id="build-scenario">Build a scenario</a>
+  <a class="btn secondary" href="#attack">Pick from ATT&amp;CK groups</a>
+  <a class="btn secondary" href="#import">Upload a file</a>
+</div>
+{% if rows %}
+<table id="scenarios" class="list"><thead><tr><th>Name</th><th>Groups</th><th class="num">Techniques</th><th>Last change</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="/threats/{{ r.name }}">{{ r.name }}</a></td><td class="small">{{ r.groups|join('; ') }}</td><td class="num">{{ r.n }}</td><td class="nowrap">{{ r.changed }}</td><td class="right">{{ g.actions('threats', r.name, '/threats/' ~ r.name) }}</td></tr>{% endfor %}
+</tbody></table>{% else %}<div class="empty"><strong>No scenario saved yet</strong>Build one, pick groups below, or upload a file. Threats picked in an assessment are saved here too.</div>{% endif %}
+
+<h2 id="import">Upload a file</h2>
+<form method="post" action="/threats/import" enctype="multipart/form-data" id="import-form" class="card">
+  <div class="toolbar"><input type="file" name="file" accept=".yaml,.yml" required aria-label="Threat file">
+  <input type="text" name="name" placeholder="scenario name (optional)" aria-label="Scenario name">
+  <button class="btn" type="submit">Upload</button></div>
+  <span class="help">Technique IDs must exist in ATT&amp;CK 16.1.</span></form>
+
+<h2 id="attack">Attacker groups and campaigns</h2>
+<div class="toolbar">
+  <input type="search" id="actor-q" placeholder="Search ID, name or alias (e.g. G0049, OilRig, APT34)…" aria-label="Search groups and campaigns">
+  <span class="muted small" id="actor-count"></span>
+  <button type="button" class="btn small" id="actor-build" disabled>Build scenario from ticked</button>
+</div>
+<div class="actor-box"><table id="actors"><thead><tr><th></th><th>ID</th><th>Name</th><th>Aliases</th><th class="num">Techniques</th></tr></thead><tbody>
+{% for a in actors %}<tr data-q="{{ (a.id ~ ' ' ~ a.name ~ ' ' ~ a.aliases|join(' '))|lower }}"><td><input type="checkbox" value="{{ a.id }}" aria-label="Pick {{ a.name }}"></td>
+<td><code>{{ a.id }}</code> <span class="muted small">{{ a.kind }}</span></td><td>{{ a.name }}</td><td class="small">{{ a.aliases|join(', ') }}</td><td class="num">{{ a.techniques|length }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="next">The guided way: <a href="/assess">New threat assessment</a></p>
+<details class="tech"><summary>Details for power users</summary><p class="small">Scenarios are DeTT&amp;CT group-administration files (YAML). Uploads are checked against ATT&amp;CK 16.1 and with the DeTT&amp;CT health check.</p></details>
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  const q = document.getElementById('actor-q'), rows = Array.from(document.querySelectorAll('#actors tbody tr'));
+  const cnt = document.getElementById('actor-count'), btn = document.getElementById('actor-build');
+  function upd() { const t = q.value.trim().toLowerCase(); let n = 0;
+    rows.forEach(r => { const ok = !t || r.dataset.q.includes(t); r.hidden = !ok; if (ok) n++; });
+    const picked = rows.filter(r => r.querySelector('input').checked).map(r => r.querySelector('input').value);
+    cnt.textContent = `${n} shown, ${picked.length} ticked`; btn.disabled = !picked.length; btn.dataset.ids = picked.join(','); }
+  q.addEventListener('input', upd); document.getElementById('actors').addEventListener('change', upd);
+  btn.addEventListener('click', () => { location.href = '/threats/new?groups=' + encodeURIComponent(btn.dataset.ids); });
+  upd();
+})();
+</script>{% endblock %}

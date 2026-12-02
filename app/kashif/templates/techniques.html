@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% set attack_ids = True %}
+{% block title %}Detection{% endblock %}
+{% block body %}
+{{ g.head('Detection scores', 'Per attack technique: the visibility worked out from your log sources (with your manual changes and their reasons) and the detection score with what it is based on. The guided assessment creates and fills these for you.', [('Home', '/'), ('Expert tools', '/runs')]) }}
+{% include "_messages.html" %}
+<div class="list-actions">
+  <form class="inline" method="post" action="/techniques/generate" id="gen-form">
+    <select name="file" required aria-label="Log sources">{% for f in ds_files %}<option>{{ f }}</option>{% endfor %}</select>
+    <input type="text" name="name" placeholder="name (default: same as the log sources)" aria-label="Name">
+    <button class="btn" type="submit" {% if not ds_files %}disabled{% endif %}>Create from log sources</button></form>
+  <a class="btn secondary" href="#timport-form">Upload a file</a>
+</div>
+{% if rows %}
+<table id="techfiles" class="list"><thead><tr><th>Name</th><th class="num">Techniques</th><th class="num">With detection ≥ 1</th><th class="num">Manual visibility</th><th>Last change</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="/techniques/{{ r.name }}">{{ r.name }}</a></td><td class="num">{{ r.techniques }}</td><td class="num">{{ r.detected }}</td><td class="num">{{ r.manual }}</td><td class="nowrap">{{ r.changed }}</td><td class="right">{{ g.actions('techniques', r.name, '/techniques/' ~ r.name) }}</td></tr>{% endfor %}
+</tbody></table>{% else %}<div class="empty"><strong>No detection scores yet</strong>Create them from a set of log sources, or run a threat assessment.</div>{% endif %}
+<h2>Upload a file</h2>
+<form class="card" method="post" action="/techniques/import" enctype="multipart/form-data" id="timport-form">
+  <div class="toolbar"><input type="file" name="file" accept=".yaml,.yml" required aria-label="File">
+  <input type="text" name="name" placeholder="name (optional)" aria-label="Name">
+  <button class="btn secondary" type="submit">Upload</button></div></form>
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">These are DeTT&amp;CT technique-administration files (1.2). “Create from log sources” runs <code>dettect.py ds -y</code>: visibility from the available data sources, detection empty (-1). Uploads are checked with the DeTT&amp;CT health check.</p></details>
+{% if runs %}<details><summary>Generation runs ({{ runs|length }})</summary><ul>{% for r in runs %}<li><a href="/runs/{{ r.id }}">{{ r.created_local }} – {{ r.title }}</a> ({{ r.status }})</li>{% endfor %}</ul></details>{% endif %}
+{% endblock %}

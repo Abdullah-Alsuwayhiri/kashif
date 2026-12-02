@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% set attack_ids = True %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/techniques">Detection scores</a> /</p>
+<h1>Detection scores: {{ name }}</h1>
+<p class="item-actions"><a href="/items/techniques/{{ name }}/rename">Rename</a>
+  <form class="inline" method="post" action="/items/techniques/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>
+  <a class="danger-link" href="/items/techniques/{{ name }}/delete">Delete</a></p>
+{% if saved %}<div class="box ok" id="saved-box">{% if saved == 'same' %}No change.{% elif saved == 'new' %}✓ Imported.{% else %}✓ Saved as new version <code>{{ saved }}</code>. Checks passed.{% endif %}</div>{% endif %}
+{% include "_messages.html" %}
+<form method="get" class="toolbar" id="filter-form">
+  <label class="inline-l">Show techniques of scenario
+    <select name="threat"><option value="">– none –</option>{% for t in threats %}<option {% if t == threat %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <input type="search" name="q" value="{{ q }}" placeholder="or search ID / name" aria-label="Search techniques">
+  <label class="chip"><input type="checkbox" name="show" value="all" {% if show == 'all' %}checked{% endif %}> all {{ total }} in file</label>
+  <button class="btn secondary small" type="submit">Show</button>
+  <a href="/techniques/{{ name }}/download">Download</a>
+</form>
+<p class="muted small">{{ rows|length }} technique(s) shown{% if not threat and not q and show != 'all' %} (techniques with a detection score or a manual visibility; pick a scenario to score its techniques){% endif %}.
+Visibility: <b>auto</b> = worked out from your log sources; choose another value to override it – a <b>reason is required</b> and both stay visible.
+Detection: official scale (-1 None … 5 Excellent); write what the score is based on (rules, use cases) under “Based on”. Every change is a new entry in the file's score logbook; nothing is deleted.</p>
+<form method="post" action="/techniques/{{ name }}" id="tech-form">
+<input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="threat" value="{{ threat }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="show" value="{{ show }}">
+<div class="entries-wrap"><table class="techtable">
+<thead><tr><th>Technique</th><th>Systems</th><th title="Automatic visibility from your log sources">Auto vis.</th><th>Visibility (0–4)</th><th>Reason for override</th>
+<th>Detection (-1–5)</th><th>Based on (one per line)</th><th>Comment</th></tr></thead>
+<tbody>
+{% for r in rows %}{% set i = loop.index0 %}
+{% for v in r.visibility %}{% set j = loop.index0 %}
+<tr class="{{ 'manual' if v.manual and v.score != v.auto }} {{ 'notinfile' if not r.in_file }}" data-tid="{{ r.id }}">
+  {% if j == 0 %}<td rowspan="{{ [r.visibility|length, 1]|max }}"><input type="hidden" name="t-{{ i }}-id" value="{{ r.id }}"><code>{{ r.id }}</code> {{ r.name }}
+    <div class="muted small">{{ r.tactics|join(', ') }}{% if not r.in_file %} · not in the file yet{% endif %}</div></td>{% endif %}
+  <td class="small">{{ v.applicable_to|join(', ') }}</td>
+  <td class="num">{{ v.auto if v.auto is not none else '–' }}</td>
+  <td>{% if not v.missing %}<select name="t-{{ i }}-v-{{ j }}-score" class="score" data-auto="{{ v.auto if v.auto is not none else '' }}" data-current="{{ v.score }}" aria-label="Visibility {{ r.id }}">
+    {% for s in vis_scale %}<option value="{{ s.value }}" {% if s.value == v.score %}selected{% endif %} data-short="{{ s.value }} {{ s.name }}" data-full="{{ s.value }} - {{ s.name }}: {{ s.text }}" title="{{ s.text }}">{{ s.value }} - {{ s.name }}: {{ s.text }}</option>{% endfor %}</select>
+    {% if v.manual and v.score != v.auto %}<span class="badge manual-b" title="Manual override">manual</span>{% endif %}
+    {% else %}<span class="muted small">0 (not in file)</span>{% endif %}</td>
+  <td>{% if not v.missing %}<input type="text" name="t-{{ i }}-v-{{ j }}-reason" value="" placeholder="required when you change the score" aria-label="Reason {{ r.id }}">
+    {% if v.manual %}<div class="small reason-now">Reason now: {{ v.reason or '–' }}</div>{% endif %}{% endif %}</td>
+  {% if j == 0 %}{% set d = r.detection[0] %}
+  <td rowspan="{{ [r.visibility|length, 1]|max }}"><select name="t-{{ i }}-d-0-score" class="score" aria-label="Detection {{ r.id }}">
+    {% for s in det_scale %}<option value="{{ s.value }}" {% if s.value == d.score %}selected{% endif %} data-short="{{ s.value }} {{ s.name }}" data-full="{{ s.value }} - {{ s.name }}: {{ s.text }}" title="{{ s.text }}">{{ s.value }} - {{ s.name }}: {{ s.text }}</option>{% endfor %}</select>
+    <input type="text" name="t-{{ i }}-d-0-note" value="" placeholder="{{ d.note or 'note for this score (optional)' }}" aria-label="Score note {{ r.id }}" class="note"></td>
+  <td rowspan="{{ [r.visibility|length, 1]|max }}"><textarea name="t-{{ i }}-d-0-location" rows="2" aria-label="Based on {{ r.id }}">{{ d.location|join('\n') }}</textarea></td>
+  <td rowspan="{{ [r.visibility|length, 1]|max }}"><textarea name="t-{{ i }}-d-0-comment" rows="2" aria-label="Comment {{ r.id }}">{{ d.comment }}</textarea></td>{% endif %}
+</tr>{% endfor %}{% endfor %}
+</tbody></table></div>
+<div class="sticky-save"><button class="btn" type="submit">Save scores</button><span class="muted small">New version + checks. Nothing is saved if a check fails.</span></div>
+</form>
+<h2>Versions</h2>
+<table><thead><tr><th>#</th><th>Date (Asia/Riyadh)</th><th>What</th><th></th></tr></thead><tbody>
+{% for h in history %}<tr><td>{{ h.number }}</td><td>{{ h.date }}</td><td>{{ h.message }}</td><td class="right"><a href="/files/techniques/{{ name }}?rev={{ h.rev }}">view</a> · <a href="/techniques/{{ name }}/download?rev={{ h.rev }}">download</a></td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('scores.js') }}"></script>{% endblock %}

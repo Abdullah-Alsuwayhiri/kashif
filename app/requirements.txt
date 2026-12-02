@@ -1,0 +1,10 @@
+# Kashif app (DeTT&CT's own requirements are installed from vendor/DeTTECT/requirements.txt)
+# Versions raised after a pip-audit check: starlette/fastapi, jinja2, pygments, python-multipart.
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn==0.34.0
+jinja2==3.1.6
+python-multipart==0.0.34
+tzdata==2024.2
+pygments==2.21.0
+pyyaml==6.0.2

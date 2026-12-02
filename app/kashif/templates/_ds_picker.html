@@ -1,0 +1,23 @@
+{# Log-source picker (wizard step 2, Coverage step 1). Needs: files (_ds_choices), chosen, back (return URL). #}
+{% set ready = files|selectattr('filled')|list %}
+{% if files %}
+<div class="pickcards" id="ds-picker">
+{% for f in files %}
+  {% if f.filled %}
+  <label class="pick"><input type="radio" name="file" value="{{ f.name }}" data-systems="{{ f.systems|join('|') }}" required
+      {% if f.name == chosen or (not chosen and ready|length == 1 and f.name == ready[0].name) %}checked{% endif %}>
+    <span><span class="p-title">{{ f.name }} {% if f.filled == f.entries %}<span class="badge st-done">Ready</span>{% else %}<span class="badge">partly filled</span>{% endif %}</span>
+    <span class="p-sub">{{ f.filled }} of {{ f.entries }} log sources with quality scores</span>
+    <span class="p-sub">systems: {{ f.systems|join(', ') or '–' }}</span></span></label>
+  {% else %}
+  <div class="pick empty-set" data-name="{{ f.name }}">
+    <span><span class="p-title">{{ f.name }} <span class="badge manual-b">no quality scores yet</span></span>
+    <span class="p-sub">{{ f.entries }} log sources, none scored: results would be empty.</span>
+    <a class="btn small" href="/datasources/{{ f.name }}?then={{ back|urlencode }}">Fill it in</a></span></div>
+  {% endif %}
+{% endfor %}
+  <a class="pick new-set" href="/datasources/new?then={{ back|urlencode }}"><span><span class="p-title">+ New log sources</span><span class="p-sub">Set up another set; you come back here.</span></span></a>
+</div>
+{% else %}
+<div class="empty"><strong>No log sources yet</strong>Set up your log sources first (5–10 minutes). You come back here afterwards.</div>
+{% endif %}

@@ -1,0 +1,2 @@
+{% if errors %}<div class="box error" role="alert"><strong>Not saved. Please fix:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if warnings %}<div class="box warn"><strong>Check:</strong><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% macro text_sec(k, title) %}{% set tx = doc.texts[k] %}
+<div class="sec" id="sec-{{ k }}"><div class="sec-head"><b>{{ title }}</b>
+  <span class="badge gen-mark {{ 'ok-b' if tx.source == 'generated' else ('ai-b' if tx.source == 'ai-draft' else 'ed-b') }}"
+    title="{{ 'Written by Kashif from the assessment data only (no AI). Edit freely.' if tx.source == 'generated' else '' }}">{{ {'generated': '⚙ generated from your data', 'edited': '✎ edited by you', 'ai-draft': 'AI draft – review'}[tx.source] }}</span>
+  {% if tx.source != 'generated' %}<button class="link small" type="submit" formaction="/reports/{{ name }}/reset/{{ k }}" formnovalidate>Back to generated text</button>{% endif %}
+  {% for d in drafters %}<button class="link small" type="submit" formaction="/reports/{{ name }}/ai-draft/{{ k }}" name="plugin" value="{{ d }}">AI draft ({{ d }})</button>{% endfor %}</div>
+  <textarea name="text-{{ k }}" rows="3" aria-label="{{ title }}">{{ tx.text }}</textarea>
+  {% if tx.source != 'generated' %}<details class="small"><summary>generated text</summary><p class="muted">{{ generated[k] }}</p></details>{% endif %}
+</div>{% endmacro %}
+{% block body %}
+{{ g.head(doc.title, 'Edit the report on the left; the preview on the right shows it as it will be exported. Text marked “generated” was written from your data only – change anything.', [('Reports', '/reports')]) }}
+{% if saved %}<div class="box ok" id="saved-box">{% if saved == 'same' %}No change.{% else %}✓ Saved (version <code>{{ saved }}</code>).{% endif %}</div>{% endif %}
+{% include "_messages.html" %}
+{% if warnings_tools %}<div class="box warn" id="tool-warn">Check: the report mentions {{ warnings_tools|join(', ') }}. House style: no tool names in the report body (text is never changed automatically).</div>{% endif %}
+<div class="action-bar" id="report-actions">
+  <span class="ab-main">{% if edition.features.pdf %}<a class="btn secondary" href="/reports/{{ name }}/export.pdf" id="pdf-link">Export PDF</a>
+  {% else %}<a class="btn secondary" href="/reports/{{ name }}/print" target="_blank" id="pdf-link" title="Opens a print-ready page; choose “Save as PDF” in the print window">PDF (print page)</a>{% endif %}
+  <a class="btn secondary" href="/reports/{{ name }}/export.html">Export HTML</a>
+  <a href="/reports/{{ name }}/preview" target="_blank" id="preview-link">Preview in a new tab ↗</a>
+  {% if assessment %}<a href="/assess/{{ assessment }}/results">Assessment results</a>{% endif %}</span>
+  <span class="item-actions"><a href="/items/reports/{{ name }}/rename">Rename</a>
+  <form class="inline" method="post" action="/items/reports/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>
+  <a class="danger-link" href="/items/reports/{{ name }}/delete">Delete</a></span></div>
+<div class="split">
+<form method="post" action="/reports/{{ name }}" id="report-form">
+<input type="hidden" name="base" value="{{ base }}">
+<div class="card"><h3>Cover</h3>
+  <label>Title<input name="title" value="{{ doc.title }}"></label>
+  <div class="grid2"><label>Author<input name="author" value="{{ doc.author }}"></label><label>Date<input name="date" value="{{ doc.date }}" class="date"></label></div></div>
+
+<div class="card"><h3>1 · Purpose</h3>{{ text_sec('purpose', 'Purpose') }}</div>
+
+<div class="card"><h3>2 · Threat groups</h3>{{ text_sec('threat_intro', 'Introduction') }}
+<table><thead><tr><th>Group</th><th>Who they are</th><th>Why they matter</th></tr></thead><tbody>
+{% for gr in doc.groups %}<tr><td>{{ gr.name }}<div class="small muted">{{ gr.source }}</div></td><td><textarea name="g-{{ loop.index0 }}-who" rows="2">{{ gr.who }}</textarea></td>
+<td><textarea name="g-{{ loop.index0 }}-why" rows="2">{{ gr.why }}</textarea></td></tr>{% endfor %}</tbody></table></div>
+
+<div class="card"><h3>3 · Visibility</h3>{{ text_sec('visibility_lead', 'Lead') }}
+<details class="small"><summary>Gap text per technique (optional; empty = the missing log sources from the results)</summary>
+<table><tbody>
+{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}<div class="muted">{{ x.missing|join(', ') or '–' }}</div></td>
+<td><input type="text" name="gap-{{ x.id }}" value="{{ doc.gap_text.get(x.id, '') }}" style="width:100%" aria-label="Gap text {{ x.id }}"></td></tr>{% endfor %}</tbody></table></details>
+{{ text_sec('visibility_note', 'Note under the table') }}</div>
+
+<div class="card"><h3>4 · Data quality</h3>{{ text_sec('quality_note', 'Note') }}</div>
+
+<div class="card"><h3>5 · Detection</h3>{{ text_sec('detection_lead', 'Lead') }}{{ text_sec('scoring_note', 'Scoring note') }}</div>
+
+<div class="card"><h3>6 · Gaps and recommendations</h3>{{ text_sec('gaps_intro', 'Introduction') }}
+<table id="gaps-table"><thead><tr><th>#</th><th>Gap</th><th>Recommendation</th><th>Techniques</th><th>Remove</th></tr></thead><tbody>
+{% for r in doc.gaps %}<tr><td>{{ loop.index }}</td><td><textarea name="r-{{ loop.index0 }}-gap" rows="2">{{ r.gap }}</textarea></td>
+<td><textarea name="r-{{ loop.index0 }}-recommendation" rows="2">{{ r.recommendation }}</textarea></td>
+<td><input type="text" name="r-{{ loop.index0 }}-techniques" value="{{ r.techniques }}"></td><td><input type="checkbox" name="r-{{ loop.index0 }}-remove" value="yes" aria-label="Remove row"></td></tr>{% endfor %}
+<tr><td>+</td><td><textarea name="r-{{ doc.gaps|length }}-gap" rows="2" placeholder="new gap"></textarea></td><td><textarea name="r-{{ doc.gaps|length }}-recommendation" rows="2"></textarea></td>
+<td><input type="text" name="r-{{ doc.gaps|length }}-techniques"></td><td></td></tr></tbody></table></div>
+<div class="sticky-save"><button class="btn" type="submit">Save report</button><span class="muted small" id="preview-state">Each save is a new version.</span></div>
+</form>
+<aside class="preview" aria-label="Live preview"><iframe id="live-preview" title="Report preview" src="/reports/{{ name }}/preview"></iframe></aside>
+</div>
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">Made from run <a href="/runs/{{ run.id }}">{{ run.id }}</a>; numbers, tables and matrices come from that run. Stored as <code>reports/{{ name }}.yaml</code>.</p>
+<table><thead><tr><th>#</th><th>Date (Asia/Riyadh)</th><th>What</th><th></th></tr></thead><tbody>
+{% for h in history %}<tr><td>{{ h.number }}</td><td>{{ h.date }}</td><td>{{ h.message }}</td><td class="right"><a href="/files/reports/{{ name }}?rev={{ h.rev }}">view</a> · <a href="/reports/{{ name }}/download?rev={{ h.rev }}">download</a></td></tr>{% endfor %}</tbody></table>
+</details>
+{% endblock %}
+{% block scripts %}<script>
+// Live preview: the unsaved form is rendered by the server (nothing is stored) and shown in the frame.
+(function () {
+  const form = document.getElementById('report-form'), frame = document.getElementById('live-preview');
+  const state = document.getElementById('preview-state');
+  let timer = null, n = 0;
+  function refresh() {
+    const my = ++n;
+    fetch('/reports/{{ name }}/live-preview', {method: 'POST', body: new FormData(form)})
+      .then(r => r.text()).then(html => {
+        if (my !== n) return;
+        const y = frame.contentWindow ? frame.contentWindow.scrollY : 0;
+        frame.srcdoc = html;
+        frame.onload = () => { try { frame.contentWindow.scrollTo(0, y); } catch (e) {} };
+        state.textContent = 'Preview updated – not saved yet.';
+      });
+  }
+  form.addEventListener('input', e => {
+    clearTimeout(timer); timer = setTimeout(refresh, 600);
+    const sec = e.target.closest('.sec'); const b = sec && sec.querySelector('.gen-mark');
+    if (b && !b.dataset.edited) { b.dataset.edited = '1'; b.className = 'badge gen-mark ed-b'; b.textContent = '✎ edited by you (not saved yet)'; }
+  });
+  form.addEventListener('focusin', e => {          // scroll the preview to the section being edited
+    const card = e.target.closest('.card'); if (!card) return;
+    const map = {'1': 'r-purpose', '2': 'r-threat', '3': 'r-visibility', '4': 'r-quality', '5': 'r-detection', '6': 'r-gaps'};
+    const h = card.querySelector('h3'); const k = h && map[h.textContent.trim()[0]];
+    try { const el = frame.contentDocument.getElementById(k); if (el) el.scrollIntoView({behavior: 'smooth'}); } catch (err) {}
+  });
+})();
+</script>{% endblock %}

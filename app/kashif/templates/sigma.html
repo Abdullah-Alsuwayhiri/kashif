@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% set attack_ids = True %}
+{% block title %}Sigma suggestions{% endblock %}
+{% import "_guide.html" as g %}
+{% block body %}
+{{ g.head('Find Sigma rules for my gaps', 'Public detection rules from SigmaHQ, grouped by attack technique – ideas for the rules you are missing. Nothing is switched on or saved here.') }}
+{% if request.query_params.get('from') %}<p><a href="/assess/{{ request.query_params.get('from') }}/results" id="back-results">← Back to the assessment results</a></p>{% endif %}
+<div class="box warn">Suggestions only. A Sigma tag is a hint, not the truth: read each rule and check which step of the attack it really detects, and that you have the log source it needs.
+<details class="small"><summary>Why nothing is filtered by your logs yet</summary>Matching a rule's log source to your log sources needs a reviewed mapping (CTID Sensor Mappings to ATT&CK + Sigma taxonomy). Kashif does not do that yet, so read each rule before you use it.</details></div>
+<form method="get" action="/sigma" class="toolbar" id="sigma-form">
+  <label class="inline-l">From an assessment <select name="run"><option value="">–</option>{% for r in runs %}<option value="{{ r.id }}" {% if r.id == run %}selected{% endif %}>{{ r.created_local }} – {{ r.title }}</option>{% endfor %}</select></label>
+  <span class="muted">or</span> <input type="search" name="t" value="{{ t }}" placeholder="or attack technique IDs, e.g. T1566.001,T1204" aria-label="Technique IDs">
+  <button class="btn small" type="submit">Show</button>
+</form>
+<p class="muted small">SigmaHQ commit 698f091 · {{ total }} rules with an ATT&amp;CK technique tag (deprecated left out){% if title %} · run: {{ title }}{% endif %}. Rules by their authors in SigmaHQ, under the <a href="https://github.com/SigmaHQ/Detection-Rule-License" rel="noopener">Detection Rule License 1.1</a>; each rule shows its author and references.</p>
+{% for r in rows %}{% set i = info.get(r.id) %}
+<section class="card sig" id="sig-{{ r.id }}">
+  <h2 style="margin-top:0"><code>{{ r.id }}</code> {{ att.techniques[r.id].name }} <span class="muted small">· {{ r.exact|length }} rule{{ 's' if r.exact|length != 1 }}{% if r.parent %} · {{ r.parent|length }} more tagged with {{ r.id.split('.')[0] }} only{% endif %}</span></h2>
+  {% if i %}<p class="small muted">In the assessment: visibility {{ i.visibility }}, detection {{ i.detection }}{% if i.available %} · log sources you have: {{ i.available|join(', ') }}{% endif %}{% if i.missing %} · missing: {{ i.missing|join(', ') }}{% endif %}</p>{% endif %}
+  {% for key, rules in r.groups %}<details {% if loop.first %}open{% endif %}><summary><b>{{ key }}</b> ({{ rules|length }})</summary>
+    <table class="small"><thead><tr><th>Rule</th><th>Status</th><th>Level</th><th>Folder</th></tr></thead><tbody>
+    {% for x in rules %}<tr><td><a href="/sigma/rule?path={{ x.path|urlencode }}">{{ x.title }}</a>{% if x.kind == 'correlation' %} <span class="tag">correlation</span>{% endif %}<div class="muted">{{ x.description[:220] }}</div></td>
+    <td>{{ x.status }}</td><td>{{ x.level }}</td><td>{{ x.folder }}</td></tr>{% endfor %}</tbody></table></details>{% endfor %}
+  {% if not r.exact %}<p class="muted">No SigmaHQ rule is tagged with this technique.</p>{% endif %}
+  {% if r.parent %}<details><summary class="small">Rules tagged with {{ r.id.split('.')[0] }} only ({{ r.parent|length }})</summary><ul class="small">{% for x in r.parent %}<li><a href="/sigma/rule?path={{ x.path|urlencode }}">{{ x.title }}</a> <span class="muted">({{ x.product or '' }} {{ x.category or '' }} {{ x.service or '' }}, {{ x.status }})</span></li>{% endfor %}</ul></details>{% endif %}
+</section>{% endfor %}
+{% if not rows %}<div class="empty" id="sigma-empty"><strong>Pick an assessment or type technique IDs</strong>After a threat assessment, “What to do next” opens this page with exactly the techniques that have data but no rule.</div>{% endif %}
+{% endblock %}

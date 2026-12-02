@@ -1,0 +1,50 @@
+Kashif – detection coverage assessment
+Copyright (C) 2026 Abdullah Alsuwayhiri
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, version 3 (see LICENSE).
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License.
+
+Kashif is not affiliated with, sponsored or endorsed by any of the projects or organisations below.
+
+-------------------------------------------------------------------------------------------------------------
+Third-party software and data (used unmodified; fetched at pinned versions by scripts/fetch_vendor.sh and
+scripts/collect_core.py; not stored in this source repository unless noted, but included in the published
+container images and offline bundles as described below)
+-------------------------------------------------------------------------------------------------------------
+
+DeTT&CT 2.0.0 – https://github.com/rabobank-cdc/DeTTECT (commit 07b3d3b)
+  Developed and maintained by Marcus Bakker and Ruben Bouman (rabobank-cdc). GNU General Public License v3.0.
+  Included unmodified in the Kashif app image as the analysis engine; its own scoring table and data-source
+  lists are part of the reference data.
+
+MITRE ATT&CK® Enterprise, ICS and Mobile 16.1 (STIX 2.1) – https://github.com/mitre-attack/attack-stix-data
+  © 2024 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE
+  Corporation. ATT&CK® is a registered trademark of The MITRE Corporation. Used under the ATT&CK Terms of Use
+  (https://attack.mitre.org/resources/legal-and-branding/terms-of-use/). MITRE does not endorse Kashif.
+  Included in the app image (reference data) and, Enterprise only, in the Navigator image.
+
+ATT&CK Navigator 4.9.5 – https://github.com/mitre-attack/attack-navigator (commit 3f33712)
+  Copyright 2024 The MITRE Corporation. Apache License 2.0. Full edition only: built from the unmodified source
+  and served as static files, with an offline configuration (navigator/config.json); its own NOTICE applies.
+  Kashif writes and exports files in its layer format.
+
+SigmaHQ rules – https://github.com/SigmaHQ/sigma (commit 698f091)
+  Detection Rule License (DRL) 1.1 – https://github.com/SigmaHQ/Detection-Rule-License
+  Kashif shows public rules as suggestions with their title, author and reference, as the DRL requires.
+  Included in the app image (reference data), unmodified.
+
+Sigma specification – https://github.com/SigmaHQ/sigma-specification (commit ba9251a)
+  Public domain (as stated by SigmaHQ).
+
+Center for Threat-Informed Defense, Security Stack Mappings / Sensor Mappings to ATT&CK
+  https://github.com/center-for-threat-informed-defense/sensor-mappings-to-attack (commit 17617f0)
+  Center for Threat-Informed Defense. Apache License 2.0. Included in the app image (reference data).
+
+IBM Plex Sans and IBM Plex Mono – https://github.com/IBM/plex
+  Copyright © 2017 IBM Corp. SIL Open Font License 1.1 (app/kashif/static/fonts/OFL.txt). Included.
+
+Python packages installed in the images (FastAPI, Starlette, Uvicorn, Jinja2, ruamel.yaml, PyYAML, Pygments,
+pandas, plotly, stix2, …) keep their own licences; see `pip-licenses` inside the image for the full list.
+Headless Chromium (Full edition PDF service, via Playwright) – BSD-style licence, Apache License 2.0 (Playwright).

@@ -1,0 +1,9 @@
+# Lint and format settings for the whole repository (the app's own settings live in app/pyproject.toml).
+extend = "app/pyproject.toml"
+extend-exclude = [
+  "vendor",                                   # pinned upstream checkouts, never modified
+  "scripts/build_xlsx.py", "scripts/sig_scan.py", "scripts/build_siem_sigma_pack.py",   # manual-workflow reference scripts, not shipped
+]
+
+[lint.per-file-ignores]
+"e2e/*" = ["SIM115"]   # browser tests read and write files with open()

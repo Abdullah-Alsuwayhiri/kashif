@@ -1,0 +1,72 @@
+version: 1.1
+file_type: data-source-administration
+name: e2e-20261202-025053
+domain: enterprise-attack
+systems:
+  - applicable_to: workstations
+    platform:
+      - Windows
+  - applicable_to: mail-servers
+    platform:
+      - Linux
+data_sources:
+  - data_source_name: Active Directory Credential Request
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-12-02T00:00:00.000Z
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0
+  - data_source_name: File Creation
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-12-02T00:00:00.000Z
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0
+  - data_source_name: Process Creation
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-12-02T00:00:00.000Z
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0
+  - data_source_name: Email [DeTT&CT data source]
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-12-02T00:00:00.000Z
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0

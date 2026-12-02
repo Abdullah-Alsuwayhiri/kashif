@@ -1,0 +1,108 @@
+version: 1.1
+file_type: data-source-administration
+name: testing2
+domain: enterprise-attack
+systems:
+  - applicable_to: workstations
+    platform:
+      - Windows
+  - applicable_to: servers
+    platform:
+      - Linux
+      - Windows
+data_sources:
+  - data_source_name: Active Directory Credential Request
+    data_source:
+      - applicable_to:
+          - workstations
+          - servers
+        date_registered: 2026-12-01
+        date_connected: null
+        products:
+          - Sysmon
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 4
+          data_field_completeness: 5
+          timeliness: 4
+          consistency: 5
+          retention: 5
+  - data_source_name: Driver Load
+    data_source:
+      - applicable_to:
+          - workstations
+        date_registered: 2026-12-01
+        date_connected: null
+        products:
+          - Sysmon
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 3
+          data_field_completeness: 4
+          timeliness: 4
+          consistency: 4
+          retention: 3
+  - data_source_name: Process Creation
+    data_source:
+      - applicable_to:
+          - workstations
+        date_registered: 2026-12-01
+        date_connected: null
+        products:
+          - Sysmon
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 3
+          data_field_completeness: 3
+          timeliness: 3
+          consistency: 2
+          retention: 4
+      - applicable_to:
+          - servers
+        date_registered: 2026-12-01
+        date_connected: null
+        products:
+          - Linux auditd
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 3
+          data_field_completeness: 3
+          timeliness: 3
+          consistency: 3
+          retention: 3
+  - data_source_name: Scheduled Job Creation
+    data_source:
+      - applicable_to:
+          - servers
+        date_registered: 2026-12-01
+        date_connected: null
+        products:
+          - Sysmon
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 4
+          data_field_completeness: 3
+          timeliness: 2
+          consistency: 4
+          retention: 2
+  - data_source_name: Script Execution
+    data_source:
+      - applicable_to:
+          - servers
+        date_registered: 2026-12-01
+        date_connected: null
+        products:
+          - Sysmon
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 2
+          data_field_completeness: 3
+          timeliness: 3
+          consistency: 3
+          retention: 2

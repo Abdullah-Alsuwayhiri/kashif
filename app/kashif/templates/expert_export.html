@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% set attack_ids = True %}
+{% block title %}Export layer (JSON){% endblock %}
+{% block body %}
+{{ g.head('Export layer (JSON)', 'Download a result as a JSON file to open it in another ATT&CK tool or share it with another team.', [('Home', '/'), ('Expert tools', '/runs')]) }}
+{% if rows %}
+<table id="export-layers"><thead><tr><th>Result</th><th>When</th><th>Files</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="{{ '/coverage/result/' ~ r.run.id if r.run.kind == 'coverage' else '/runs/' ~ r.run.id }}">{{ r.run.title }}</a> <span class="muted small">{{ r.run.kind }}</span></td>
+<td class="nowrap">{{ r.run.created_local }}</td>
+<td><ul class="plain">{% for l in r.layers %}<li>{{ l.label }}: <a href="{{ l.download }}" download>JSON</a>{% if edition.features.navigator %} · <a href="{{ l.open }}" target="_blank" rel="noopener">Open in Navigator ↗</a>{% endif %}</li>{% endfor %}</ul></td></tr>{% endfor %}
+</tbody></table>
+{% else %}
+<div class="empty"><strong>Nothing to export yet</strong>Run a coverage check or a threat assessment; each result can then be downloaded here.</div>
+{% endif %}
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">The files are ATT&amp;CK Navigator layers (format 4.5) written by DeTT&amp;CT 2.0.0 for ATT&amp;CK 16.1; they open in ATT&amp;CK Navigator and in other tools that read the layer format.</p></details>
+{% endblock %}

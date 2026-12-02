@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}My reports{% endblock %}
+{% block body %}
+{{ g.head('My reports', 'Reports made from your threat assessments. Open one to edit its text and export it as PDF or HTML.') }}
+<div class="list-actions"><a class="btn" href="/assess" id="new-assessment">Start a new threat assessment</a></div>
+{% if rows %}
+<table id="reports" class="list"><thead><tr><th>Report</th><th>Last change (Asia/Riyadh)</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="/reports/{{ r.name }}">{{ r.title or r.name }}</a>{% if r.sample %} <span class="badge sample-b">sample</span>{% endif %}<div class="small muted">{{ r.name }}</div></td><td>{{ r.changed }}</td>
+<td class="right">{{ g.actions('reports', r.name, '/reports/' ~ r.name) }} <span class="small"><a href="/reports/{{ r.name }}/{{ 'export.pdf' if edition.features.pdf else 'print' }}">PDF</a> · <a href="/reports/{{ r.name }}/export.html">HTML</a></span></td></tr>{% endfor %}
+</tbody></table>
+{% else %}
+<div class="empty" id="reports-empty"><strong>No reports yet</strong>Finish a threat assessment, then press “Create report” on its results.</div>
+{% endif %}
+{% if ready %}
+<h2>Assessments without a report</h2>
+<ul class="recent" id="ready">{% for a in ready %}<li><a href="/assess/{{ a.id }}/results">{{ a.title }}</a>{% if a.doc.sample %} <span class="badge sample-b">sample</span>{% endif %}
+  <form class="inline" method="post" action="/assess/{{ a.id }}/report"><button class="btn small" type="submit">Create report</button></form><span class="r-when">{{ a.changed }}</span></li>{% endfor %}</ul>
+{% endif %}
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">A report is made from one assessment run: numbers, tables and matrices come from the run. You can also <a href="/reports/new">make a report from any finished run</a>{% if runs %} ({{ runs|length }} available){% endif %}.</p>
+{% if rows %}<ul class="small">{% for r in rows %}<li>{{ r.name }}: run <a href="/runs/{{ r.run }}">{{ r.run }}</a></li>{% endfor %}</ul>{% endif %}
+</details>
+{% endblock %}

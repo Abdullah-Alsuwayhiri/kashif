@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set wide = True %}
+{% set attack_ids = True %}
+{% block title %}Assessment – {{ meta.title }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/assess">assessment</a> / {{ run.id }}</p>
+<h1>Assessment: {{ meta.title }}</h1>
+{% set t = res.totals %}
+<div class="kpis">
+  <div class="kpi"><span class="kpi-n">{{ t.techniques }}</span><span class="kpi-l">techniques in the threat<br>({{ t.groups }} group{{ 's' if t.groups != 1 }})</span></div>
+  <div class="kpi"><span class="kpi-n">{{ t.visibility_pct }}%</span><span class="kpi-l">average visibility<br>({{ t.no_visibility }} with none{% if t.overrides %}, {{ t.overrides }} manual{% endif %})</span></div>
+  <div class="kpi"><span class="kpi-n">{{ t.detection_pct }}%</span><span class="kpi-l">average detection<br>({{ t.no_detection }} with no detection)</span></div>
+  <div class="kpi"><span class="kpi-n">{{ t.visible_not_detected }}</span><span class="kpi-l">visible but not detected<br>(quick wins for new rules)</span></div>
+</div>
+{% include "_outside.html" %}
+<p class="actions"><a class="btn" href="/reports/new?run={{ run.id }}" id="make-report">Make report from this run →</a>
+  <a class="btn secondary" href="/sigma?run={{ run.id }}" id="sigma-link">Sigma suggestions</a>
+  <span class="muted small">Averages: visibility score / 4 and detection score / 5 over the threat's techniques; detection -1 counts as 0.</span></p>
+
+{% for key, label in [('threat', 'Threat profile'), ('visibility', 'Visibility'), ('detection', 'Detection')] %}
+<section class="matrix-sec" id="m-{{ key }}">
+  <div class="paper">{{ svgs[key]|safe }}</div>
+  {% set lk = 'threat' if key == 'threat' else 'threat-' ~ key %}
+  <p class="actions small"><a href="/runs/{{ run.id }}/download/output/navigator/{{ lk }}.json" download>Export (JSON)</a>
+  {% if edition.features.navigator %} · <a target="_blank" rel="noopener" href="{{ nav[lk] }}">Open in Navigator ↗</a>{% endif %}</p>
+</section>
+{% endfor %}
+
+<h2>Per technique</h2>
+<div class="entries-wrap"><table id="tech-table"><thead><tr><th>Technique</th><th>Tactic</th><th class="num">Groups</th><th>Visibility</th><th>Detection</th><th>Based on</th><th>Data sources missing</th></tr></thead><tbody>
+{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td><td class="small">{{ x.tactic }}</td><td class="num">{{ x.groups }}</td>
+<td>{{ x.visibility }} {{ vis_scale|selectattr('value', 'equalto', x.visibility)|map(attribute='name')|first }}
+  {% if x.override %}<div class="small manual-note">manual (auto {{ x.auto if x.auto is not none else '–' }}): {{ x.override_reason }}</div>{% elif x.auto is not none %}<div class="small muted">auto</div>{% endif %}</td>
+<td>{{ x.detection }} {{ det_scale|selectattr('value', 'equalto', x.detection)|map(attribute='name')|first }}</td>
+<td class="small">{{ x.basis|join('; ') }}{% if x.det_comment %}<div class="muted">{{ x.det_comment }}</div>{% endif %}</td>
+<td class="small">{{ x.missing|join(', ') or '–' }}</td></tr>{% endfor %}
+</tbody></table></div>
+
+<div class="grid2">
+<section><h2>Per tactic</h2><table><thead><tr><th>Tactic</th><th class="num">Techniques</th><th class="num">Visibility</th><th class="num">Detection</th></tr></thead><tbody>
+{% for p in res.per_tactic %}<tr><td>{{ p.tactic }}</td><td class="num">{{ p.n }}</td><td class="num">{{ p.vis }}%</td><td class="num">{{ p.det }}%</td></tr>{% endfor %}</tbody></table></section>
+<section><h2>Threat</h2><table><thead><tr><th>Group</th><th>Source</th><th class="num">Techniques</th></tr></thead><tbody>
+{% for g in res.groups %}<tr><td>{{ g.name }}{% if not g.enabled %} <span class="muted">(disabled)</span>{% endif %}</td><td class="small">{{ g.source }}</td><td class="num">{{ g.techniques }}</td></tr>{% endfor %}</tbody></table></section>
+</div>
+{% include "_run_audit.html" %}
+<p class="next"><a href="/reports/new?run={{ run.id }}">Make a report from this run →</a></p>
+{% endblock %}

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff==$(sed -n 's/^ruff==//p' app/requirements-dev.txt)"
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pinned upstream sources and reference data
+        run: |
+          bash scripts/fetch_vendor.sh
+          python3 scripts/collect_core.py --data "$RUNNER_TEMP/data"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the test image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: app/Dockerfile
+          target: dev
+          build-contexts: core=${{ runner.temp }}/data/core
+          tags: kashif-dev:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: pytest
+        run: |
+          docker run --rm -e KASHIF_DATA=/tmp/unused -e KASHIF_FEATURES= \
+            -v "$PWD/app:/srv/app" -v "$PWD/samples:/srv/samples:ro" \
+            kashif-dev:ci pytest -q -p no:cacheprovider

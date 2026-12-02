@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% set wide = True %}
+{% set attack_ids = True %}
+{% block title %}Coverage – {{ meta.params.datasource_file }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/coverage">coverage</a> / {{ run.id }}</p>
+<h1>Coverage: {{ meta.params.datasource_file }} <span class="muted">· {{ res.totals.system }}</span></h1>
+{% include "_coverage_body.html" %}
+{% include "_run_audit.html" %}
+<p class="next"><a href="/coverage/result/{{ run.id }}">Open this result in the guided view →</a></p>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% import "_icons.html" as i %}
+{# Building blocks: page head with "what this step does", wizard bar, choice cards, score guide. #}
+{% macro head(title, does, crumbs=None) %}
+<div class="page-head">
+  {% if crumbs %}<p class="crumbs">{% for label, url in crumbs %}<a href="{{ url }}">{{ label }}</a> / {% endfor %}</p>{% endif %}
+  <h1>{{ title }}</h1>
+  <p class="does" data-does>{{ does }}</p>
+</div>
+{% endmacro %}
+
+{% macro bar(steps, now, done, base='') %}
+<ol class="wizard-bar" aria-label="Progress">
+{% for key, label in steps %}{% set st = 'now' if key == now else ('done' if done.get(key) else '') %}
+  <li class="{{ st }}" {% if key == now %}aria-current="step"{% endif %}>
+    {% if base and (done.get(key) or key == now) and key != now %}<a href="{{ base }}/{{ key }}">{% endif %}
+    <span class="wn">{{ '✓' if st == 'done' else loop.index }}</span>{{ label }}
+    {% if base and (done.get(key) or key == now) and key != now %}</a>{% endif %}
+  </li>
+{% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro choice(url, icon, title, line, when='', need='', get='', state='', primary=False, id='', go='Start') %}
+<a class="choice{{ ' primary' if primary }}" href="{{ url }}" {% if id %}id="{{ id }}"{% endif %}>
+  {% if icon in ('threat', 'coverage', 'logs', 'rules') %}<span class="c-icon" aria-hidden="true">{{ i.icon(icon) }}</span>{% endif %}
+  <span class="c-title">{{ title }}</span>
+  <p class="c-line">{{ line }}</p>
+  {% if when or need or get %}<dl>
+    {% if when %}<dt>When</dt><dd>{{ when }}</dd>{% endif %}
+    {% if need %}<dt>You need</dt><dd>{{ need }}</dd>{% endif %}
+    {% if get %}<dt>You get</dt><dd>{{ get }}</dd>{% endif %}
+  </dl>{% endif %}
+  {% if state %}<span class="c-state">{{ state }}</span>{% endif %}
+  <span class="c-go">{{ go }}</span>
+</a>
+{% endmacro %}
+
+{# Plain examples per detection level, written against the official DeTT&CT meanings (det_scale from scoring_table.xlsx). #}
+{% set DET_EXAMPLES = {
+  -1: 'No rule, and the logs are not used for this technique.',
+  0: 'The logs are kept and you can search them during an investigation, but nothing alerts.',
+  1: 'A simple signature: one known file name, process name, hash, domain or IP. Easy to get around.',
+  2: 'A correlation rule, for example an Office program starting a command shell, or an email link followed by a click.',
+  3: 'Behaviour analytics that catch many known ways of doing the technique, alerting in real time.',
+  4: 'Real-time analytics that catch almost all known ways of doing the technique; hard to get around.',
+  5: 'Like 4, and every known way of doing the technique is covered.'} %}
+{% macro det_guide(det_scale) %}
+<details class="tech guide" id="det-guide"><summary>How do I choose a detection score?</summary>
+<p class="small muted">Level names and the small grey texts are DeTT&amp;CT's official scale; the first line of each is a plain example.</p>
+<dl class="guide-list">
+{% for s in det_scale %}<dt><span class="lvl">{{ s.value }}</span> {{ s.name }}</dt><dd>{{ DET_EXAMPLES[s.value] }}<span class="official">Official: {{ s.text }}</span></dd>{% endfor %}
+</dl></details>
+{% endmacro %}
+
+{# The same actions on every list, in the same order: Open · Rename · Duplicate · Delete #}
+{% macro actions(kind, name, open_url, rename=True, duplicate=True) %}
+<span class="item-actions"><a class="btn small" href="{{ open_url }}">Open</a>
+  {% if rename %}<a href="/items/{{ kind }}/{{ name }}/rename">Rename</a>{% endif %}
+  {% if duplicate %}<form class="inline" method="post" action="/items/{{ kind }}/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>{% endif %}
+  <a class="danger-link" href="/items/{{ kind }}/{{ name }}/delete">Delete</a></span>
+{% endmacro %}

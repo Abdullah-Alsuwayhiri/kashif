@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Compare runs{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/runs">runs</a> / compare</p>
+<h1>Compare two {{ c.kind }} runs</h1>
+<table id="cmp-head"><thead><tr><th></th><th>A</th><th>B</th></tr></thead><tbody>
+<tr><td>Run</td><td><a href="/runs/{{ c.a.id }}">{{ c.a.created_local }}</a><br><span class="small">{{ c.a.title }}</span></td><td><a href="/runs/{{ c.b.id }}">{{ c.b.created_local }}</a><br><span class="small">{{ c.b.title }}</span></td></tr>
+{% for p in c.params %}<tr class="{{ 'changed-row' if p.a != p.b }}"><td>{{ p.what }}</td><td>{{ p.a }}</td><td>{{ p.b }}</td></tr>{% endfor %}
+</tbody></table>
+<h2>Inputs</h2>
+<table id="cmp-inputs"><thead><tr><th>File</th><th>A (version)</th><th>B (version)</th><th>Same content</th></tr></thead><tbody>
+{% for i in c.inputs %}<tr class="{{ '' if i.same else 'changed-row' }}"><td>{{ i.source }}</td><td><code>{{ i.a }}</code></td><td><code>{{ i.b }}</code></td><td>{{ 'yes' if i.same else 'no' }}</td></tr>{% endfor %}
+</tbody></table>
+{% if c.totals %}<h2>Totals</h2>
+<table id="cmp-totals"><thead><tr><th>What</th><th class="num">A</th><th class="num">B</th><th class="num">Change</th></tr></thead><tbody>
+{% for t in c.totals %}<tr class="{{ 'changed-row' if t.a != t.b }}"><td>{{ t.what }}</td><td class="num">{{ t.a }}</td><td class="num">{{ t.b }}</td><td class="num">{% if t.a != t.b %}{{ '%+d'|format(t.b - t.a) }}{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+<h2>Techniques that differ ({{ c.rows|length }})</h2>
+{% if c.rows %}<table id="cmp-rows"><thead><tr><th>Technique</th><th>What</th><th>A</th><th>B</th></tr></thead><tbody>
+{% for r in c.rows %}{% for what, x, y in r.cols %}<tr><td>{% if loop.first %}<code>{{ r.id }}</code> {{ r.name }}{% endif %}</td><td>{{ what }}</td><td>{{ x }}</td><td>{{ y }}</td></tr>{% endfor %}{% endfor %}
+</tbody></table>{% else %}<p class="muted">No technique differs.</p>{% endif %}
+{% endblock %}

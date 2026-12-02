@@ -1,0 +1,48 @@
+# Kashif – install from the published images (no build needed).
+#   Lite (default):  docker compose up -d
+#   Full:            docker compose --profile full up -d        (adds server PDF, ATT&CK Navigator, DeTT&CT Editor)
+# Open http://127.0.0.1:8000/
+# Every port listens on 127.0.0.1 only, unless KASHIF_BIND is set (see README "Configuration").
+# Your data lives in the Docker volume "kashif-data", or in the folder KASHIF_DATA points to.
+# To build the images from source instead: docker-compose.build.yml (see docs/CONTRIBUTING.md).
+name: kashif
+
+services:
+  kashif:
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:${KASHIF_VERSION:-1.0.0}
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      DETTECT_EDITOR_PORT: ${DETTECT_EDITOR_PORT:-8080}
+      NAVIGATOR_PORT: ${NAVIGATOR_PORT:-4200}
+    ports:
+      - "${KASHIF_BIND:-127.0.0.1}:${KASHIF_PORT:-8000}:8000"
+    volumes:
+      - ${KASHIF_DATA:-kashif-data}:/data
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- Full edition only
+  pdf:
+    # Server-side PDF of reports (headless Chromium). Internal network only, no published port.
+    profiles: [full]
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:pdf-${KASHIF_VERSION:-1.0.0}
+    restart: unless-stopped
+
+  navigator:
+    # Official ATT&CK Navigator 4.9.5 (unmodified), offline on ATT&CK 16.1.
+    profiles: [full]
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:navigator-${KASHIF_VERSION:-1.0.0}
+    ports:
+      - "${KASHIF_BIND:-127.0.0.1}:${NAVIGATOR_PORT:-4200}:4200"
+    restart: unless-stopped
+
+  dettect:
+    # Official DeTT&CT 2.0.0 Editor (unmodified).
+    profiles: [full]
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:dettect-${KASHIF_VERSION:-1.0.0}
+    command: ["python", "dettect.py", "editor"]
+    ports:
+      - "${KASHIF_BIND:-127.0.0.1}:${DETTECT_EDITOR_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  kashif-data:

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% set attack_ids = True %}
+{% block title %}My detection – {{ doc.title }}{% endblock %}
+{% block body %}
+{{ g.head('Threat assessment: ' ~ doc.title, 'Step 3 of 4: say how well your rules detect each attack technique of this threat. Scores from your rules are already filled in; change anything that is not right.') }}
+{{ g.bar(steps, now, done, wbase) }}
+{% if doc.sample %}<div class="sample-banner">Sample data – an example, not your environment.</div>{% endif %}
+{% include "_messages.html" %}
+{% set n_pre = rows|selectattr('prefilled')|list|length %}
+<p class="summary-line"><strong>{{ rows|length }}</strong> attack techniques.
+  {% if n_pre %}<b>{{ n_pre }}</b> filled in from <a href="/rules" target="_blank" rel="noopener">My rules</a> – check them and press Save.{% endif %}</p>
+{% if not rules_n %}<div class="box warn">You have no rules in <a href="/rules" target="_blank" rel="noopener">My rules</a> yet, so nothing is filled in. Set the scores here, or add your rules (opens in a new tab) and reload this page.</div>{% endif %}
+{{ g.det_guide(det_scale) }}
+
+<form method="post" action="{{ wbase }}/detection" id="tech-form">
+<input type="hidden" name="base" value="{{ base }}">
+<div class="entries-wrap"><table class="det-table" id="det-table">
+<thead><tr><th>Attack technique</th>
+  <th>Visibility <span class="tip" title="Worked out from your log sources. Change it only if you know better – a reason is required.">?</span></th>
+  <th>Detection <span class="tip" title="How well your rules detect it: -1 None … 5 Excellent. See 'How do I choose a detection score?' above.">?</span></th>
+  <th>Based on <span class="tip" title="The rules or use cases this score is based on, one per line.">?</span></th>
+  <th>Note <span class="tip" title="Why this score, e.g. 'proxy logs only, HTTPS not inspected'. Kept in the score history.">?</span></th></tr></thead>
+<tbody>
+{% for r in rows %}{% set i = loop.index0 %}{% set d = r.detection[0] %}
+{% set p_score = posted.get('t-%d-d-0-score'|format(i), r.form_score|string) if posted else r.form_score|string %}
+<tr data-tid="{{ r.id }}" class="{{ 'notinfile' if not r.in_file }}">
+  <td><input type="hidden" name="t-{{ i }}-id" value="{{ r.id }}"><code>{{ r.id }}</code> {{ r.name }}
+    <div class="muted small">{{ r.tactics|join(', ') }}</div></td>
+  <td class="vis">
+  {% for v in r.visibility %}{% set j = loop.index0 %}
+    {% if not v.missing %}
+    {% if r.visibility|length > 1 %}<div class="small muted">{{ v.applicable_to|join(', ') }}</div>{% endif %}
+    {% set p_v = posted.get('t-%d-v-%d-score'|format(i, j), v.score|string) if posted else v.score|string %}
+    <select name="t-{{ i }}-v-{{ j }}-score" class="score" data-current="{{ v.score }}" aria-label="Visibility {{ r.id }}">
+      {% for s in vis_scale %}<option value="{{ s.value }}" {% if s.value|string == p_v %}selected{% endif %} title="{{ s.text }}">{{ s.value }} – {{ s.name }}{% if s.value == v.auto %} (auto){% endif %}</option>{% endfor %}</select>
+    {% if v.manual and v.score != v.auto %}<div class="small manual-note">changed by hand (auto {{ v.auto if v.auto is not none else '–' }}): {{ v.reason }}</div>{% endif %}
+    <input type="text" name="t-{{ i }}-v-{{ j }}-reason" value="{{ posted.get('t-%d-v-%d-reason'|format(i, j), '') if posted else '' }}" placeholder="reason, if you change it" aria-label="Reason {{ r.id }}" class="reason" {% if posted and p_v != v.score|string %}required{% endif %}>
+    {% else %}<span class="muted small">0 – None (no log source for it)</span>{% endif %}
+  {% endfor %}</td>
+  <td><select name="t-{{ i }}-d-0-score" class="score det" aria-label="Detection {{ r.id }}">
+    {% for s in det_scale %}<option value="{{ s.value }}" {% if s.value|string == p_score %}selected{% endif %} title="{{ s.text }}">{{ s.value }} – {{ s.name }}</option>{% endfor %}</select>
+    {% if r.prefilled %}<div><span class="badge from-rules" title="Highest score of the rules in 'Based on'. Saved only when you press Save.">from My rules</span></div>
+    {% elif r.differs %}<div class="small">My rules say <b>{{ r.rules.score }}</b> ({{ r.rules.rules|length }} rule{{ 's' if r.rules.rules|length != 1 }})
+      <button type="button" class="link use-rules" data-score="{{ r.rules.score }}" data-rules="{{ r.rules.rules|join('\n') }}">use</button></div>{% endif %}
+    {% if r.other_rules %}<div class="small muted" title="These rules run on some groups of machines only, so they do not count for a detection score that covers all systems.">Not counted (some machines only): {{ r.other_rules|join('; ') }}</div>{% endif %}</td>
+  <td><textarea name="t-{{ i }}-d-0-location" rows="{{ [r.form_location|length, 2]|max }}" aria-label="Based on {{ r.id }}" placeholder="e.g. SIEM: Link clicked in a phishing email">{{ posted.get('t-%d-d-0-location'|format(i), r.form_location|join('\n')) if posted else r.form_location|join('\n') }}</textarea></td>
+  <td><textarea name="t-{{ i }}-d-0-note" rows="2" aria-label="Note {{ r.id }}" placeholder="why this score (optional)">{{ posted.get('t-%d-d-0-note'|format(i), d.note) if posted else d.note }}</textarea>
+    <input type="hidden" name="t-{{ i }}-d-0-comment" value="{{ d.comment }}">
+    {% if d.comment %}<div class="small muted" title="Comment on this technique's detection in the file">Earlier comment: {{ d.comment }}</div>{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table></div>
+<div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/logs">← Back</a>
+  <span class="muted small">Saving keeps every earlier score in the history.</span>
+  <button class="btn" type="submit" id="save-detection">Save and see results →</button></div>
+</form>
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">Scores are saved in the DeTT&amp;CT technique file <a href="/techniques/{{ doc.techniques }}">{{ doc.techniques }}</a> as new <code>score_logbook</code> entries (visibility overrides with <code>auto_generated: false</code> and your reason; detection with your note as the entry comment; “Based on” = <code>location</code>), then checked with <code>dettect.py d --health</code>.</p>
+</details>
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  const form = document.getElementById('tech-form');
+  form.addEventListener('change', e => {
+    const s = e.target;
+    if (s.matches('select.score') && s.dataset.current !== undefined) {
+      const reason = s.parentElement.querySelector('input.reason');
+      const changed = s.value !== s.dataset.current;
+      reason.required = changed; reason.classList.toggle('need', changed);
+      if (changed) reason.placeholder = 'reason required';
+    }
+  });
+  const fit = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+  form.querySelectorAll('textarea').forEach(fit);
+  form.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') fit(e.target); });
+  form.querySelectorAll('button.use-rules').forEach(b => b.addEventListener('click', () => {
+    const tr = b.closest('tr');
+    tr.querySelector('select.det').value = b.dataset.score;
+    tr.querySelector('textarea[name$="-location"]').value = b.dataset.rules;
+    b.parentElement.textContent = 'Filled in from My rules – press Save to keep it.';
+  }));
+})();
+</script>{% endblock %}

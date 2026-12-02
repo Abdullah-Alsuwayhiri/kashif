@@ -1,0 +1,25 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["kashif/static", "kashif/templates"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RUF"]
+ignore = [
+  "E731",     # small lambdas as local helpers read well here
+  "SIM108",   # ternaries are not always clearer
+  "RUF001", "RUF002", "RUF003",  # en dashes, arrows and other typographic characters are intended in user text
+  "RUF005",   # list concatenation reads better than unpacking in command lines
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["SIM115"]   # tests read fixture files with open().read()
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 160   # code is formatted at 120; only long string literals (SVG, XML, commands) go beyond
+
+[tool.ruff.lint.isort]
+known-first-party = ["kashif", "tests"]
+
+[tool.ruff.format]
+quote-style = "single"

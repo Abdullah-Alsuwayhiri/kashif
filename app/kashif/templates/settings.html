@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}Settings{% endblock %}
+{% block body %}
+{{ g.head('Settings', 'How Kashif looks, which edition is running, report options, and where the reference data comes from.') }}
+<div class="card" id="theme-card"><h3>Theme</h3>
+  <label class="inline-l"><input type="radio" name="theme-choice" value="light"> Light</label>
+  <label class="inline-l"><input type="radio" name="theme-choice" value="dark"> Dark</label>
+  <p class="muted small">Kept in this browser. Reports and their matrices always print on white.</p></div>
+
+<div class="card" id="edition-card"><h3>Edition</h3>
+  <p>This is the <b id="edition-name">{{ edition.name }}</b> edition of Kashif {{ edition.version }}.</p>
+  <table class="small"><tbody>
+    <tr><td>Results, matrices and reports in Kashif</td><td>Included</td></tr>
+    <tr><td>Report as PDF</td><td>{% if edition.features.pdf %}Made on the server{% else %}Print-ready page: use your browser's “Save as PDF”{% endif %}</td></tr>
+    <tr><td>Export results as JSON</td><td>Included (Expert tools)</td></tr>
+    <tr><td>Open results in ATT&amp;CK Navigator</td><td>{{ 'Included (Expert tools)' if edition.features.navigator else 'Full edition only' }}</td></tr>
+    <tr><td>Bundled log-source editor</td><td>{{ 'Included (Expert tools)' if edition.features.editor else 'Full edition only' }}</td></tr>
+  </tbody></table>
+  <p class="small muted">Switching edition never changes your data: both editions use the same data folder.
+  {% if edition.key == 'lite' %}To switch to Full, run <code>docker compose --profile full up -d</code> in the Kashif folder.{% else %}To go back to Lite, run <code>docker compose --profile full down</code> then <code>docker compose up -d</code>.{% endif %}</p></div>
+
+<div class="card" id="report-card"><h3>Reports</h3>
+  {% if saved == 'reports' %}<div class="box ok" role="status">Saved.</div>{% endif %}
+  <form method="post" action="/settings/reports">
+    <label class="inline-l"><input type="checkbox" name="author_credit" {% if prefs.report_author_credit %}checked{% endif %} id="author-credit">
+      Add “Made with Kashif, built by Abdullah Alsuwayhiri” as a small line in the report footer</label>
+    <p class="muted small">Off by default, so a report carries your organisation's name, not the tool's.</p>
+    <button class="btn small" type="submit">Save</button></form></div>
+
+<div class="card" id="trash-card"><h3>Trash</h3><p>Deleted items can be restored or deleted permanently. <a class="btn small secondary" href="/trash">Open the Trash</a></p></div>
+
+<div class="card" id="data-card"><h3>Reference data</h3>
+  <p>MITRE ATT&amp;CK® Enterprise <b>{{ attack_version }}</b>, kept locally – no internet needed.</p>
+  {% if problems %}<div class="box error"><strong>Reference data check failed</strong><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+  {% else %}<p class="ok">✓ All reference files match their recorded checksums.</p>{% endif %}</div>
+
+<section class="card" id="about"><h3>About &amp; credits</h3>
+  <p><b>Kashif {{ edition.version }}</b> ({{ edition.name }} edition) – detection coverage assessment. Built by Abdullah Alsuwayhiri. Free software under the GNU General Public License v3.0 (see LICENSE and NOTICE in the source).</p>
+  <p>Kashif guides the workflow of these open projects and runs them unchanged:</p>
+  <ul class="small">
+    <li><b>DeTT&amp;CT</b> 2.0.0 – analysis engine (rabobank-cdc/DeTTECT, GPL-3.0).</li>
+    <li><b>MITRE ATT&amp;CK®</b> {{ attack_version }} – techniques, groups and data sources. © The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation. ATT&amp;CK® is a registered trademark of The MITRE Corporation. MITRE does not endorse Kashif.</li>
+    <li><b>ATT&amp;CK Navigator</b> 4.9.5 – layer format; bundled in the Full edition (Apache-2.0).</li>
+    <li><b>SigmaHQ</b> rules, commit 698f091 – rule suggestions (Detection Rule License 1.1); the Sigma specification (sigma-specification).</li>
+    <li><b>Center for Threat-Informed Defense</b> Security Stack Mappings – log-source references (Apache-2.0).</li>
+    <li><b>IBM Plex</b> typeface (SIL Open Font License 1.1).</li>
+  </ul>
+  {% if manifest %}<table class="small"><thead><tr><th>Source</th><th>Version</th><th>Commit</th><th>Licence</th></tr></thead><tbody>
+  {% for s in manifest.sources %}<tr><td>{{ s.name }}<div class="small muted">{{ s.repo }}</div></td><td>{{ s.version }}</td><td><code>{{ s.commit[:7] }}</code></td><td class="small">{{ s.licence }}</td></tr>{% endfor %}
+  </tbody></table><p class="muted small">Collected {{ manifest.collected_at }}.</p>{% endif %}</section>
+{% endblock %}

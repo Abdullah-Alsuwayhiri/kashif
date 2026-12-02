@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ rel }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="{{ back }}">{{ run.id if run else back }}</a> / {{ rel }}</p>
+<h1 class="fv-title"><code>{{ rel }}</code></h1>
+<p class="actions"><span class="muted small">{{ size }} bytes · read-only</span> <a class="btn secondary small" href="{{ download }}">Download</a> <a href="{{ back }}">← back</a></p>
+{% if cut %}<div class="box warn">Large file: only the first 2 MB are shown. Download it for the full file.</div>{% endif %}
+{% if code is none %}<div class="box warn">Binary file: download it to open.</div>
+{% else %}<pre class="code" id="file-code"><code>{{ code|safe }}</code></pre>{% endif %}
+{% endblock %}

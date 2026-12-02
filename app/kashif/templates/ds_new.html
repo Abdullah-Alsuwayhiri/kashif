@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import system_row %}
+{% import "_guide.html" as g %}
+{% block title %}Set up my log sources{% endblock %}
+{% block body %}
+{{ g.head('Set up my log sources', 'Three short steps: 1) give this set a name, 2) list the groups of machines, 3) tick the kinds of logs you collect. You score how good each log is on the next page.', [('Log sources', '/datasources')]) }}
+<details class="tech"><summary>Details for power users</summary><p class="small">Saved as a DeTT&amp;CT data-source-administration file. Groups of machines = DeTT&amp;CT “systems” (<code>applicable_to</code>) with their platforms. Log kinds = the official names only: 106 ATT&amp;CK data components + 4 DeTT&amp;CT data sources (DeTT&amp;CT 2.0.0).</p></details>
+{% include "_messages.html" %}
+<form method="post" action="/datasources/new" id="dsform">
+  <label>Name of this set of log sources
+    <input name="name" value="{{ form.name }}" required pattern="[a-z0-9][a-z0-9_\-]{1,62}" placeholder="email-coverage-current">
+    <span class="help">Lower-case letters, digits, "-" or "_". Example: <code>email-coverage-current</code>. An existing file is never overwritten.</span>
+  </label>
+
+  <fieldset id="systems">
+    <legend>Groups of machines (systems)</legend>
+    <span class="help">A system is a group of machines that share the same data sources (example: <code>office-workstations</code> on Windows, <code>mail-servers</code> on Linux).
+    Not “all” (reserved). The data-source list below shows only names that exist on these platforms.</span>
+    <div data-sys-list>
+    {% for s in form.systems %}{{ system_row(loop.index0, s, cat.platforms) }}{% endfor %}
+    </div>
+    <template id="sys-template">{{ system_row('__I__', {'name': '', 'orig': '', 'platforms': [], 'remove': False}, cat.platforms) }}</template>
+    <p class="suggest">Suggestions: {% for n, ps in suggested_systems %}<button type="button" class="chip-btn" data-suggest-name="{{ n }}" data-suggest-platforms="{{ ps|join('|') }}">{{ n }} <span class="muted">({{ ps|join(', ') }})</span></button>{% endfor %}</p>
+    <button type="button" class="btn secondary small" id="add-system">+ Add system</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Data sources <span class="muted" id="count"></span></legend>
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search names…" aria-label="Search data sources">
+      <button type="button" class="link" id="all-on">Switch on all shown</button>
+      <button type="button" class="link" id="all-off">Switch off all</button>
+    </div>
+    {% for title, entries in cat.grouped() %}
+    <div class="dsgroup">
+      <h3>{{ title }}</h3>
+      {% for e in entries %}
+      <label class="ds" data-platforms="{{ e.platforms|join('|') }}" data-name="{{ e.name|lower }}" title="{{ e.description[:400] }}">
+        <input type="checkbox" name="ds" value="{{ e.name }}" {% if e.name in form.selected %}checked{% endif %}>
+        <span>{{ e.name|ds }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </fieldset>
+  <p><button class="btn" type="submit">Finish – create file</button></p>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('rows.js') }}"></script><script src="{{ static_url('ds_new.js') }}"></script>{% endblock %}

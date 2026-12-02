@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}Home{% endblock %}
+{% block body %}
+<div class="hero">
+  <div class="page-head">
+    <h1>What do you want to do?</h1>
+    <p class="does" data-does>Pick a goal. Kashif walks you through it one step at a time.</p>
+  </div>
+  {% if not sample %}
+  <form method="post" action="/sample/load" id="sample-load">
+    <button class="btn secondary big" type="submit" title="Adds a fictional example company: log sources, detection rules and a phishing threat. You can remove it with one click.">Try it with sample data</button>
+  </form>
+  {% endif %}
+</div>
+{% if request.query_params.get('removed') %}<div class="box ok" role="status">Sample data removed: {{ request.query_params.get('removed') }}.</div>{% endif %}
+{% if request.query_params.get('discarded') %}<div class="box ok" role="status">Draft discarded: {{ request.query_params.get('discarded') }}.</div>{% endif %}
+{% if sample %}
+<div class="sample-banner" role="status"><span><b>Sample data is loaded</b> (names start with “sample-”). It is an example only, not your environment.</span>
+  {% if sample.assessments %}<a href="/assess/{{ sample.assessments[-1] }}">Open the sample assessment →</a>{% endif %}
+  <form method="post" action="/sample/remove" id="sample-remove"><button class="btn small secondary" type="submit">Remove sample data</button></form></div>
+{% endif %}
+
+{% if setup %}
+<section class="setup" id="setup">
+  <h2>Set up your environment first</h2>
+  <ol class="checklist">
+    <li class="{{ 'todo' }}"><span class="ck">1</span><div><b>Add your log sources</b> <span class="badge manual-b">required</span>
+      <div class="small">Every analysis starts from which logs you collect and how good they are.
+      {% if env.empty_sets %}You have {{ env.empty_sets|length }} set{{ 's' if env.empty_sets|length != 1 }} ({{ env.empty_sets|join(', ') }}) without quality scores yet – results would be empty.{% endif %}</div></div>
+      {% if env.empty_sets %}<a class="btn" href="/datasources/{{ env.empty_sets[0] }}?then=/">Fill in {{ env.empty_sets[0] }}</a>{% else %}<a class="btn" href="/datasources">Add log sources</a>{% endif %}</li>
+    <li class="{{ 'done' if env.rules else 'todo' }}"><span class="ck">{{ '✓' if env.rules else '2' }}</span><div><b>Add your detection rules</b> <span class="badge">optional</span>
+      <div class="small">{% if env.rules %}{{ env.rules }} rule{{ 's' if env.rules != 1 }} saved.{% else %}They fill in detection scores for you; without them you set scores by hand.{% endif %}</div></div>
+      <a class="btn secondary" href="/rules">{{ 'Edit rules' if env.rules else 'Add rules' }}</a></li>
+  </ol>
+</section>
+{% else %}
+<p class="env-bar" id="env-bar"><span>Your environment:</span>
+  {% if env.sets %}<span id="env-ready"><span class="env-n">{{ env.ready }}</span> log-source set{{ 's' if env.ready != 1 }} ready</span>
+  {% if env.not_scored %}<span id="env-not-scored"><span class="env-n">{{ env.not_scored }}</span> not scored yet</span>{% endif %}{% else %}<span>no log sources of your own yet</span>{% endif %}
+  <span><span class="env-n">{{ env.rules }}</span> detection rule{{ 's' if env.rules != 1 }}</span>
+  {% if env.sample_sets or env.sample_rules %}<span class="muted" id="env-sample">Sample: {{ env.sample_sets }} log-source set{{ 's' if env.sample_sets != 1 }}, {{ env.sample_rules }} sample rule{{ 's' if env.sample_rules != 1 }}</span>{% endif %}
+  <span><a href="/datasources">Edit log sources</a> <a href="/rules">Edit rules</a></span></p>
+{% endif %}
+
+<h2 class="sr">Analyze</h2>
+<div class="choices main-goals{{ ' dimmed' if setup }}" id="goals">
+  {{ g.choice('/assess', 'threat', 'Am I ready for a specific threat?', 'Pick an attacker group or attack scenario: see what your logs can see and what your rules detect.',
+     when='Before a threat-focused review.', need='Log sources; rules help.', get='Three matrices, a plain summary, next steps, a report.',
+     state=('Needs log sources first' if setup else ''), id='goal-assess') }}
+  {{ g.choice('/coverage', 'coverage', 'What can my logs see?', 'See which attack techniques in all of MITRE ATT&CK® your log sources give you visibility into.',
+     when='To find blind spots.', need='Log sources.', get='A coverage map, biggest gaps, logs that add most.',
+     state=('Needs log sources first' if setup else ''), id='goal-coverage') }}
+</div>
+{% if not setup %}<div class="choices setup-goals">
+  {{ g.choice('/datasources', 'logs', 'Set up my log sources', 'Which logs you collect (email, proxy, EDR …) and how good they are.',
+     state=(env.sets ~ ' set' ~ ('s' if env.sets != 1 else '') ~ ', ' ~ env.ready ~ ' ready') if env.sets else 'Required – none of your own yet', id='goal-logs', go='Open') }}
+  {{ g.choice('/rules', 'rules', 'Add my detection rules', 'Your SIEM and EDR rules and the attack techniques each one detects.',
+     state=(env.rules ~ ' rule' ~ ('s' if env.rules != 1 else '')) if env.rules else 'Optional – none of your own yet', id='goal-rules', go='Open') }}
+</div>{% else %}<span id="goal-logs" hidden></span><span id="goal-rules" hidden></span>{% endif %}
+<div class="tools" id="tools">
+  <a class="tool" href="/reports" id="goal-reports"><b>My reports</b> <span class="muted small">{{ env.reports }} report{{ 's' if env.reports != 1 }} · edit and export PDF</span></a>
+  <a class="tool" href="/sigma" id="goal-sigma"><b>Find Sigma rules for my gaps</b> <span class="muted small">public rule ideas per technique</span></a>
+</div>
+
+<section>
+  <h2>Recent work</h2>
+  {% if recent %}
+  <ul class="recent" id="recent">
+  {% for r in recent %}<li><span class="r-kind">{{ r.kind }}</span><a href="{{ r.url }}">{{ r.title }}</a>
+    {% if r.sample %}<span class="badge sample-b">sample</span>{% endif %}
+    {% if r.state and r.state != 'report' %}<span class="badge st-{{ r.state }}">{{ r.state }}</span>{% endif %}
+    {% if r.state == 'draft' %}<a class="small danger-link" href="/items/assessments/{{ r.id }}/delete">Discard draft</a>{% endif %}
+    <span class="r-when">{{ r.when }}</span></li>{% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty"><strong>Nothing yet</strong>Your assessments, coverage results and reports will be listed here, one click to reopen.</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% set attack_ids = True %}
+{% block title %}{{ 'Edit rule' if index is not none else 'Add a rule' }}{% endblock %}
+{% block body %}
+{{ g.head('Edit rule' if index is not none else 'Add a rule', 'One detection rule: where it runs, which attack techniques it detects, and how well.', [('My rules', '/rules')]) }}
+{% include "_messages.html" %}
+<form method="post" action="/rules/save" id="rule-form" class="card">
+  <input type="hidden" name="base" value="{{ base }}">{% if index is not none %}<input type="hidden" name="index" value="{{ index }}">{% endif %}
+  <div class="grid2">
+    <label>Rule name<input name="name" value="{{ rule.name }}" required placeholder="Office app spawning a command shell">
+      <span class="help">The name as it appears in your SIEM or EDR.</span></label>
+    <label>System<input name="system" value="{{ rule.system }}" list="systems" placeholder="QRadar, Splunk, EDR …">
+      <span class="help">Where the rule runs. Optional.</span></label>
+  </div>
+  <datalist id="systems">{% for s in systems %}<option value="{{ s }}">{% endfor %}</datalist>
+  <label>Attack techniques it detects<input name="techniques" id="techniques" value="{{ rule.techniques|join(' ') }}" required placeholder="T1566.001 T1204.002">
+    <span class="help">ATT&amp;CK technique IDs, separated by spaces or commas. A rule counts only for the IDs listed here (T1204 does not include T1204.002).</span></label>
+  <ul class="pchips" id="tech-names" aria-live="polite"></ul>
+  <label>How well does it detect? <span class="tip" title="Official detection scale. See 'How do I choose' below.">?</span>
+    <select name="score" id="score" required>
+      <option value="" {% if rule.score in ('', none) %}selected{% endif %}>Choose…</option>
+      {% for s in det_scale %}<option value="{{ s.value }}" {% if rule.score|string == s.value|string %}selected{% endif %} title="{{ s.text }}">{{ s.value }} – {{ s.name }}</option>{% endfor %}
+    </select></label>
+  {{ g.det_guide(det_scale) }}
+  <label>Applies to (optional)<input name="applies_to" value="{{ (rule.applies_to or ['all'])|join(' ') if rule.applies_to is not string else rule.applies_to }}" list="groups" placeholder="all">
+    <span class="help">The groups of machines the rule runs on, e.g. <code>workstations</code>. Leave “all” if it covers every machine. A rule for some groups only does not raise the score for all systems.</span></label>
+  <datalist id="groups"><option value="all">{% for g_ in groups %}<option value="{{ g_ }}">{% endfor %}</datalist>
+  <label>Note<textarea name="note" rows="2" placeholder="e.g. uses proxy logs only; tested in the last purple-team exercise">{{ rule.note }}</textarea></label>
+  <div class="wizard-nav"><a class="btn secondary" href="/rules">Cancel</a><button class="btn" type="submit">Save rule</button></div>
+</form>
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  const names = {{ tech_names|tojson }};
+  const inp = document.getElementById('techniques'), out = document.getElementById('tech-names');
+  function upd() {
+    out.innerHTML = '';
+    inp.value.toUpperCase().split(/[\s,;|]+/).filter(Boolean).forEach(id => {
+      const li = document.createElement('li');
+      li.textContent = names[id] ? `${id} ${names[id]}` : `${id} – not an ATT&CK 16.1 technique`;
+      if (!names[id]) li.className = 'bad';
+      out.appendChild(li);
+    });
+  }
+  inp.addEventListener('input', upd); upd();
+})();
+</script>{% endblock %}

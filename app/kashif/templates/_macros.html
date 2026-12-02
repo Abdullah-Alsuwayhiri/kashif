@@ -1,0 +1,72 @@
+{# Yes/No switch; still a real checkbox (value yes) so the form works without JavaScript #}
+{% macro toggle(name, on, label, extra='') %}<label class="switch" title="{{ label }}"><input type="checkbox" name="{{ name }}" value="yes" {% if on %}checked{% endif %} {{ extra }} aria-label="{{ label }}"><span class="track" aria-hidden="true"></span><span class="yes" aria-hidden="true">Yes</span><span class="no" aria-hidden="true">No</span></label>{% endmacro %}
+
+{# one system row; i = index (number or "__I__" in templates); edit = file page (rename/remove) #}
+{% macro system_row(i, s, platforms, edit=False) %}
+<div class="sysrow" data-sys>
+  <label>System name
+    <input type="text" name="sys-{{ i }}-name" value="{{ s.name }}" placeholder="e.g. office-workstations" aria-label="System name">
+    {% if edit %}<input type="hidden" name="sys-{{ i }}-orig" value="{{ s.orig }}">{% endif %}
+  </label>
+  <div>
+    <span class="help">Platforms (none ticked = all platforms)</span>
+    <div class="chips">
+      {% set ticked = s.platforms|map('lower')|list %}
+      {% for p in platforms %}<label class="chip"><input type="checkbox" name="sys-{{ i }}-platform" value="{{ p }}" {% if p|lower in ticked %}checked{% endif %}> {{ p }}</label>{% endfor %}
+    </div>
+  </div>
+  <div>
+    {% if edit and s.orig %}
+    <label class="chip"><input type="checkbox" name="sys-{{ i }}-remove" value="yes" {% if s.remove %}checked{% endif %}> Remove</label>
+    {% else %}
+    <button type="button" class="link" data-remove-row>Remove</button>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{# one data-source entry row; k = index or "__K__"; systems = names usable in applicable_to.
+   Compact row (name, systems, products, enabled, quality badge) that opens to edit the rest.
+   Every field stays inside the same <tr data-entry>, so saving and the checks work exactly as before. #}
+{% macro entry_row(k, e, systems, dims, qt, pg) %}
+{% set at_low = e.applicable_to|map('lower')|list %}
+<tr data-entry data-ds="{{ e.ds }}" class="{{ 'is-removed' if e.remove }}">
+  <td class="dsname"><input type="hidden" name="e-{{ k }}-ds" value="{{ e.ds }}"><input type="hidden" name="e-{{ k }}-src" value="{{ e.src }}"><span data-dsname>{{ e.ds|ds }}</span></td>
+  <td class="applies"><span class="cell-label">Applies to</span>
+    <label><input type="checkbox" name="e-{{ k }}-applicable_to" value="all" {% if 'all' in at_low %}checked{% endif %} data-all> all</label>
+    {% for s in systems %}<label><input type="checkbox" name="e-{{ k }}-applicable_to" value="{{ s }}" {% if s|lower in at_low %}checked{% endif %}> {{ s }}</label>{% endfor %}
+    {% for a in e.applicable_to %}{% if a|lower != 'all' and a|lower not in systems|map('lower')|list %}<label title="not in this file's systems"><input type="checkbox" name="e-{{ k }}-applicable_to" value="{{ a }}" checked> {{ a }} ⚠</label>{% endif %}{% endfor %}
+  </td>
+  <td class="products" data-products><span class="cell-label">Products</span>
+    <ul class="pchips" data-chips aria-label="Products">{% for p in e.products %}<li><span>{{ p }}</span><button type="button" class="x" data-chip-remove aria-label="Remove {{ p }}">×</button></li>{% endfor %}</ul>
+    <select data-product-pick aria-label="Add a product" class="js-only">
+      <option value="">+ add product…</option>
+      {% for group, items in pg(e.ds) %}<optgroup label="{{ group }}">{% for p in items %}<option>{{ p }}</option>{% endfor %}</optgroup>{% endfor %}
+      <option value="__other__">Other (type your own)…</option>
+    </select>
+    <span class="other" data-other hidden><input type="text" list="known-products" placeholder="Product name" aria-label="Other product" data-other-input><button type="button" class="btn secondary small" data-other-add>Add</button></span>
+    <textarea name="e-{{ k }}-products" rows="1" aria-label="Products (one per line)" data-products-raw>{{ e.products|join('\n') }}</textarea>
+  </td>
+  <td class="en"><span class="cell-label">Enabled</span>{{ toggle('e-' ~ k ~ '-enabled', e.enabled, 'Enabled', 'data-enabled') }}</td>
+  <td class="qsum">{% set q = namespace(t=0, any=False) %}{% for d in dims %}{% set v = (e.dq[d]|string)|int(0) %}{% set q.t = q.t + v %}{% if v > 0 %}{% set q.any = True %}{% endif %}{% endfor %}
+    <span class="qbadge {{ 'q-none' if not q.any else ('q-ok' if q.t / dims|length >= 2.5 else '') }}" data-qbadge title="Average of the five data-quality scores (0–5)">{{ ('Quality ' ~ ('%.1f'|format(q.t / dims|length)) ~ '/5') if q.any else 'Quality: not scored' }}</span>
+    <input type="checkbox" class="more-toggle" id="more-{{ k }}" aria-controls="more-panel-{{ k }}">
+    <label for="more-{{ k }}" class="btn secondary small" data-more>Edit quality ▾</label></td>
+  <td class="more" data-more-panel id="more-panel-{{ k }}">
+    <div class="more-grid">
+      {% for d in dims %}{% set cur = e.dq[d] %}{% set ns = namespace(sel='') %}
+      <label class="dqf" title="{{ qt[d].title }}: {{ qt[d].description }}&#10;&#10;Question: {{ qt[d].questions }}&#10;&#10;Example: {{ qt[d].example }}">{{ qt[d].title }} ⓘ
+      <select name="e-{{ k }}-dq_{{ d }}" data-dq aria-label="{{ qt[d].title }}" class="dq">
+        {% for sc in qt[d].scores %}{% set label = sc.value ~ ' - ' ~ sc.name ~ (': ' ~ sc.text if sc.text else '') %}
+        <option value="{{ sc.value }}" {% if cur|string == sc.value|string %}selected{% set ns.sel = label %}{% endif %} title="{{ label }}" data-short="{{ sc.value }} - {{ sc.name }}" data-full="{{ label }}">{{ label }}</option>{% endfor %}
+        {% if not ns.sel %}<option value="{{ cur }}" selected>{{ cur }} (not allowed: choose 0-5)</option>{% endif %}
+      </select></label>{% endfor %}
+      <label>Registered<input type="text" class="date" name="e-{{ k }}-date_registered" value="{{ e.date_registered }}" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" maxlength="10" aria-label="Date registered"></label>
+      <label>Connected<input type="text" class="date" name="e-{{ k }}-date_connected" value="{{ e.date_connected }}" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" maxlength="10" aria-label="Date connected"></label>
+      <label title="Analysts can search and build rules on this data (e.g. it is in the SIEM). It does not change the scores.">Available for analytics ⓘ {{ toggle('e-' ~ k ~ '-analytics', e.analytics, 'Available for data analytics') }}</label>
+      <label class="wide">Comment<textarea name="e-{{ k }}-comment" rows="1" aria-label="Comment">{{ e.comment }}</textarea></label>
+      <label class="rm"><input type="checkbox" name="e-{{ k }}-remove" value="yes" {% if e.remove %}checked{% endif %} data-remove aria-label="Remove entry"> Remove this entry</label>
+    </div>
+  </td>
+</tr>
+{% endmacro %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}Runs{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / runs</p>
+<h1>Runs</h1>
+<p class="lead">Every coverage run, technique-file generation and assessment has its own folder with the input files exactly as used,
+the commands as executed, and all outputs. Open one to see its results, commands and files; tick two of the same kind to compare them.</p>
+{% include "_messages.html" %}
+<form method="get" action="/runs" class="toolbar" id="kind-form"><label class="inline-l">Kind
+  <select name="kind" onchange="this.form.submit()"><option value="">all</option>{% for k in kinds %}<option {% if k == kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label></form>
+{% if runs %}
+<form method="get" action="/runs/compare" id="compare-form">
+<table id="runs"><thead><tr><th>Compare</th><th>When (Asia/Riyadh)</th><th>Kind</th><th>Title</th><th>Inputs</th><th>Status</th><th>Result</th><th></th></tr></thead><tbody>
+{% for r in runs %}<tr><td><input type="checkbox" value="{{ r.id }}" data-kind="{{ r.kind }}" aria-label="Compare {{ r.id }}" {% if r.status != 'done' %}disabled{% endif %}></td>
+<td><a href="/runs/{{ r.id }}">{{ r.created_local }}</a></td><td>{{ r.kind }}</td><td>{{ r.title }}</td>
+<td class="small">{% for i in r.inputs %}{{ i.source }}{% if i.version %} <code>{{ i.version }}</code>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+<td>{{ r.status }}</td>
+<td class="small">{% if r.kind == 'coverage' and r.summary %}{{ r.summary.pct }}% techniques visible{% elif r.kind == 'assessment' and r.summary %}vis {{ r.summary.visibility_pct }}% · det {{ r.summary.detection_pct }}%{% elif r.summary.technique_file %}→ {{ r.summary.technique_file }}{% endif %}</td>
+<td class="right">{% if r.status not in ('created', 'running') %}{{ g.actions('runs', r.id, '/runs/' ~ r.id, rename=False, duplicate=False) }}{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+<input type="hidden" name="a" id="cmp-a"><input type="hidden" name="b" id="cmp-b">
+<p><button class="btn" type="submit" id="compare-btn" disabled>Compare the two ticked runs</button> <span class="muted small" id="cmp-msg">Tick two finished runs of the same kind.</span></p>
+</form>
+{% else %}<p class="muted">No run yet.</p>{% endif %}
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  const f = document.getElementById('compare-form'); if (!f) return;
+  const boxes = Array.from(f.querySelectorAll('tbody input[type=checkbox]')), btn = document.getElementById('compare-btn'), msg = document.getElementById('cmp-msg');
+  f.addEventListener('change', () => {
+    const on = boxes.filter(b => b.checked);
+    const ok = on.length === 2 && on[0].dataset.kind === on[1].dataset.kind;
+    btn.disabled = !ok;
+    msg.textContent = on.length === 2 && !ok ? 'These runs are of different kinds.' : 'Tick two finished runs of the same kind.';
+    document.getElementById('cmp-a').value = on[0] ? on[0].value : '';
+    document.getElementById('cmp-b').value = on[1] ? on[1].value : '';
+  });
+})();
+</script>{% endblock %}

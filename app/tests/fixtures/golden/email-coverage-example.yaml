@@ -1,0 +1,101 @@
+version: 1.1
+file_type: data-source-administration
+name: email-coverage-example
+domain: enterprise-attack
+systems:
+  - applicable_to: mail-users
+    platform:
+      - Windows
+      - Linux
+      - macOS
+data_sources:
+  - data_source_name: File Creation
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-11-30
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0
+  - data_source_name: Network Traffic Flow
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-11-30
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0
+  - data_source_name: Process Creation
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-11-30
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0
+  - data_source_name: Email [DeTT&CT data source]
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-11-30
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0
+  - data_source_name: Internal DNS [DeTT&CT data source]
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-11-30
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0
+  - data_source_name: Web [DeTT&CT data source]
+    data_source:
+      - applicable_to:
+          - all
+        date_registered: 2026-11-30
+        date_connected: null
+        products: []
+        available_for_data_analytics: false
+        comment: ''
+        data_quality:
+          device_completeness: 0
+          data_field_completeness: 0
+          timeliness: 0
+          consistency: 0
+          retention: 0

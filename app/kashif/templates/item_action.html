@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}{{ 'Delete' if action.startswith('delete') else 'Rename' }} {{ k.one }}{% endblock %}
+{% block body %}
+{% if action == 'delete' %}
+{{ g.head('Delete ' ~ k.one ~ '?', 'It goes to the Trash (Settings → Trash), where you can restore it or delete it permanently.', [(k.label, k.list)]) }}
+<div class="card confirm-card" id="confirm-delete">
+  <p class="summary-line">Move <b>{{ title }}</b>{% if title != name %} <span class="muted">({{ name }})</span>{% endif %} to the Trash.</p>
+  {% if users %}
+  <div class="box warn" id="in-use"><strong>Still used by:</strong><ul>{% for t, u in users %}<li><a href="{{ u }}">{{ t }}</a></li>{% endfor %}</ul>
+    {% if kind in ('datasources', 'threats', 'techniques') %}Finished runs and reports keep their own copy of the inputs, so they stay readable. Assessments that use it need another one picked before they can run again.{% elif kind == 'runs' %}Reports made from this run need it to show their numbers: restore it from the Trash if a report stops opening.{% endif %}</div>
+  {% else %}<p class="ok">Nothing else uses it.</p>{% endif %}
+  <form method="post" action="/items/{{ kind }}/{{ name }}/delete" class="wizard-nav" id="delete-form">
+    <a class="btn secondary" href="{{ k.url.format(n=name) }}">Cancel</a>
+    <button class="btn danger" type="submit">Move to Trash</button></form>
+</div>
+{% elif action == 'delete-rule' %}
+{{ g.head('Delete this rule?', 'The rule is removed from your detection rules. Earlier versions of the list stay in its history (My rules → Details).', [('Detection rules', '/rules')]) }}
+<div class="card confirm-card" id="confirm-delete">
+  <p class="summary-line">Delete <b>{{ title }}</b> ({{ rule.techniques|join(', ') }}, score {{ rule.score }}).</p>
+  <p class="muted small">Scores already saved in assessments stay as they are; new assessments will not be prefilled from it.</p>
+  <form method="post" action="/rules/{{ name }}/delete" class="wizard-nav" id="delete-form"><input type="hidden" name="base" value="{{ base }}">
+    <a class="btn secondary" href="/rules">Cancel</a><button class="btn danger" type="submit">Delete rule</button></form>
+</div>
+{% else %}
+{{ g.head('Rename ' ~ k.one, 'Links from runs, reports and bookmarks keep working: the old name opens the new one.', [(k.label, k.list)]) }}
+{% include "_messages.html" %}
+<form method="post" action="/items/{{ kind }}/{{ name }}/rename" class="card" id="rename-form">
+  <label>New name<input name="new" value="{{ new }}" required pattern="[a-z0-9][a-z0-9_\-]{1,62}">
+    <span class="help">Lower-case letters, digits, “-” or “_”. Now: <code>{{ name }}</code>.</span></label>
+  {% if users %}<p class="small">Updated with it: {% for t, u in users %}{{ t }}{{ '; ' if not loop.last }}{% endfor %}{% if kind == 'datasources' %}; the detection scores made from these log sources are renamed too{% endif %}.</p>{% endif %}
+  <div class="wizard-nav"><a class="btn secondary" href="{{ k.url.format(n=name) }}">Cancel</a><button class="btn" type="submit">Rename</button></div>
+</form>
+{% endif %}
+{% endblock %}

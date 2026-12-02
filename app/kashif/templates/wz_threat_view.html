@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% set attack_ids = True %}
+{% block title %}Threat – {{ doc.title }}{% endblock %}
+{% block body %}
+{{ g.head('Threat assessment: ' ~ doc.title, 'Step 1 of 4: the threat of this assessment and its attack techniques.') }}
+{{ g.bar(steps, now, done, wbase) }}
+{% if doc.sample %}<div class="sample-banner">Sample data – an example, not your environment.</div>{% endif %}
+<p class="summary-line"><strong>{{ rows|length }}</strong> attack techniques used by <b>{{ threat_label }}</b>.</p>
+<table id="threat-techs"><thead><tr><th>Attack technique</th><th>Tactic (attacker goal)</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><code>{{ r.id }}</code> {{ r.name }}</td><td>{{ r.tactics }}</td></tr>{% endfor %}
+</tbody></table>
+<p class="muted small">To assess another threat, start a <a href="/assess">new threat assessment</a>; this one stays as it is.</p>
+<div class="wizard-nav"><a class="btn secondary" href="/assess">← All assessments</a><a class="btn" href="{{ wbase }}/logs">Next: my logs →</a></div>
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">Threat: {% if doc.threat.kind == 'attack' %}ATT&amp;CK 16.1 IDs {{ (doc.threat.groups + doc.threat.campaigns)|join(', ') }}, run as <code>g -g/-c</code>; saved copy{% else %}saved scenario{% endif %}
+<a href="/threats/{{ doc.threat.scenario }}">{{ doc.threat.scenario }}</a> (DeTT&amp;CT group-administration file). Assessment file: <code>assessments/{{ aid }}.yaml</code>.</p>
+</details>
+{% endblock %}

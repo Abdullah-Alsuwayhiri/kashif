@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Assessment{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/runs">Expert tools</a> /</p>
+<h1>Run an assessment</h1>
+<p class="lead">Threat × visibility × detection. Kashif checks the inputs, builds the threat profile and the overlays with visibility and detection,
+and shows three matrices and a table per technique.</p>
+{% include "_messages.html" %}
+<form method="post" action="/assess" id="assess-form" class="card">
+  <fieldset><legend>1 · Threat</legend>
+    <label class="radio"><input type="radio" name="mode" value="scenario" {% if threats %}checked{% endif %}> Saved scenario
+      <select name="scenario" aria-label="Scenario">{% for t in threats %}<option {% if t == chosen_threat %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+      <a href="/threats" class="small">manage scenarios</a></label>
+    <label class="radio"><input type="radio" name="mode" value="attack" {% if not threats %}checked{% endif %}> ATT&amp;CK 16.1 groups / campaigns</label>
+    <div class="toolbar"><input type="search" id="a-q" placeholder="Search ID, name or alias…" aria-label="Search groups"><span class="muted small" id="a-n"></span></div>
+    <div class="actor-box small-box"><table id="a-list"><tbody>
+      {% for a in actors %}<tr data-q="{{ (a.id ~ ' ' ~ a.name ~ ' ' ~ a.aliases|join(' '))|lower }}"><td><input type="checkbox" name="actor" value="{{ a.id }}" aria-label="{{ a.name }}"></td>
+      <td><code>{{ a.id }}</code></td><td>{{ a.name }}</td><td class="small muted">{{ a.aliases|join(', ') }}</td><td class="num small">{{ a.techniques|length }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <label class="radio"><input type="radio" name="mode" value="all"> All ATT&amp;CK 16.1 groups</label>
+  </fieldset>
+  <fieldset><legend>2 · Your data</legend><div class="grid2">
+    <label>Data-source file<select name="ds">{% for f in ds_files %}<option>{{ f }}</option>{% endfor %}</select></label>
+    <label>Technique file (visibility + detection)<select name="tech">{% for f in tech_files %}<option>{{ f }}</option>{% endfor %}</select>
+      <span class="help">Make one in <a href="/techniques">Advanced</a> (generate from a data-source file, then score detection).</span></label></div>
+  </fieldset>
+  <p><button class="btn" type="submit">Run assessment</button> <span class="muted small">About 1–2 minutes.</span></p>
+</form>
+<h2>Assessment runs</h2>
+{% if runs %}<table><thead><tr><th>When (Asia/Riyadh)</th><th>Title</th><th>Status</th><th class="num">Techniques</th><th class="num">Visibility</th><th class="num">Detection</th></tr></thead><tbody>
+{% for r in runs %}<tr><td><a href="/runs/{{ r.id }}">{{ r.created_local }}</a></td><td>{{ r.title }}</td><td>{{ r.status }}</td>
+<td class="num">{{ r.summary.techniques if r.summary }}</td><td class="num">{% if r.summary %}{{ r.summary.visibility_pct }}%{% endif %}</td><td class="num">{% if r.summary %}{{ r.summary.detection_pct }}%{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="muted">No assessment yet.</p>{% endif %}
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  const q = document.getElementById('a-q'), rows = Array.from(document.querySelectorAll('#a-list tr')), n = document.getElementById('a-n');
+  const form = document.getElementById('assess-form');
+  function upd() { const t = q.value.trim().toLowerCase(); let k = 0; rows.forEach(r => { const ok = !t || r.dataset.q.includes(t); r.hidden = !ok; if (ok) k++; });
+    n.textContent = `${k} shown, ${rows.filter(r => r.querySelector('input').checked).length} ticked`; }
+  q.addEventListener('input', upd);
+  document.getElementById('a-list').addEventListener('change', () => { form.querySelector('input[name=mode][value=attack]').checked = true; upd(); });
+  upd();
+})();
+</script>{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set attack_ids = True %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/threats">threats</a> / {{ name }}</p>
+<h1>Scenario: {{ name }}</h1>
+<p class="item-actions"><a href="/items/threats/{{ name }}/rename">Rename</a>
+  <form class="inline" method="post" action="/items/threats/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>
+  <a class="danger-link" href="/items/threats/{{ name }}/delete">Delete</a></p>
+{% if saved %}<div class="box ok">{% if saved == 'same' %}No change.{% else %}✓ Saved.{% endif %}</div>{% endif %}
+<p class="actions">{% if single %}<a class="btn" href="/threats/{{ name }}?edit=1">Edit techniques</a>{% endif %}
+  <a class="btn secondary" href="/assess?threat={{ name }}">Use in an assessment →</a>
+  <a href="/threats/{{ name }}/download">Download</a></p>
+{% for g in groups %}
+<h2>{{ g.name }}{% if not g.enabled %} <span class="muted">(disabled)</span>{% endif %}</h2>
+{% if g.campaign %}<p class="muted">{{ g.campaign }}</p>{% endif %}
+<p>{% for t, n in g.techniques %}<span class="tag" title="{{ n }}"><code>{{ t }}</code> {{ n }}</span> {% endfor %}</p>
+{% endfor %}
+<h2>Versions</h2>
+<table><thead><tr><th>#</th><th>Date (Asia/Riyadh)</th><th>What</th><th></th></tr></thead><tbody>
+{% for h in history %}<tr><td>{{ h.number }}</td><td>{{ h.date }}</td><td>{{ h.message }}</td><td class="right"><a href="/files/threats/{{ name }}?rev={{ h.rev }}">view</a> · <a href="/threats/{{ name }}/download?rev={{ h.rev }}">download</a></td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

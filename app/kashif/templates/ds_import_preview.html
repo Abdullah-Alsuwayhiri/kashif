@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Import {{ name }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/datasources/{{ name }}">{{ name }}</a> / import</p>
+<h1>Check before saving</h1>
+<div class="box ok">✓ <code>{{ filename }}</code> is a valid data-source file: official names only, checks passed.</div>
+{% include "_messages.html" %}
+<h2>Changes compared with the current version ({{ changes|length }})</h2>
+{% if changes %}
+<table><thead><tr><th>Change</th><th>What</th><th>Before</th><th>After</th></tr></thead><tbody>
+{% for c in changes %}<tr class="{{ c.kind }}"><td>{{ c.kind }}</td><td>{{ c.what }}</td><td>{{ c.old|plain if c.old is defined else '' }}</td><td>{{ c.new|plain if c.new is defined else '' }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="muted">No change in content.</p>{% endif %}
+<form method="post" action="/datasources/{{ name }}/import/{{ token }}">
+  {% if removed %}
+  <div class="box warn"><label><input type="checkbox" name="confirm_removed" value="yes" required>
+  Yes, remove {{ removed|length }} data source(s): {{ removed|map(attribute='what')|join(', ') }}</label></div>
+  {% endif %}
+  <button class="btn" type="submit">Save as new version</button>
+  <a href="/datasources/{{ name }}/fill">Cancel</a>
+</form>
+{% endblock %}

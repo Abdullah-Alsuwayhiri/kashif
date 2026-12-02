@@ -1,0 +1,17 @@
+.git
+**/__pycache__
+**/*.pyc
+.env
+docs/
+e2e/
+reference/
+report/
+sigma/
+navigator/
+pdf/
+vendor/*
+!vendor/DeTTECT
+vendor/DeTTECT/.git
+vendor/DeTTECT/editor
+vendor/DeTTECT/sample-data
+vendor/DeTTECT/threat-actor-data

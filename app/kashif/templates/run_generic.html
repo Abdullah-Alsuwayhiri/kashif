@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.title }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/runs">runs</a> / {{ run.id }}</p>
+<h1>{{ meta.title }}</h1>
+{% if meta.status == 'failed' %}<div class="box error"><strong>The run failed.</strong><pre class="out">{{ meta.error }}</pre></div>{% endif %}
+{% if meta.status == 'done' %}<div class="box ok">✓ Done.
+{% if meta.summary.technique_file %} Technique file <a href="/techniques/{{ meta.summary.technique_file }}">{{ meta.summary.technique_file }}</a> created ({{ meta.summary.techniques }} techniques). Next: score detection, then <a href="/assess">run the assessment</a>.{% endif %}</div>{% endif %}
+{% include "_run_audit.html" %}
+{% endblock %}

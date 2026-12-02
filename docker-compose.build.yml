@@ -1,0 +1,78 @@
+# Kashif – build the images from source (development, or when you prefer not to use the published images).
+# Once:  bash scripts/fetch_vendor.sh && python3 scripts/collect_core.py --data "$KASHIF_DATA"
+#   Lite:  docker compose -f docker-compose.build.yml up -d --build
+#   Full:  docker compose -f docker-compose.build.yml --profile full up -d --build
+# Tip: COMPOSE_FILE=docker-compose.build.yml in .env makes plain "docker compose ..." use this file.
+# The images get the same names as the published ones, so docker-compose.yml can run them too.
+name: kashif
+
+services:
+  kashif:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+      target: app
+      additional_contexts:
+        core: ${KASHIF_CORE_SRC:?set KASHIF_CORE_SRC in .env (the core folder made by collect_core.py)}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:${KASHIF_VERSION:-1.0.0}
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      DETTECT_EDITOR_PORT: ${DETTECT_EDITOR_PORT:-8080}
+      NAVIGATOR_PORT: ${NAVIGATOR_PORT:-4200}
+    ports:
+      - "${KASHIF_BIND:-127.0.0.1}:${KASHIF_PORT:-8000}:8000"
+    volumes:
+      - ${KASHIF_DATA:-kashif-data}:/data
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- Full edition only
+  pdf:
+    profiles: [full]
+    build: ./pdf
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:pdf-${KASHIF_VERSION:-1.0.0}
+    restart: unless-stopped
+
+  navigator:
+    profiles: [full]
+    build:
+      context: ./vendor/attack-navigator
+      dockerfile: ../../navigator/Dockerfile
+      additional_contexts:
+        kashif: ./navigator
+        core: ${KASHIF_CORE_SRC:?set KASHIF_CORE_SRC in .env}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:navigator-${KASHIF_VERSION:-1.0.0}
+    ports:
+      - "${KASHIF_BIND:-127.0.0.1}:${NAVIGATOR_PORT:-4200}:4200"
+    restart: unless-stopped
+
+  dettect:
+    profiles: [full]
+    build: ./vendor/DeTTECT
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:dettect-${KASHIF_VERSION:-1.0.0}
+    command: ["python", "dettect.py", "editor"]
+    ports:
+      - "${KASHIF_BIND:-127.0.0.1}:${DETTECT_EDITOR_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- development only (never shipped)
+  test:
+    # pytest:  docker compose -f docker-compose.build.yml --profile dev run --rm test
+    profiles: [dev]
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+      target: dev
+      additional_contexts:
+        core: ${KASHIF_CORE_SRC:?set KASHIF_CORE_SRC in .env}
+    image: kashif-dev:${KASHIF_VERSION:-1.0.0}
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      KASHIF_DATA: /tmp/unused
+      KASHIF_FEATURES: ""
+    volumes:
+      - ./app:/srv/app
+      - ./samples:/srv/samples:ro
+    command: ["pytest", "-q", "-p", "no:cacheprovider"]
+
+volumes:
+  kashif-data:

@@ -1,0 +1,76 @@
+<!doctype html>
+{% import "_icons.html" as i %}
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Kashif{% endblock %} · Kashif</title>
+<script>
+  document.documentElement.classList.add('js');
+  // apply the saved theme before the page paints (default: light)
+  try { if (localStorage.getItem('kashif-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+</script>
+<link rel="preload" href="/static/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ static_url('style.css') }}">
+<link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="Kashif home">{{ i.mark() }}<span>Kashif</span></a>
+  {% set here = request.url.path %}
+  <nav aria-label="Main">
+    <a href="/" {% if here == '/' %}aria-current="page"{% endif %}>Home</a>
+    <details class="nav-more" id="nav-env">
+      <summary {% if here.startswith(('/datasources', '/rules')) %}aria-current="page"{% endif %}>My environment</summary>
+      <div class="nav-menu">
+        <a href="/datasources">Log sources <span class="nm-sub">Required for every analysis</span></a>
+        <a href="/rules">Detection rules <span class="nm-sub">Optional, fills in detection scores</span></a>
+      </div>
+    </details>
+    <details class="nav-more" id="nav-analyze">
+      <summary {% if here.startswith(('/assess', '/coverage')) %}aria-current="page"{% endif %}>Analyze</summary>
+      <div class="nav-menu">
+        <a href="/assess">Threat assessment <span class="nm-sub">Am I ready for a specific threat?</span></a>
+        <a href="/coverage">Coverage <span class="nm-sub">What can my logs see?</span></a>
+      </div>
+    </details>
+    <details class="nav-more" id="nav-results">
+      <summary {% if here.startswith(('/reports', '/sigma')) %}aria-current="page"{% endif %}>Results &amp; tools</summary>
+      <div class="nav-menu">
+        <a href="/reports">Reports</a>
+        <a href="/sigma">Sigma suggestions</a>
+      </div>
+    </details>
+    <a href="/settings" {% if here.startswith('/settings') %}aria-current="page"{% endif %}>Settings</a>
+    <details class="nav-more" id="nav-advanced">
+      <summary {% if here.startswith(('/threats', '/techniques', '/runs', '/files', '/trash', '/expert')) %}aria-current="page"{% endif %}>Expert tools</summary>
+      <div class="nav-menu">
+        <a href="/threats">Threat scenarios</a>
+        <a href="/techniques">Detection scores</a>
+        <a href="/runs">Runs</a>
+        <a href="/expert/export">Export layer (JSON)</a>
+        {% if edition.features.navigator %}<a href="{{ links.navigator }}" target="_blank" rel="noopener" id="nav-open-navigator">Open in Navigator ↗</a>{% endif %}
+        {% if edition.features.editor %}<a href="{{ links.editor }}" target="_blank" rel="noopener" id="nav-open-editor">Open the log-source editor ↗</a>{% endif %}
+        <a href="/trash">Trash</a>
+      </div>
+    </details>
+  </nav>
+  <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false" title="Switch light / dark theme">
+    <span class="when-light">{{ i.icon('moon') }}Dark</span><span class="when-dark">{{ i.icon('sun') }}Light</span>
+  </button>
+</header>
+<main{% if wide %} class="wide"{% endif %}>
+{% if then %}<div class="sample-banner" id="then-banner" role="status">You came here from {{ 'a threat assessment' if then.startswith('/assess') else ('the coverage check' if then.startswith('/coverage') else 'Home') }}.
+  When your log sources are ready: <a class="btn small" href="{{ then }}">Continue where you were →</a></div>{% endif %}
+{% if request.query_params.get('trashed') %}<div class="box ok" role="status" id="trashed-bar">Moved to the Trash.
+  <form class="inline" method="post" action="/trash/restore"><input type="hidden" name="id" value="{{ request.query_params.get('trashed') }}"><button class="link" type="submit">Undo</button></form>
+  · <a href="/trash">Open the Trash</a></div>{% endif %}
+{% if request.query_params.get('renamed') %}<div class="box ok" role="status">Renamed from <code>{{ request.query_params.get('renamed') }}</code>. Old links still open this page.</div>{% endif %}
+{% block body %}{% endblock %}
+{% if attack_ids is defined and attack_ids %}<p class="attack-note" id="attack-note">Technique IDs and names: MITRE ATT&amp;CK® Enterprise 16.1.</p>{% endif %}
+</main>
+<footer id="footer"><span>Kashif {{ edition.version }} · {{ edition.name }} edition · <span id="author">Built by Abdullah Alsuwayhiri</span></span><a href="/settings#about">About &amp; credits</a></footer>
+<script src="{{ static_url('theme.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

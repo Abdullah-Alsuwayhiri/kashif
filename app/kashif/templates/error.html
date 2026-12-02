@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block body %}
+<section class="card error-page" id="error-page" role="alert">
+  <p class="muted small">Error {{ code }}</p>
+  <h1>{{ heading }}</h1>
+  <p>{{ message }}</p>
+  {% if detail %}<p class="muted small" id="error-detail">{{ detail }}</p>{% endif %}
+  <p class="wizard-nav">
+    {% if back_url and back_url != '/' %}<a class="btn" href="{{ back_url }}" id="error-back">Back to {{ back_label }}</a>{% endif %}
+    <a class="btn {% if back_url and back_url != '/' %}secondary{% endif %}" href="/" id="error-home">Go to Home</a>
+  </p>
+</section>
+{% endblock %}

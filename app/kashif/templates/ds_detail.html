@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_macros.html" import system_row, entry_row %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}
+{% import "_guide.html" as g %}
+{{ g.head(name, 'Your log sources: which logs you collect, for which groups of machines, and how good each one is (0–5). Every save is a new version.', [('Log sources', '/datasources')]) }}
+{% if created %}<div class="box ok">✓ Created and checked. Now fill the details and data quality below.</div>{% endif %}
+{% if saved %}<div class="box ok" id="saved-box">
+  {% if saved == 'same' %}No change: the file was not saved again.
+  {% else %}✓ {% if restored %}Version <code>{{ restored }}</code> restored as a new version{% elif imported %}Imported and saved as version{% else %}Saved as new version{% endif %} <code>{{ saved }}</code>. Checks passed.
+    {% if last_changes %}<ul>{% for c in last_changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+  {% endif %}</div>{% endif %}
+{% if errors %}<div class="box error"><strong>This file has problems:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if warnings %}<div class="box warn" id="warnings"><strong>Check:</strong><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+
+<p class="item-actions" id="item-actions"><a href="/items/datasources/{{ name }}/rename">Rename</a>
+  <form class="inline" method="post" action="/items/datasources/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>
+  <a href="/datasources/{{ name }}/download">Download</a>
+  <a class="danger-link" href="/items/datasources/{{ name }}/delete">Delete</a></p>
+
+{# ------------------------------------------------------------ systems #}
+<form method="post" action="/datasources/{{ name }}/systems" class="card" id="systems-form">
+  <h2 style="margin-top:0">Groups of machines</h2>
+  <span class="help">Renaming a group also renames it in every entry.
+  A group that entries still use cannot be removed.</span>
+  {% if sys_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in sys_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <input type="hidden" name="base" value="{{ base }}">
+  <div data-sys-list>
+  {% for s in systems %}{{ system_row(loop.index0, s, cat.platforms, edit=True) }}{% endfor %}
+  </div>
+  <template id="sys-template">{{ system_row('__I__', {'name': '', 'orig': '', 'platforms': [], 'remove': False}, cat.platforms, edit=True) }}</template>
+  <p class="suggest">Suggestions: {% for n, ps in suggested_systems %}<button type="button" class="chip-btn" data-suggest-name="{{ n }}" data-suggest-platforms="{{ ps|join('|') }}">{{ n }} <span class="muted">({{ ps|join(', ') }})</span></button>{% endfor %}</p>
+  <p><button type="button" class="btn secondary small" id="add-system">+ Add system</button>
+     <button class="btn" type="submit">Save systems</button></p>
+</form>
+
+{# ------------------------------------------------------------ entries #}
+<form method="post" action="/datasources/{{ name }}/entries" class="card" id="entries-form">
+  {% set n_ds = entries|map(attribute='ds')|unique|list|length %}
+  <h2 style="margin-top:0" id="entries-count">{{ n_ds }} log source{{ 's' if n_ds != 1 }}, {{ entries|length }} entr{{ 'ies' if entries|length != 1 else 'y' }}</h2>
+  <p class="help">Each log source has one entry per group of machines it covers. Press <b>Edit quality</b> to score it. <b>Enabled</b> = some quality score above 0 (switching it off sets the five scores to 0, on sets them to 1). <b>Products</b>: the product that generates the log (e.g. Sysmon, an email gateway), not the SIEM that stores it. <b>Available for analytics</b> = analysts can search and build rules on this data (e.g. it is in the SIEM); it does not change the scores.</p>
+  <datalist id="known-products">{% for p in known_products %}<option value="{{ p }}">{% endfor %}</datalist>
+  <details class="tech" id="dq-help"><summary>About the quality scores</summary>
+  Five dimensions, each scored 0–5 with the official scoring table (hover a field for its description and question).
+  <b>0 = None: “do not know / not documented / not applicable”</b> – it does not mean bad; an entry with all five at 0 counts as not available.
+  For Timeliness and Consistency the official table has text only for 1, 3 and 5. A log source can have several entries, one per group of machines; “all” = every machine and cannot be combined.</details>
+  {% if entry_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in entry_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <input type="hidden" name="base" value="{{ base }}">
+  <div class="entries-wrap">
+  <table class="entries compact" data-next="{{ entries|length }}">
+    <tbody data-entries>
+    {% set seen = [] %}
+    {% for e in entries %}
+      {% if e.ds not in seen %}{% if seen.append(e.ds) %}{% endif %}
+      <tr class="group" data-group="{{ e.ds }}"><td colspan="14">{{ e.ds|ds }}
+        <button type="button" class="link small" data-add-entry="{{ e.ds }}">+ entry</button> <span class="group-msg" data-group-msg></span></td></tr>
+      {% endif %}
+      {{ entry_row(loop.index0, e, file_systems, dims, qt, product_groups) }}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <template id="entry-template">{{ entry_row('__K__', {'ds': '', 'src': '', 'applicable_to': [], 'date_registered': '', 'date_connected': '', 'enabled': False, 'analytics': False, 'products': [], 'comment': '', 'dq': {'device_completeness': 0, 'data_field_completeness': 0, 'timeliness': 0, 'consistency': 0, 'retention': 0}, 'remove': False}, file_systems, dims, qt, product_groups) }}</template>
+  <template id="group-template"><tr class="group" data-group=""><td colspan="14"><span data-group-name></span>
+    <button type="button" class="link small" data-add-entry="">+ entry</button> <span class="group-msg" data-group-msg></span></td></tr></template>
+  <div class="toolbar" style="margin-top:8px">
+    <label for="add-ds" style="font-weight:400">Add a log source:</label>
+    <input type="search" id="add-ds-q" placeholder="Search log sources…" aria-label="Search data sources to add">
+    <select id="add-ds"><option value="">– official names not in the file –</option>
+      {% for g, names in add_groups[0] %}<optgroup label="{{ g }}">{% for n in names %}<option value="{{ n }}">{{ n|ds }}</option>{% endfor %}</optgroup>{% endfor %}
+      {% for g, names in add_groups[1] %}<optgroup label="{{ g }}">{% for n in names %}<option value="{{ n }}">{{ n|ds }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select>
+    <button type="button" class="btn secondary small" id="add-ds-btn">Add</button>
+  </div>
+  <div class="sticky-save"><button class="btn" type="submit">Save log sources</button>
+    <span class="muted small">Saving creates a new version and checks the file. Nothing is saved if a check fails.</span></div>
+</form>
+
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">DeTT&amp;CT data-source-administration 1.1 · domain {{ doc.domain }} · name inside the file: <code>{{ doc.name }}</code> · <a href="/files/datasources/{{ name }}">View the YAML</a>.
+  Saving runs the DeTT&amp;CT health check. “Groups of machines” are DeTT&amp;CT systems (<code>applicable_to</code>).</p>
+{% if edition.features.editor %}<p class="small"><a href="/datasources/{{ name }}/fill">Edit in the DeTT&amp;CT Editor and import</a></p>{% endif %}</details>
+
+{# ------------------------------------------------------------ versions #}
+<h2>Versions</h2>
+<table id="versions"><thead><tr><th>#</th><th>Date (Asia/Riyadh)</th><th>What</th><th></th><th></th></tr></thead><tbody>
+{% for h in history %}<tr><td>{{ h.number }}</td><td title="UTC {{ h.utc }}">{{ h.date }}</td><td>{{ h.message }}</td>
+<td class="right"><a href="/files/datasources/{{ name }}?rev={{ h.rev }}">view</a> · <a href="/datasources/{{ name }}/download?rev={{ h.rev }}">download</a></td>
+<td class="right">{% if loop.first %}<span class="muted small">current</span>{% else %}
+  <form method="post" action="/datasources/{{ name }}/restore" class="inline">
+  <input type="hidden" name="rev" value="{{ h.rev }}"><button class="btn secondary small" type="submit" title="Becomes a new version; nothing is deleted">Restore</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('rows.js') }}"></script><script src="{{ static_url('entries.js') }}"></script>{% endblock %}

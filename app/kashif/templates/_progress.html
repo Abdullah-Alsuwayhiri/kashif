@@ -1,0 +1,10 @@
+{# Waiting screen: real step names, elapsed time, estimate from measured step times only. Needs `prog`. #}
+<div class="progress-box" role="status" aria-live="polite">
+  <p class="summary-line">Working… <b>{{ prog.elapsed // 60 }} min {{ '%02d'|format(prog.elapsed % 60) }} s</b> so far.
+    {% if prog.left is not none %}At most about <b>{{ [prog.left, 1]|max }} s</b> left (measured on earlier runs).{% else %}No estimate yet: these steps have not been measured on this server.{% endif %}</p>
+  <ol class="prog-steps">
+  {% for s in prog.steps %}<li class="{{ s.state }}"><span class="ps-mark" aria-hidden="true">{{ '✓' if s.state == 'done' else ('⟳' if s.state == 'running' else '·') }}</span>{{ s.plain }}
+    {% if s.state == 'done' %}<span class="muted small">{{ 'reused (same inputs)' if s.reused else s.seconds ~ ' s' }}</span>{% elif s.state == 'running' %}<span class="muted small">running</span>{% endif %}</li>{% endfor %}
+  </ol>
+  <p class="muted small">You can leave this page: the work goes on, and Home → Recent work shows it as “running”. This page updates every 3 seconds.</p>
+</div>

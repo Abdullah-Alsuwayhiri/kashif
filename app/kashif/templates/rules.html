@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% set attack_ids = True %}
+{% block title %}My rules{% endblock %}
+{% block body %}
+{{ g.head('My rules', 'Your own detection rules (SIEM, EDR …) and the attack techniques each one detects. Kashif uses them to fill in detection scores in every threat assessment.') }}
+{% include "_messages.html" %}
+{% if saved == 'deleted' %}<div class="box ok" role="status">Rule deleted. Older versions stay in the history below.</div>
+{% elif saved %}<div class="box ok" role="status">Saved: {{ saved }}. Your rules are used in every <a href="/assess">threat assessment</a> from now on.</div>{% endif %}
+
+<div class="list-actions" id="rules-actions">
+  <a class="btn" href="/rules/add" id="rules-add">Add one rule</a>
+  <a class="btn secondary" href="/rules/upload" id="rules-upload">Upload a list (Excel or CSV)</a>
+</div>
+
+{% macro rule_table(rows, tid) %}
+<table id="{{ tid }}"><thead><tr><th>Rule</th><th>System</th><th>Applies to <span class="tip" title="Groups of machines the rule runs on. A rule for some groups only does not raise the score for all systems.">?</span></th><th>Attack techniques</th>
+  <th>Detection score <span class="tip" title="Detection scale: -1 None … 5 Excellent. Open 'How do I choose' below.">?</span></th><th>Note</th><th></th></tr></thead><tbody>
+{% for r in rows %}{% set i = r._i %}<tr>
+  <td>{{ r.name }}{% if r._sample %} <span class="badge sample-b">sample</span>{% endif %}</td><td>{{ r.system or '–' }}</td>
+  <td class="small applies-col">{{ (r.applies_to or ['all'])|join(', ') }}</td>
+  <td>{% for t in r.techniques %}<span class="tag" title="{{ att.name(t) }}"><code>{{ t }}</code> {{ att.name(t) }}</span>{% endfor %}</td>
+  <td>{% set s = det_scale|selectattr('value', 'equalto', r.score)|first %}<span title="{{ s.text if s }}">{{ r.score }} – {{ s.name if s }}</span></td>
+  <td class="small">{{ r.note }}</td>
+  <td class="right nowrap"><span class="item-actions"><a class="btn small" href="/rules/{{ i }}/edit">Edit</a>
+    <form class="inline" method="post" action="/rules/{{ i }}/duplicate"><button class="link" type="submit">Duplicate</button></form>
+    <a class="danger-link" href="/rules/{{ i }}/delete">Delete</a></span></td>
+</tr>{% endfor %}
+</tbody></table>
+{% endmacro %}
+{% set mine = rules|rejectattr('_sample')|list %}{% set samples_ = rules|selectattr('_sample')|list %}
+<h2>Your rules {% if mine %}<span class="muted">({{ mine|length }})</span>{% endif %}</h2>
+{% if mine %}{{ rule_table(mine, 'rules-table') }}
+{% else %}
+<div class="empty" id="rules-empty"><strong>No rules yet</strong>Add one, or upload a list from Excel or CSV. Without rules, you set detection scores by hand in each assessment.</div>
+{% endif %}
+{% if samples_ %}
+<h2>Sample rules <span class="muted">({{ samples_|length }})</span></h2>
+<div class="sample-banner" id="sample-rules-note">From “Try it with sample data”. They only fill in the sample assessment, never yours, and “Remove sample data” on Home removes them.</div>
+{{ rule_table(samples_, 'sample-rules-table') }}
+{% endif %}
+
+{{ g.det_guide(det_scale) }}
+
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">Stored as <code>rules/my-rules.yaml</code> in the data folder; every change is a version. In an assessment, a technique gets the <b>highest</b> score of the rules that list it, and “Based on” lists those rules (<code>System: Rule name</code>), like <code>scripts/fill_detection.py</code>. A rule only counts for the exact technique IDs it lists. Prefilled scores are saved only when you press Save in the assessment.</p>
+{% if history %}<p><a href="/rules/download">Download the rules file</a>{% if rules %} · <a class="danger-link" href="/items/rules/my-rules/delete">Delete the whole list</a>{% endif %}</p>
+<table><thead><tr><th>#</th><th>Date (Asia/Riyadh)</th><th>What</th><th></th></tr></thead><tbody>
+{% for h in history %}<tr><td>{{ h.number }}</td><td>{{ h.date }}</td><td>{{ h.message }}</td><td><a href="/rules/download?rev={{ h.rev }}">download</a></td></tr>{% endfor %}
+</tbody></table>{% endif %}
+</details>
+{% endblock %}

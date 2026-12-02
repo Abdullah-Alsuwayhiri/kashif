@@ -1,0 +1,104 @@
+name: Release
+
+# Push a tag like v1.0.0: builds the Lite and Full images, publishes them to ghcr.io/abdullah-alsuwayhiri/kashif and creates
+# the GitHub Release with the notes of that version from docs/CHANGELOG.md.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: app
+            prefix: ""
+            context: .
+            file: app/Dockerfile
+            target: app
+          - name: pdf
+            prefix: "pdf-"
+            context: pdf
+            file: pdf/Dockerfile
+            target: ""
+          - name: navigator
+            prefix: "navigator-"
+            context: vendor/attack-navigator
+            file: navigator/Dockerfile
+            target: ""
+          - name: dettect
+            prefix: "dettect-"
+            context: vendor/DeTTECT
+            file: vendor/DeTTECT/Dockerfile
+            target: ""
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version matches the app
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          grep -q "__version__ = '$v'" app/kashif/__init__.py || { echo "tag $v does not match app/kashif/__init__.py"; exit 1; }
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kashif" >> "$GITHUB_ENV"
+      - name: Pinned upstream sources and reference data
+        run: |
+          bash scripts/fetch_vendor.sh
+          python3 scripts/collect_core.py --data "$RUNNER_TEMP/data"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          build-contexts: |
+            core=${{ runner.temp }}/data/core
+            kashif=navigator
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ matrix.prefix }}${{ env.VERSION }}
+            ${{ env.IMAGE }}:${{ matrix.prefix }}latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=GPL-3.0-only
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  release:
+    needs: images
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Notes from the changelog
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} /^\[[0-9]/ {on=0} on' docs/CHANGELOG.md > notes.md
+          test -s notes.md
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          sed "s#ghcr.io/abdullah-alsuwayhiri/kashif#ghcr.io/$owner/kashif#g" docker-compose.yml > docker-compose.yml.release
+          mv docker-compose.yml.release docker-compose.yml
+          cat >> notes.md <<NOTES
+
+          ### Install
+          \`\`\`bash
+          curl -fsSLO ${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/docker-compose.yml
+          docker compose up -d          # Lite; Full: docker compose --profile full up -d
+          \`\`\`
+          Images: \`ghcr.io/$owner/kashif:$v\` (app), \`:pdf-$v\`, \`:navigator-$v\`, \`:dettect-$v\` (Full edition).
+          NOTES
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" --title "Kashif $GITHUB_REF_NAME" --notes-file notes.md docker-compose.yml LICENSE

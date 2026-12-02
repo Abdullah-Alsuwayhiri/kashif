@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}Log sources{% endblock %}
+{% block body %}
+{% if how != 'upload' %}
+{{ g.head('Log sources', 'Which logs you collect – email, proxy, DNS, EDR … – for which machines, and how good the data is. Every analysis starts from here.') }}
+<div class="list-actions" id="ds-choices">
+  <a class="btn" href="/datasources/new" id="ds-scratch">Start from scratch</a>
+  <a class="btn secondary" href="/datasources/upload" id="ds-upload">Upload a file</a>
+</div>
+{% if files %}
+<table id="ds-files" class="list"><thead><tr><th>Name</th><th>Systems</th><th>Quality</th><th>Last change</th><th></th></tr></thead><tbody>
+{% for f in files %}<tr><td><a href="/datasources/{{ f.name }}">{{ f.name }}</a>{% if f.sample %} <span class="badge sample-b">sample</span>{% endif %}</td>
+<td class="small">{{ f.systems|join(', ') }}</td>
+<td><span class="qbadge {{ 'q-ok' if f.filled == f.entries and f.entries else ('q-none' if not f.filled else '') }}">{{ f.filled }} of {{ f.entries }} scored</span>
+  <span class="muted small">{{ f.count }} log source{{ 's' if f.count != 1 }}</span></td>
+<td class="nowrap">{{ f.changed }}</td>
+<td class="right">{{ g.actions('datasources', f.name, '/datasources/' ~ f.name) }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}
+<div class="empty" id="ds-empty"><strong>No log sources yet</strong>Start from scratch – a few questions about your machines and logs – or upload a file you already have.</div>
+{% endif %}
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">Each set is a DeTT&amp;CT data-source-administration file (YAML, version 1.1) kept with every version in the data folder. Times are Asia/Riyadh.</p></details>
+
+{% elif how == 'upload' %}
+{{ g.head('Upload a file', 'Add a set of log sources from a file you already have, for example one exported from Kashif. Kashif checks it before saving.', [('Log sources', '/datasources')]) }}
+{% include "_messages.html" %}
+<div class="card small">
+  <p>Example file: <a href="/datasources/example.yaml" id="ex-ds">example-log-sources.yaml</a> (email, web, DNS, network and EDR logs).</p>
+</div>
+<form method="post" action="/datasources/upload" enctype="multipart/form-data" class="card" id="ds-upload-form">
+  <label>File<input type="file" name="file" accept=".yaml,.yml" required></label>
+  <label>Name to save it under (optional)<input name="name" placeholder="taken from the file name" pattern="[a-z0-9][a-z0-9_\-]{1,62}">
+    <span class="help">Lower-case letters, digits, “-” or “_”.</span></label>
+  <div class="wizard-nav"><a class="btn secondary" href="/datasources">← Back</a><button class="btn" type="submit">Check and save</button></div>
+</form>
+<details class="tech"><summary>Details for power users</summary>
+<p class="small"><b>Format:</b> DeTT&amp;CT data-source-administration file (YAML, version 1.1), as written by the DeTT&amp;CT Editor. Data-source names must be the official ATT&amp;CK / DeTT&amp;CT names. The file is checked with the DeTT&amp;CT health check before it is saved.</p></details>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% set attack_ids = True %}
+{% block title %}My logs – {{ doc.title }}{% endblock %}
+{% block body %}
+{% if mode == 'wait' %}<meta http-equiv="refresh" content="3">{% endif %}
+{{ g.head('Threat assessment: ' ~ doc.title, 'Step 2 of 4: pick your log sources. Kashif works out which of the threat\'s attack techniques they let you see.') }}
+{{ g.bar(steps, now, done, wbase) }}
+{% if doc.sample %}<div class="sample-banner">Sample data – an example, not your environment.</div>{% endif %}
+{% include "_messages.html" %}
+
+{% if mode == 'pick' %}
+<h2 class="q">Which log sources should be used?</h2>
+{% set back = wbase ~ '/logs?change=1' %}
+<form method="post" action="{{ wbase }}/logs" id="wz-logs">
+  {% set chosen = doc.datasource %}{% include "_ds_picker.html" %}
+  <div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/threat">← Back</a>
+    {% if files|selectattr('filled')|list %}<button class="btn" type="submit">Next: see what my logs can see →</button>
+    {% else %}<a class="btn" href="/datasources/new?then={{ back|urlencode }}">Set up my log sources →</a>{% endif %}</div>
+</form>
+{% elif mode == 'wait' %}
+{% include "_progress.html" %}
+
+{% elif mode == 'failed' %}
+<div class="box error" role="alert"><strong>Kashif could not read the log sources “{{ doc.datasource }}”.</strong>
+  <p>{{ gen.error|truncate(400) if gen and gen.error }}</p>
+  <p>What to do: open the log sources, fix what the check names, save, then pick them here again.</p></div>
+<div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/logs?change=1">← Pick other log sources</a><a class="btn" href="/datasources/{{ doc.datasource }}?then={{ wbase }}/logs%3Fchange%3D1">Open the log sources</a></div>
+{% if gen %}<details class="tech"><summary>Details for power users</summary><p class="small">Run <a href="/runs/{{ gen.id }}">{{ gen.id }}</a>.</p></details>{% endif %}
+
+{% else %}
+<p class="summary-line">Your log sources <b>{{ doc.datasource }}</b> let you see <strong>{{ seen }} of {{ rows|length }}</strong> attack techniques of this threat.
+  <a class="small" href="{{ wbase }}/logs?change=1">Use other log sources</a></p>
+{% if dropped %}<div class="box warn"><strong>Your log sources changed since the last assessment, so visibility was worked out again.</strong>
+  Your detection scores were kept. These manual visibility changes were reset – set them again in the next step if they still apply:
+  <ul>{% for t, s, r in dropped %}<li><code>{{ t }}</code> was set to {{ s }} ({{ r }})</li>{% endfor %}</ul></div>{% endif %}
+<table id="vis-table"><thead><tr><th>Attack technique</th>
+  <th>Visibility <span class="tip" title="Worked out from the log sources you have (0 None … 4 Excellent). You can change it in the next step, with a reason.">?</span></th>
+  <th>Seen by these log sources</th><th>Would also need</th></tr></thead><tbody>
+{% for r in rows %}{% set v = vis_scale[r.vis_max] %}<tr>
+  <td><code>{{ r.id }}</code> {{ r.name }}<div class="muted small">{{ r.tactics|join(', ') }}</div></td>
+  <td><span class="mx-cell v{{ r.vis_max }}" style="display:inline-block" title="{{ v.text }}">{{ r.vis_max }} – {{ v.name }}</span>
+    {% if r.auto_max is not none and r.auto_max != r.vis_max %}<div class="small manual-note">changed by hand (auto {{ r.auto_max }})</div>{% endif %}</td>
+  <td class="small">{{ r.seen_by|join(', ') or '–' }}</td>
+  <td class="small">{% if r.has_sources %}{{ r.missing|join(', ') or '–' }}{% else %}<span class="muted">ATT&amp;CK lists no log sources for this technique</span>{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table>
+<div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/threat">← Back</a><a class="btn" href="{{ wbase }}/detection" id="to-detection">Next: my detection →</a></div>
+<details class="tech"><summary>Details for power users</summary>
+<p class="small">Visibility is DeTT&amp;CT's automatic score (<code>ds -y</code>, from which data sources are available; data quality is not used). Kashif keeps it in the technique file <a href="/techniques/{{ doc.techniques }}">{{ doc.techniques }}</a>{% if gen %}, made by run <a href="/runs/{{ gen.id }}">{{ gen.id }}</a>{% endif %}. “Seen by” comes from DeTT&amp;CT's data-source layer.</p>
+</details>
+{% endif %}
+{% endblock %}

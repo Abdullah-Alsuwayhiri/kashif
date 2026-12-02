@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% set attack_ids = True %}
+{% block title %}Scenario builder{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/threats">threats</a> / builder</p>
+<h1>{{ 'Edit scenario ' ~ name if editing else 'Build a threat scenario' }}</h1>
+{% include "_messages.html" %}
+<form method="post" action="/threats/save" id="builder-form">
+  <input type="hidden" name="editing" value="{{ '1' if editing else '0' }}"><input type="hidden" name="base" value="{{ base }}">
+  <div class="grid3">
+    <label>Scenario (file) name<input name="name" value="{{ name }}" {% if editing %}readonly{% endif %} required placeholder="email-phishing"></label>
+    <label>Group name<input name="group_name" value="{{ group_name }}" required placeholder="Email phishing scenario">
+      <span class="help">Shown in the matrices and the report.</span></label>
+    <label>Campaign / source<input name="campaign" value="{{ campaign }}" placeholder="e.g. CISA AA22-055A"></label>
+  </div>
+  <fieldset><legend>Techniques <span class="muted" id="sel-count"></span></legend>
+    <ul class="pchips" id="sel-chips" aria-label="Chosen techniques"></ul>
+    <div class="toolbar">
+      <input type="search" id="tq" placeholder="Search ID or name…" aria-label="Search techniques">
+      <select id="ttac" aria-label="Tactic"><option value="">All tactics</option>{% for k, v in tactic_names.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <label class="chip"><input type="checkbox" id="tonly"> only chosen</label>
+    </div>
+    <div class="tech-box"><table id="techs"><tbody>
+    {% for t in techniques %}<tr data-q="{{ (t.id ~ ' ' ~ t.name)|lower }}" data-tac="{{ t.tactics|join('|') }}">
+      <td><input type="checkbox" name="technique" value="{{ t.id }}" {% if t.id in selected %}checked{% endif %} aria-label="{{ t.id }} {{ t.name }}"></td>
+      <td><code>{{ t.id }}</code></td><td>{{ t.name }}</td><td class="small muted">{{ t.tactics|map('replace', '-', ' ')|join(', ') }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </fieldset>
+  <p><button class="btn" type="submit">Save scenario</button> <span class="muted small">Each save is a new version.</span></p>
+</form>
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  const rows = Array.from(document.querySelectorAll('#techs tbody tr'));
+  const q = document.getElementById('tq'), tac = document.getElementById('ttac'), only = document.getElementById('tonly');
+  const chips = document.getElementById('sel-chips'), cnt = document.getElementById('sel-count');
+  function upd() {
+    const t = q.value.trim().toLowerCase(), a = tac.value;
+    rows.forEach(r => { const box = r.querySelector('input');
+      r.hidden = !((!t || r.dataset.q.includes(t)) && (!a || r.dataset.tac.split('|').includes(a)) && (!only.checked || box.checked)); });
+    const sel = rows.filter(r => r.querySelector('input').checked);
+    cnt.textContent = `(${sel.length} chosen)`;
+    chips.innerHTML = '';
+    sel.forEach(r => { const li = document.createElement('li'); const sp = document.createElement('span');
+      sp.textContent = r.querySelector('input').value; li.title = r.children[2].textContent;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×';
+      x.setAttribute('aria-label', 'Remove ' + sp.textContent);
+      x.onclick = () => { r.querySelector('input').checked = false; upd(); }; li.append(sp, x); chips.appendChild(li); });
+  }
+  [q, tac, only].forEach(e => e.addEventListener('input', upd)); only.addEventListener('change', upd);
+  document.getElementById('techs').addEventListener('change', upd); upd();
+})();
+</script>{% endblock %}

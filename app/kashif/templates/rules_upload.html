@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}Upload rules{% endblock %}
+{% block body %}
+{{ g.head('Upload a list of rules', 'Upload your rules from Excel or CSV. You see every row and every problem first; nothing is saved until you confirm.', [('My rules', '/rules')]) }}
+{% include "_messages.html" %}
+{% if not preview %}
+<div class="card">
+  <h3>The file format</h3>
+  <p>One row per rule, with these columns in the first row: <code>name</code>, <code>system</code>, <code>techniques</code>, <code>score</code>, <code>note</code>.</p>
+  <ul class="small">
+    <li><b>techniques</b>: ATT&amp;CK IDs separated by spaces or commas, e.g. <code>T1566.001 T1204.002</code>.</li>
+    <li><b>score</b>: detection score from -1 to 5 (-1 None, 0 Forensics / context, 1 Basic, 2 Fair, 3 Good, 4 Very good, 5 Excellent).</li>
+    <li><b>applies_to</b> (optional column): groups of machines the rule runs on, e.g. <code>workstations</code>; empty = all.</li>
+    <li><b>system</b> and <b>note</b> may be empty. A rule with the same system and name as an existing rule replaces it.</li>
+  </ul>
+  <p>Example files: <a href="/rules/example.xlsx" id="ex-xlsx">my-rules-example.xlsx</a> · <a href="/rules/example.csv" id="ex-csv">my-rules-example.csv</a></p>
+</div>
+<form method="post" action="/rules/upload" enctype="multipart/form-data" id="rules-upload-form" class="card">
+  <label>Your file (.xlsx or .csv)<input type="file" name="file" accept=".xlsx,.csv,.yaml,.yml" required></label>
+  <div class="wizard-nav"><a class="btn secondary" href="/rules">Back</a><button class="btn" type="submit">Check the file</button></div>
+</form>
+{% else %}
+<p>File <b>{{ filename }}</b>: {{ preview|length }} row(s){% if bad %}, <b class="err-inline" style="display:inline">{{ bad }} with problems</b>{% endif %}.</p>
+{% if token %}<div class="box ok" role="status">All {{ preview|length }} rows are fine. Check them, then press <b>Save</b> (bottom right).</div>{% endif %}
+{% if bad %}<div class="box error" role="alert"><strong>Nothing was saved.</strong> Fix the rows marked below in your file and upload it again.</div>{% endif %}
+{% if dup %}<div class="box error" role="alert"><strong>Nothing was saved.</strong> These rules appear more than once in the file: {{ dup|join(', ') }}. Keep one row per rule.</div>{% endif %}
+<table id="preview"><thead><tr><th>Rule</th><th>System</th><th>Applies to</th><th>Techniques</th><th>Score</th><th>Note</th><th>Check</th></tr></thead><tbody>
+{% for p in preview %}<tr class="{{ 'removed' if p.errors }}"><td>{{ p.rule.name }}</td><td>{{ p.rule.system }}</td><td class="small">{{ (p.rule.applies_to or ['all'])|join(', ') }}</td>
+  <td>{% for t in p.rule.techniques %}<code title="{{ att.techniques.get(t, {}).get('name', 'unknown') }}">{{ t }}</code> {% endfor %}</td>
+  <td>{{ p.rule.score if p.rule.score is not none else '?' }}</td><td class="small">{{ p.rule.note }}</td>
+  <td class="small">{% if p.errors %}{% for e in p.errors %}<div>{{ e }}</div>{% endfor %}{% elif p.replaces %}updates an existing rule{% else %}✓ new{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+<div class="wizard-nav"><a class="btn secondary" href="/rules/upload">Upload another file</a>
+{% if token %}<form method="post" action="/rules/upload/{{ token }}"><button class="btn" type="submit" id="rules-confirm">Save {{ preview|length }} rule(s)</button></form>{% endif %}</div>
+{% endif %}
+{% endblock %}

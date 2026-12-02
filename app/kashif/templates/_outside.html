@@ -1,0 +1,6 @@
+{# Techniques of the threat outside ATT&CK Enterprise (ICS / Mobile): listed apart, never as "?". needs: res, outside_note #}
+{% if res.outside %}<div class="outside" id="outside-enterprise">
+  <p><b>Outside Enterprise ATT&amp;CK ({{ res.outside|map(attribute='domain')|unique|join('/') }}):</b>
+  {% for o in res.outside %}<code>{{ o.id }}</code> {{ o.name }} ({{ o.domain }}){{ ', ' if not loop.last }}{% endfor %}.</p>
+  <p class="note small">{{ outside_note }}</p>
+</div>{% endif %}

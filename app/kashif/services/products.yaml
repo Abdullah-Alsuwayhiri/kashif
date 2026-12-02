@@ -1,0 +1,45 @@
+# Suggested products for the "Products" field (Kashif's own list, not an official ATT&CK/DeTT&CT list).
+# Write the product that GENERATES the log, not the SIEM that stores it.
+Endpoint / EDR:
+  - Microsoft Defender for Endpoint
+  - CrowdStrike Falcon
+  - SentinelOne
+  - Trellix EDR
+  - Symantec Endpoint Protection
+  - Sysmon
+  - Windows Security Log
+  - PowerShell Script Block Logging
+  - Linux auditd
+  - macOS Unified Log
+Identity:
+  - Active Directory (DC Security Log)
+  - Microsoft Entra ID
+  - Okta
+Email:
+  - Proofpoint
+  - Microsoft Defender for Office 365
+  - Exchange Message Tracking
+  - Mimecast
+Web / Proxy:
+  - Netskope
+  - Zscaler
+  - Palo Alto URL Filtering
+  - Squid
+Network:
+  - Corelight
+  - Zeek
+  - Suricata
+  - NetFlow
+  - Palo Alto
+  - FortiGate
+  - Check Point
+  - Cisco ASA
+DNS / DHCP:
+  - Windows DNS Server
+  - Infoblox
+  - Windows DHCP
+Cloud / SaaS:
+  - Microsoft 365 Audit Log
+  - Azure Activity Log
+  - AWS CloudTrail
+  - GCP Audit Logs

@@ -1,0 +1,14 @@
+<details class="audit" id="commands"><summary>Commands executed ({{ commands|length }} steps) – exactly as run</summary>
+  <p class="muted small">Working directory: the run folder. Environment: PYTHONHASHSEED=0, DeTTECT_DOCKER_CONTAINER=1. Replay: <a href="/runs/{{ run.id }}/download/commands.sh">commands.sh</a>.</p>
+  <ol class="cmds">{% for c in commands %}<li><b>{{ c.label }}</b>
+    {% if c.type == 'dettect' %}<pre class="cmd">$ {{ c.command }}</pre>
+      <span class="muted small">exit {{ c.returncode }} · {{ c.seconds }} s</span>
+      {% if c.output.strip() %}<details><summary class="small">output</summary><pre class="out">{{ c.output }}</pre></details>{% endif %}
+    {% else %}<pre class="cmd kashif"># Kashif: {{ c.description }}</pre>{% endif %}</li>{% endfor %}</ol>
+</details>
+<details class="audit" id="files"><summary>Files of this run ({{ files|length }})</summary>
+  <table><thead><tr><th>File</th><th class="num">Size</th><th></th></tr></thead><tbody>
+  {% for f in files %}<tr><td><code>{{ f.rel }}</code></td><td class="num">{{ f.size }}</td>
+  <td class="right"><a href="/runs/{{ run.id }}/view/{{ f.rel }}">view</a> · <a href="/runs/{{ run.id }}/download/{{ f.rel }}">download</a></td></tr>{% endfor %}
+  </tbody></table>
+</details>
