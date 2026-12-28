@@ -230,19 +230,6 @@ file: inside the container Kashif listens on every address, so `docker run -p 80
 `docker run -p 127.0.0.1:8000:8000 …` to keep it on this machine.
 On Linux, ports published by Docker bypass UFW rules: restrict access in the `DOCKER-USER` chain or on the network instead.
 
-## Plugins
-
-The administrator of the machine can add a small Python file. There is no page to upload one, on purpose: a plugin is program code
-with full access to Kashif and its data. There are three kinds:
-
-| Kind | What it does today |
-|---|---|
-| Rule source | Adds your own collection of detection rules beside Sigma and Splunk, as ideas for your gaps. |
-| Report drafter | Writes a first text for a part of the report. It is marked "AI draft" until you edit it, so check it. Kashif comes without one. |
-| Query | **Nothing yet.** Kashif accepts and lists it, but no page uses it. |
-
-There is no kind for scores, pages or log sources. How to write one: [docs/PLUGINS.md](docs/PLUGINS.md).
-
 ## Data and privacy
 
 - Kashif runs **entirely on your machine**. No telemetry, no update checks, no calls to online services while it
