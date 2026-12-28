@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}My assessments{% endblock %}
+{% block body %}
+{{ g.head('My assessments', 'Every threat assessment, finished ones first. Open the results or the report again, or go on where you stopped.') }}
+<div class="list-actions"><a class="btn" href="/assess" id="new-assessment">Start a new threat assessment</a></div>
+{% set folder = 'assessments' %}{% include "_broken.html" %}
+{% if rows %}
+<table id="assessments" class="list"><thead><tr><th>Threat</th><th>State</th><th>Log sources</th><th>Rule set</th><th>Last change (Asia/Riyadh)</th><th></th></tr></thead><tbody>
+{% for a in rows %}<tr><td>{{ a.title }}{% if a.doc.sample %} <span class="badge sample-b">sample</span>{% endif %}</td>
+<td><span class="badge st-{{ a.state }}">{{ a.state }}</span></td><td>{{ a.doc.datasource or '–' }}</td><td>{{ a.doc.rules or ('my-rules' if a.doc.detection_saved else '–') }}</td><td class="nowrap">{{ a.changed }}</td>
+<td class="right nowrap"><span class="item-actions">{% if a.state == 'done' %}<a class="btn small" href="/assess/{{ a.id }}/results">Results</a>
+  {% if a.report %}<a class="btn small secondary" href="/reports/{{ a.report }}">Report</a>{% else %}<form class="inline" method="post" action="/assess/{{ a.id }}/report"><button class="btn small secondary" type="submit" title="There is no report yet: this makes it">Report</button></form>{% endif %}
+  {% else %}<a class="btn small" href="/assess/{{ a.id }}">{{ 'Continue' if a.state == 'draft' else 'Open' }}</a>{% endif %}
+  {% if a.state != 'running' %}<a class="danger-link row-end" href="/items/assessments/{{ a.id }}/delete">Delete</a>{% endif %}</span></td></tr>{% endfor %}
+</tbody></table>
+{% else %}<div class="empty"><strong>No assessments yet</strong>Start one: pick a threat, and Kashif checks what your logs can see and your rules can detect.</div>{% endif %}
+{% endblock %}

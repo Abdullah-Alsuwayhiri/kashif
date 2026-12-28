@@ -1,34 +1,49 @@
 {% extends "base.html" %}
 {% import "_guide.html" as g %}
+{% import "_tour.html" as tour %}
 {% set attack_ids = True %}
 {% block title %}{{ 'Edit rule' if index is not none else 'Add a rule' }}{% endblock %}
 {% block body %}
-{{ g.head('Edit rule' if index is not none else 'Add a rule', 'One detection rule: where it runs, which attack techniques it detects, and how well.', [('My rules', '/rules')]) }}
+{{ g.head('Edit rule' if index is not none else 'Add a rule', 'One detection rule: the tool it runs in, which attack techniques it detects, and how well.', [('Detection rules', '/rules'), (set_name, '/rules?set=' ~ set_name)]) }}
 {% include "_messages.html" %}
-<form method="post" action="/rules/save" id="rule-form" class="card">
+<form method="post" action="/rules/save?set={{ set_name }}" id="rule-form" class="card">
   <input type="hidden" name="base" value="{{ base }}">{% if index is not none %}<input type="hidden" name="index" value="{{ index }}">{% endif %}
   <div class="grid2">
     <label>Rule name<input name="name" value="{{ rule.name }}" required placeholder="Office app spawning a command shell">
       <span class="help">The name as it appears in your SIEM or EDR.</span></label>
-    <label>System<input name="system" value="{{ rule.system }}" list="systems" placeholder="QRadar, Splunk, EDR …">
-      <span class="help">Where the rule runs. Optional.</span></label>
+    <label>Tool<input name="system" value="{{ rule.system }}" list="systems" placeholder="SIEM, EDR …">
+      <span class="help">The tool: SIEM, EDR, … Names used in this rule set are suggested as you type. Optional.</span></label>
   </div>
   <datalist id="systems">{% for s in systems %}<option value="{{ s }}">{% endfor %}</datalist>
   <label>Attack techniques it detects<input name="techniques" id="techniques" value="{{ rule.techniques|join(' ') }}" required placeholder="T1566.001 T1204.002">
     <span class="help">ATT&amp;CK technique IDs, separated by spaces or commas. A rule counts only for the IDs listed here (T1204 does not include T1204.002).</span></label>
   <ul class="pchips" id="tech-names" aria-live="polite"></ul>
-  <label>How well does it detect? <span class="tip" title="Official detection scale. See 'How do I choose' below.">?</span>
+  <div class="js-only" id="tech-find"><label class="small">You do not know the ID? Search by name<input type="search" id="tech-q" placeholder="for example: powershell, scheduled task, phishing" autocomplete="off"></label><div class="chips" id="tech-hits" aria-live="polite"></div></div>
+  <label>What it looks for<textarea name="looks_for" id="looks-for" rows="3" spellcheck="false" class="mono" placeholder="parent = winword.exe AND process = powershell.exe">{{ rule.looks_for }}</textarea>
+    <span class="help">Optional: its search or query, or a short note. Kashif shows it beside the questions and compares it with the steps of an attack. It stays on this computer: never in a report or in any file that Kashif makes for others.</span></label>
+  <div id="rule-ways" aria-live="polite">{% include "_rule_ways.html" %}</div>
+  <p class="help" id="rule-ways-help">Tick only what the rule really detects; one rule often detects one way. If you tick a way, the technique counts as reviewed, and ways without any rule show as “No rule”. The ways do not change the detection score.</p>
+  <noscript><button class="btn small secondary" type="submit" name="show_ways" value="1" formnovalidate>List the ways of these techniques</button></noscript>
+  <div class="field"><label for="score">How well does it detect?</label> {{ tour.score_button('detection') }}
     <select name="score" id="score" required>
       <option value="" {% if rule.score in ('', none) %}selected{% endif %}>Choose…</option>
       {% for s in det_scale %}<option value="{{ s.value }}" {% if rule.score|string == s.value|string %}selected{% endif %} title="{{ s.text }}">{{ s.value }} – {{ s.name }}</option>{% endfor %}
-    </select></label>
-  {{ g.det_guide(det_scale) }}
-  <label>Applies to (optional)<input name="applies_to" value="{{ (rule.applies_to or ['all'])|join(' ') if rule.applies_to is not string else rule.applies_to }}" list="groups" placeholder="all">
-    <span class="help">The groups of machines the rule runs on, e.g. <code>workstations</code>. Leave “all” if it covers every machine. A rule for some groups only does not raise the score for all systems.</span></label>
-  <datalist id="groups"><option value="all">{% for g_ in groups %}<option value="{{ g_ }}">{% endfor %}</datalist>
+    </select></div>
+  {% set some = 'all' not in applies or unknown_groups %}<details class="more-fields" id="rule-more"{% if some or rule.note %} open{% endif %}><summary>More: only some machines, a note</summary>
+  <fieldset class="applies" id="applies"><legend>Machine groups</legend>
+    <p class="chips"><label class="chip"><input type="checkbox" name="applies_to" value="all" data-all {% if 'all' in applies %}checked{% endif %}> all</label>
+    {% for g_ in groups %}<label class="chip"><input type="checkbox" name="applies_to" value="{{ g_ }}" {% if g_|lower in applies %}checked{% endif %}> {{ g_ }}</label>
+    {% endfor %}{% for g_ in unknown_groups %}<label class="chip"><input type="checkbox" name="applies_to" value="{{ g_ }}" checked> {{ g_ }} <span class="muted">(not in any log-source file)</span></label>
+    {% endfor %}</p>
+    <p class="help">The machines the rule watches: the machine groups of <a href="/datasources">your log sources</a>. Keep “all” if it covers every machine. A rule for some groups counts for the detection score when they are all the groups of the log sources that the technique can happen on; when it misses one, it does not.</p></fieldset>
   <label>Note<textarea name="note" rows="2" placeholder="e.g. uses proxy logs only; tested in the last purple-team exercise">{{ rule.note }}</textarea></label>
-  <div class="wizard-nav"><a class="btn secondary" href="/rules">Cancel</a><button class="btn" type="submit">Save rule</button></div>
+  </details>
+  {% if clears %}<div class="box warn" id="clears" role="alert"><strong>Not saved yet: your answers for {{ clears|map(attribute='id')|join(', ') }} will be cleared.</strong> The rule no longer names {{ 'it' if clears|length == 1 else 'them' }}:
+    <ul>{% for c in clears %}<li><code>{{ c.id }}</code> {{ c.name }}: {% if c.ways %}caught “{{ c.ways|join('”, “') }}”{% else %}your answer was that it catches none of the ways{% endif %}</li>{% endfor %}</ul>
+    After saving, <b>Undo</b> brings the rule and its answers back.{% for c in clears %}<input type="hidden" name="clear" value="{{ c.id }}">{% endfor %}</div>{% endif %}
+  <div class="wizard-nav"><a class="btn secondary" href="/rules?set={{ set_name }}">Cancel</a><button class="btn" type="submit">{{ 'Save and clear these answers' if clears else 'Save rule' }}</button></div>
 </form>
+{{ tour.score_window('detection', det_scale) }}
 {% endblock %}
 {% block scripts %}<script>
 (function () {
@@ -38,11 +53,54 @@
     out.innerHTML = '';
     inp.value.toUpperCase().split(/[\s,;|]+/).filter(Boolean).forEach(id => {
       const li = document.createElement('li');
-      li.textContent = names[id] ? `${id} ${names[id]}` : `${id} – not an ATT&CK 16.1 technique`;
+      li.textContent = names[id] ? `${id} ${names[id]}` : `${id} – not an ATT&CK 18.1 technique`;
       if (!names[id]) li.className = 'bad';
       out.appendChild(li);
     });
   }
-  inp.addEventListener('input', upd); upd();
+  // the ways of each technique, as soon as its ID is typed; ticks of the techniques that stay are kept
+  const box = document.getElementById('rule-ways'), help = document.getElementById('rule-ways-help');
+  const ids = () => [...new Set(inp.value.toUpperCase().split(/[\s,;|]+/).filter(id => names[id]))];
+  const parked = {};
+  let asked = 0;
+  async function ways() {
+    const want = ids(), mine = ++asked;
+    const have = id => box.querySelector(`fieldset[data-tid="${id}"]`);
+    const missing = want.filter(id => !have(id) && !parked[id]);
+    if (missing.length) {
+      const r = await fetch('/rules/form-ways?set={{ set_name|urlencode }}{% if index is not none %}&index={{ index }}{% endif %}&t=' + missing.join(','));
+      if (r.ok) {
+        const got = document.createElement('div'); got.innerHTML = await r.text();
+        got.querySelectorAll('fieldset').forEach(f => { parked[f.dataset.tid] = parked[f.dataset.tid] || f; });
+      }
+      if (mine !== asked) return;
+    }
+    box.querySelectorAll('fieldset[data-tagged=yes]').forEach(f => { if (!want.includes(f.dataset.tid)) { parked[f.dataset.tid] = f; f.remove(); } });
+    want.forEach(id => { const f = have(id) || parked[id]; if (f) { delete parked[id]; box.append(f); } });
+    help.hidden = !box.querySelector('fieldset');
+  }
+  // "all" and single groups exclude each other
+  const to = document.getElementById('applies');
+  to.addEventListener('change', e => {
+    const all = to.querySelector('[data-all]'), rest = [...to.querySelectorAll('input:not([data-all])')];
+    if (e.target === all && all.checked) rest.forEach(x => { x.checked = false; });
+    else if (e.target !== all && e.target.checked) all.checked = false;
+    if (!rest.some(x => x.checked)) all.checked = true;
+  });
+  // find an ID by the name of the technique; pressing a result adds it
+  const q = document.getElementById('tech-q'), hits = document.getElementById('tech-hits');
+  function search() {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean), have = ids();
+    const found = words.length ? Object.keys(names).filter(id => !have.includes(id) && words.every(w => (id + ' ' + names[id]).toLowerCase().includes(w))) : [];
+    hits.replaceChildren(...found.slice(0, 12).map(id => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip-btn'; b.textContent = '+ ' + id + ' ' + names[id];
+      b.addEventListener('click', () => { inp.value = (inp.value.trim() + ' ' + id).trim(); upd(); ways(); q.value = ''; search(); q.focus(); }); return b; }));
+    if (words.length && !found.length) hits.textContent = 'No technique with this name.';
+    else if (found.length > 12) hits.append(' ' + (found.length - 12) + ' more: type another word.');
+  }
+  q.addEventListener('input', search);
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = hits.querySelector('button'); if (b) b.click(); } });
+  let timer;
+  inp.addEventListener('input', () => { upd(); clearTimeout(timer); timer = setTimeout(ways, 250); });
+  upd(); ways();
 })();
 </script>{% endblock %}

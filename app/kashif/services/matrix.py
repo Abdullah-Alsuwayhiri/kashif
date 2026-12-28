@@ -109,6 +109,10 @@ LAYOUTS = {
 }
 
 
+PAGE_PART = 700  # a print matrix taller than this is given in parts, so that a page never cuts a cell
+PART_ROWS = 4  # rows of cells in a part
+
+
 def svg(
     title: str,
     subtitle: str,
@@ -119,12 +123,15 @@ def svg(
     value_label: str,
     marker_note: str = '',
     layout: str = 'screen',
+    plain: bool = False,
 ) -> str:
-    """rows: [{'id','name','tactic','value' (None = not scored), 'marker' ('' or '▲'/'◆')}] in column order.
-    scale: [{'value','name'}] all levels, high to low in the legend."""
+    """rows: [{'id','name','tactic','value' (None = not scored), 'marker' ('' or '▲'/'◆'), 'extra' (optional: a count to show too)}] in column order.
+    scale: [{'value','name'}] all levels, high to low in the legend.
+    plain = only the techniques in one light colour: no values and no legend (a threat of one group has nothing to count)."""
     L = LAYOUTS[layout]
     cw, ch, fs, sm = L['cw'], L['ch'], L['font'], L['small']
     x0, g, vg = 10, 6, 8
+    ch = ch - sm - 6 if plain else ch
     tactics = []
     for r in rows:
         if r['tactic'] not in tactics:
@@ -145,25 +152,38 @@ def svg(
     line_h = fs + 8
     head_y = 48 if title else 22  # no title in the report: the section heading names the matrix
     y_top = 100 if side else head_y + (len(head) - 1) * line_h + 32  # first band's tactic line
-    out_cells, y = [], y_top
-    n = len(rows)
-    pct = lambda v: round(max(v, 0) / maximum * 100)
     name_of = {s['value']: s['name'] for s in scale}
-    for band in bands:
-        nrows = max([len(cols[t]) for t in band] + [0])
+    counted = any(r.get('extra') for r in rows)
+    out_cells, y = [], y_top
+    n = len({r['id'] for r in rows})  # a technique can have a cell under several tactics
+    on_level = lambda s: len({r['id'] for r in rows if r['value'] == s['value']})
+    pct = lambda v: round(max(v, 0) / maximum * 100)
+    deep = [max([len(cols[t]) for t in band] + [0]) for band in bands]
+    tall = not side and y_top + sum(12 + d * (ch + vg) + 34 for d in deep) > PAGE_PART
+    step = PART_ROWS if tall else max([*deep, 1])
+    parts = []  # finished parts: (cells, height); the last one gets the legend
+    for band, first in [(b, i) for b, d in zip(bands, deep, strict=True) for i in range(0, max(d, 1), step)]:
+        if tall and out_cells:
+            parts.append((out_cells, y - 24))
+            out_cells, y = [], 22
+        nrows = max([len(cols[t][first : first + step]) for t in band] + [0])
         for c, t in enumerate(band):
+            if first and not cols[t][first:]:
+                continue
             x = x0 + c * (cw + g)
             out_cells.append(
                 f'<text class="tx2" x="{x}" y="{y - 6}" fill="{TEXT2}" font-weight="600">{escape(t)}</text>'
                 f'<line class="rule" x1="{x}" x2="{x + cw}" y1="{y}" y2="{y}" stroke="{TEXT2}"/>'
             )
-            for p, r in enumerate(cols[t]):
+            for p, r in enumerate(cols[t][first : first + step]):
                 cy = y + 12 + p * (ch + vg)
                 v = r['value']
-                lv = level(kind, v, maximum)
+                lv = 1 if plain else level(kind, v, maximum)
                 fill, text = cell_colours(kind, lv)
                 lvl = name_of.get(v, 'not scored') if v is not None else 'not scored'
                 tip = f"{r['id']} {r['name']}: {value_label} {v if v is not None else '–'} ({lvl}, {pct(v or 0)}%)"
+                extra = r.get('extra') or ''
+                tip = f"{r['id']} {r['name']}" if plain else f'{tip} – {extra} ways have a rule' if extra else tip
                 out_cells.append(
                     f'<g class="mx-c" data-id="{r["id"]}" data-value="{v}"><rect x="{x}" y="{cy}" width="{cw}" height="{ch}" rx="6" '
                     f'class="l{lv}" fill="{fill}" stroke="{GRID}"{dash(lv)}><title>{escape(tip)}</title></rect>'
@@ -173,15 +193,30 @@ def svg(
                     out_cells.append(
                         f'<text class="i{lv}" x="{x + 8}" y="{cy + sm + 5 + (fs + 4) * (k + 1)}" font-size="{fs}" fill="{text}">{escape(line)}</text>'
                     )
-                val = (f'{v} · {lvl} · {pct(v)}%' if side else f'{v} · {lvl}') if v is not None else 'not scored'
+                val = (
+                    (f'{v} · {lvl} · {pct(v)}%' if side and not counted else f'{v} · {lvl}')
+                    if v is not None
+                    else 'not scored'
+                )
+                full = f'{v} · {lvl} · {extra}'
+                if extra and len(full) * sm * 0.52 <= cw - 12:  # 0.52 em: the measured average of these texts
+                    val = full
+                elif extra:  # too long for the line: at the top right of the cell
+                    out_cells.append(
+                        f'<text class="i{lv}" x="{x + cw - 8}" y="{cy + sm + 5}" text-anchor="end" font-size="{sm}" fill="{text}">{escape(extra)}</text>'
+                    )
                 if r.get('marker'):
                     val += '  ' + r['marker']
                 out_cells.append(
-                    f'<text class="i{lv}" x="{x + 8}" y="{cy + ch - 8}" font-size="{sm}" fill="{text}">{escape(val)}</text></g>'
+                    '</g>'
+                    if plain
+                    else f'<text class="i{lv}" x="{x + 8}" y="{cy + ch - 8}" font-size="{sm}" fill="{text}">{escape(val)}</text></g>'
                 )
         y += 12 + nrows * (ch + vg) + 34
     out_legend = []
-    if side:
+    if plain:
+        height = y - 34 + 10
+    elif side:
         ly = y_top
         legend_h = ly + 12 + len(scale) * 36 + 10
         height = max(y - 34 + 10, legend_h, 160)
@@ -194,7 +229,7 @@ def svg(
             sy = ly + 12 + k * 36
             lv = level(kind, s['value'], maximum)
             fill, _ = cell_colours(kind, lv)
-            cnt = sum(1 for r in rows if r['value'] == s['value'])
+            cnt = on_level(s)
             out_legend.append(
                 f'<rect class="l{lv}" x="{lx}" y="{sy}" width="24" height="24" rx="4" fill="{fill}" stroke="{GRID}"{dash(lv)}/>'
                 f'<text class="tx" x="{lx + 32}" y="{sy + 12}" fill="{TEXT}">{escape(str(s["value"]) + " " + s["name"])}</text>'
@@ -214,22 +249,28 @@ def svg(
             lx_, sy = x0 + (k // per_col) * half, ly + 18 + (k % per_col) * 30
             lv = level(kind, s['value'], maximum)
             fill, _ = cell_colours(kind, lv)
-            cnt = sum(1 for r in rows if r['value'] == s['value'])
+            cnt = on_level(s)
             out_legend.append(
                 f'<rect class="l{lv}" x="{lx_}" y="{sy}" width="22" height="22" rx="4" fill="{fill}" stroke="{GRID}"{dash(lv)}/>'
                 f'<text class="tx" x="{lx_ + 30}" y="{sy + 16}" font-size="{fs}" fill="{TEXT}">{escape(str(s["value"]) + " " + s["name"])}'
                 f' · {pct(s["value"])}% · {cnt} of {n}</text>'
             )
         height = ly + 18 + per_col * 30 + 6
-    out = [
-        f'<svg viewBox="0 0 {width} {height}" width="{width}" role="img" aria-label="{escape(title or value_label.capitalize())}" '
-        f'font-size="{fs}" font-family="{FONT}" class="matrix-svg k-{kind}">'
-    ]
+    label = escape(title or value_label.capitalize())
+    head_text = []
     if title:
-        out.append(
+        head_text.append(
             f'<text class="tx" x="10" y="26" font-size="{fs + 4}" font-weight="600" fill="{TEXT}">{escape(title)}</text>'
         )
     for i, line in enumerate(head):
-        out.append(f'<text class="tx2" x="10" y="{head_y + i * line_h}" fill="{TEXT2}">{escape(line)}</text>')
-    out += out_cells + out_legend + ['</svg>']
+        head_text.append(f'<text class="tx2" x="10" y="{head_y + i * line_h}" fill="{TEXT2}">{escape(line)}</text>')
+    out = []
+    for i, (cells, h) in enumerate([*parts, (out_cells + out_legend, height)]):
+        out += [
+            f'<svg viewBox="0 0 {width} {h}" width="{width}" role="img" aria-label="{label}{", continued" if i else ""}" '
+            f'font-size="{fs}" font-family="{FONT}" class="matrix-svg k-{kind}">',
+            *([] if i else head_text),
+            *cells,
+            '</svg>',
+        ]
     return '\n'.join(out)

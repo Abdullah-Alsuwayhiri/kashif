@@ -5,10 +5,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.responses import Response
 
 from ..engine.attack import attack
-from ..engine.core import load_manifest, verify_core
+from ..engine.core import DamagedError, load_manifest, verify_core
+from ..services import plugins
 from .common import S, render
+from .forms import PageRoute
 
-router = APIRouter()
+router = APIRouter(route_class=PageRoute)
 
 
 @router.get('/settings', response_class=HTMLResponse)
@@ -17,7 +19,7 @@ def settings_page(request: Request) -> Response:
     s = S()
     try:
         manifest = load_manifest(s.core)
-    except FileNotFoundError:
+    except (FileNotFoundError, DamagedError):
         manifest = None
     from ..storage import prefs
 
@@ -25,6 +27,8 @@ def settings_page(request: Request) -> Response:
         request,
         'settings.html',
         problems=verify_core(s.core),
+        plugin_problems=plugins.problems(),
+        sources=plugins.rule_sources(),
         manifest=manifest,
         attack_version=attack(s.core).version,
         prefs=prefs.load(s),

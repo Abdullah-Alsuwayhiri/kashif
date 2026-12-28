@@ -1,4 +1,4 @@
-"""D3: assessment run. Regression: same input files -> same layers as the manual DeTT&CT chain
+"""Assessment run. Regression: same input files -> same layers as the manual DeTT&CT chain
 (golden files by tests/golden/make_assessment_golden.sh, which does not use Kashif)."""
 
 import html
@@ -12,7 +12,6 @@ from ruamel.yaml import YAML
 from kashif.engine import runs as runsmod
 from kashif.engine.attack import attack
 from kashif.services import assessment as asm
-from kashif.services.coverage import latest
 from kashif.services.matrix import _rgb, cell_colours, contrast, level
 from kashif.web import common
 from tests.conftest import CORE, FIXTURES
@@ -65,13 +64,13 @@ def test_layers_equal_manual_chain(client, data_dir, sync_runs):
         )
         assert dump(mine) == dump(gold), n
         nav = json.load(open(os.path.join(r.dir, 'output', 'navigator', f'{n}.json')))
-        assert nav['versions']['attack'] == '16'
+        assert nav['versions']['attack'] == '18'
 
 
 def test_commands_and_summary_from_dettect_outputs(client, data_dir, sync_runs):
     setup_golden_inputs(client, data_dir)
     rid, r = run(client)
-    stix = os.path.join(CORE, 'attack', 'stix-16.1')
+    stix = os.path.join(CORE, 'attack', 'stix-18.1')
     cmds = [c['command'] for c in r.commands() if c['type'] == 'dettect']
     assert (
         f'python dettect.py g -g inputs/threat-email-groups.yaml -o inputs/technique-email-det.yaml -t detection --local-stix-path {stix} -of threat-detection'
@@ -86,17 +85,27 @@ def test_commands_and_summary_from_dettect_outputs(client, data_dir, sync_runs):
     }
     assert {t['id']: t['groups'] for t in res['techniques']} == threat
     assert len(threat) == 10 and threat['T1566.001'] == 3
+    # worked out by hand from inputs/techniques.yaml, not with Kashif's formula. Visibility: DeTT&CT takes the average of
+    # workstations and servers and rounds a half to the even number (4 and 1: 2.5 is 2; 2 and 1: 1.5 is 2). Detection: one score for all
+    by_hand = {
+        'T1053.005': (2, -1),
+        'T1059.001': (2, 3),
+        'T1071.001': (3, 1),
+        'T1105': (3, 2),
+        'T1204.001': (3, 2),
+        'T1204.002': (2, 3),
+        'T1547.001': (2, 2),
+        'T1566.001': (2, 2),
+        'T1566.002': (2, 2),
+        'T1567.002': (2, 1),
+    }
+    assert {t['id']: (t['visibility'], t['detection']) for t in res['techniques']} == by_hand
+    assert res['totals']['visibility_pct'] == 58  # 23 of 40 points
+    assert res['totals']['detection_pct'] == 36  # 18 of 50 points; -1 counts as 0
     tdoc = YAML(typ='safe').load(open(f'{GOLD}/inputs/techniques.yaml'))
     by = {t['technique_id']: t for t in tdoc['techniques']}
     for t in res['techniques']:
-        assert t['detection'] == max(latest(o['score_logbook'])['score'] for o in by[t['id']]['detection'])
-        assert t['visibility'] == max(latest(o['score_logbook'])['score'] for o in by[t['id']]['visibility'])
         assert t['basis'] == [x for x in by[t['id']]['detection'][0]['location'] if x]
-    n = len(res['techniques'])
-    assert res['totals']['visibility_pct'] == round(100 * sum(t['visibility'] for t in res['techniques']) / (4 * n))
-    assert res['totals']['detection_pct'] == round(
-        100 * sum(max(t['detection'], 0) for t in res['techniques']) / (5 * n)
-    )
     assert next(g['name'] for g in res['groups']) == 'FIN7 (MITRE G0046) - email slice'
 
 

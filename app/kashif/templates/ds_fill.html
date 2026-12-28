@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_guide.html" as g %}
 {% block title %}Fill {{ name }}{% endblock %}
 {% block body %}
 <p class="crumbs"><a href="/">Home</a> / <a href="/datasources/{{ name }}">{{ name }}</a> / fill</p>
@@ -13,7 +14,7 @@
   <li>
     <form method="post" action="/datasources/{{ name }}/import" enctype="multipart/form-data" class="inline">
       <label>3. Import the saved file
-        <input type="file" name="file" accept=".yaml,.yml" required>
+        {{ g.file('.yaml,.yml') }}
       </label>
       <button class="btn" type="submit">Check file</button>
     </form>

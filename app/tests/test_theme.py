@@ -12,6 +12,8 @@ PAIRS = [
     ('fg', 'bg', 4.5),
     ('muted', 'bg', 4.5),
     ('fg', 'surface', 4.5),
+    *[(x, 'card', 4.5) for x in ('fg', 'muted', 'link', 'ok-fg', 'err-fg', 'warn-fg')],
+    ('fg', 'btn', 4.5),
     ('muted', 'surface', 4.5),
     ('fg', 'surface-2', 4.5),
     ('link', 'bg', 4.5),
@@ -103,3 +105,27 @@ def test_print_palette_matches_light_theme(themes):
 
     for k, fills in PALETTE.items():
         assert [f.lower() for f in fills] == [themes['light'][f'{k}{i}'] for i in range(6)], k
+
+
+def test_every_file_picker_uses_the_apps_own_words():
+    """No bare file input in a template; the macro keeps the native control for the keyboard and drag and drop."""
+    folder = os.path.join(os.path.dirname(__file__), '..', 'kashif', 'templates')
+    pages = {f: open(os.path.join(folder, f)).read() for f in os.listdir(folder) if f.endswith('.html')}
+    assert [f for f, t in pages.items() if 'type="file"' in t] == ['_guide.html']
+    assert sum(t.count('{{ g.file(') for t in pages.values()) == 8
+
+
+def test_a_card_and_a_button_stand_out_in_the_dark_theme(themes):
+    """They were hardly different from the page: card 1.0, line 1.5."""
+    d = themes['dark']
+    assert contrast(d['card'], d['bg']) >= 1.15
+    assert contrast(d['line'], d['bg']) >= 1.9 and contrast(d['line'], d['card']) >= 1.6
+    assert (
+        contrast(d['btn-line'], d['card']) >= 3 and contrast(d['btn-line'], d['surface']) >= 3
+    )  # WCAG: the edge of a control
+
+
+def test_no_card_has_the_colour_of_the_page():
+    css = open(CSS).read()
+    for name in ('fieldset, .card', 'a.choice, button.choice', '.kpi', '.next-panel'):
+        assert 'background:var(--card)' in ''.join(re.findall(re.escape(name) + r' \{[^}]*\}', css)), name

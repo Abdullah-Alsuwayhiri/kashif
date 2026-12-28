@@ -116,10 +116,16 @@ def test_sample_data_load_walk_and_remove(client, data_dir, monkeypatch):
     assert 'class="badge from-rules"' in client.get(f'/assess/{aid}/detection').text
     home = text(client.get('/'))
     assert 'Sample data is loaded' in home and 'Try it with sample data' not in home and 'sample</span>' in home
-    assert len(common.my_rules()) == 12
-    gone = smp.remove(common.S(), (common.my_rules, common.save_rules))
+    assert len(common.my_rules(smp.RULES)) == 12 and common.my_rules() == []  # a rule set of its own
+    gone = smp.remove(common.S())
     assert gone
-    for folder, n in (('datasources', smp.DS), ('threats', smp.THREAT), ('techniques', smp.DS), ('assessments', aid)):
+    for folder, n in (
+        ('datasources', smp.DS),
+        ('threats', smp.THREAT),
+        ('techniques', f'{smp.DS}.{smp.RULES}'),
+        ('rules', smp.RULES),
+        ('assessments', aid),
+    ):
         assert not (data_dir / folder / f'{n}.yaml').exists(), (folder, n)
     assert (data_dir / 'datasources' / 'mine.yaml').exists()  # the user's own files are untouched
     assert common.my_rules() == [] and smp.status(common.S()) is None
@@ -131,7 +137,7 @@ def test_sample_data_load_walk_and_remove(client, data_dir, monkeypatch):
 def test_sample_rules_prefill_any_threat_on_the_sample_log_sources(client, data_dir, monkeypatch):
     """README "Usage in 5 minutes": a known group (TA505) assessed on the sample log sources is prefilled from the
     sample rules; an assessment on the user's own log sources never is."""
-    from kashif.services import wizard as wz
+    from kashif.services import rulesets
 
     monkeypatch.setattr(common, 'BACKGROUND_RUNS', False)
     client.post(
@@ -139,11 +145,9 @@ def test_sample_rules_prefill_any_threat_on_the_sample_log_sources(client, data_
         files={'file': ('mine.yaml', open(os.path.join(SAMPLES, 'sample-datasources-email.yaml'), 'rb').read())},
     )
     client.post('/sample/load', follow_redirects=False)
-    rules = common.my_rules()
-    assert len(rules) == 12
     on_sample = {'title': 'TA505', 'datasource': smp.DS}
     on_mine = {'title': 'TA505', 'datasource': 'mine'}
-    assert wz.uses_sample_rules(common.S(), on_sample) and len(wz.rules_for(common.S(), on_sample, rules)) == 12
-    assert not wz.uses_sample_rules(common.S(), on_mine) and wz.rules_for(common.S(), on_mine, rules) == []
-    smp.remove(common.S(), (common.my_rules, common.save_rules))
-    assert not wz.uses_sample_rules(common.S(), on_sample)  # no sample loaded: nothing is a sample
+    assert rulesets.chosen(common.S(), on_sample) == smp.RULES and len(rulesets.rules_for(common.S(), on_sample)) == 12
+    assert rulesets.chosen(common.S(), on_mine) == 'my-rules' and rulesets.rules_for(common.S(), on_mine) == []
+    smp.remove(common.S())
+    assert not rulesets.on_sample(common.S(), on_sample)  # no sample loaded: nothing is a sample

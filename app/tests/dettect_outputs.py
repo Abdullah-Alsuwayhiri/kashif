@@ -9,7 +9,7 @@ import tempfile
 
 from tests.conftest import CORE, DETTECT
 
-STIX = os.path.join(CORE, 'attack', 'stix-16.1')
+STIX = os.path.join(CORE, 'attack', 'stix-18.1')
 
 
 def outputs(path):

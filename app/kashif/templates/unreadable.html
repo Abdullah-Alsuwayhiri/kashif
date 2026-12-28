@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ bad.name }} cannot be read{% endblock %}
+{% block body %}
+<section class="card error-page" id="unreadable" role="alert">
+  <h1>“{{ bad.name }}” cannot be read</h1>
+  <p>This {{ k.one }} cannot be used: {{ bad.why }}</p>
+  <p class="muted small">Every other file works as before. The file is still in the data folder: download it to correct it, or delete it (it goes to the Trash).</p>
+  <p class="wizard-nav"><a class="btn" href="/items/{{ bad.folder }}/{{ bad.name|urlencode }}/file" id="bad-download">Download the file</a>
+    <a class="btn secondary" href="/items/{{ bad.folder }}/{{ bad.name|urlencode }}/delete" id="bad-delete">Delete it …</a>
+    <a class="btn secondary" href="{{ k.list }}">{{ k.label }}</a></p>
+</section>
+{% endblock %}

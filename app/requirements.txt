@@ -8,3 +8,4 @@ python-multipart==0.0.34
 tzdata==2024.2
 pygments==2.21.0
 pyyaml==6.0.2
+pypdf==7.4.2  # text layer of PDF threat reports (services/cti.py); pure Python

@@ -45,7 +45,7 @@
     } else if (t.matches('[data-remove]')) {
       row.classList.toggle('is-removed', t.checked);
     } else if (t.name && t.name.endsWith('-applicable_to') && t.checked) {
-      // 'all' cannot be combined with other systems (DeTT&CT rule)
+      // 'all' cannot be combined with other machine groups (DeTT&CT rule)
       const boxes = Array.from(row.querySelectorAll('input[name$="-applicable_to"]'));
       if (t.matches('[data-all]')) boxes.forEach(b => { if (b !== t) b.checked = false; });
       else boxes.forEach(b => { if (b.matches('[data-all]')) b.checked = false; });
@@ -138,7 +138,7 @@
       const rows = Array.from(form.querySelectorAll('tr[data-entry]')).filter(r => r.dataset.ds === ds && !r.querySelector('[data-remove]').checked);
       const hasAll = rows.some(r => r.querySelector('[data-all]').checked);
       const bad = hasAll && rows.length > 1;
-      g.querySelector('[data-group-msg]').textContent = bad ? "⚠ One entry is 'all': remove the other entries or change 'all' into systems." : '';
+      g.querySelector('[data-group-msg]').textContent = bad ? "⚠ One entry is 'all': remove the other entries or change 'all' into machine groups." : '';
       rows.forEach(r => r.classList.toggle('conflict', bad));
     });
   }
@@ -185,4 +185,23 @@
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
     if (n.matches && n.matches('tr[data-entry]')) { const t = n.querySelector('.more-toggle'); if (t) t.checked = true; badge(n); sync(n); }
   }))).observe(form.querySelector('[data-entries]'), {childList: true});
+})();
+
+// "Change the quality of one product's log sources at once": the boxes start on what the picked product has now.
+(function () {
+  const data = document.getElementById('fill-data'); if (!data) return;
+  const products = JSON.parse(data.textContent), form = document.querySelector('#fill-product form');
+  const set = (name, now) => {
+    const s = form.elements[name], differ = s.querySelector('[data-differ]');
+    differ.hidden = differ.disabled = now !== null;
+    s.value = now === null ? '' : now === true ? 'yes' : now === false ? 'no' : String(now);
+  };
+  function show() {
+    const p = products.find(x => x.product === form.elements.product.value); if (!p) return;
+    Object.entries(p.dq).forEach(([d, v]) => set('dq_' + d, v));
+    set('analytics', p.analytics);
+    form.elements.only_unscored.checked = p.unscored > 0;
+  }
+  form.elements.product.addEventListener('change', show);
+  show();  // the browser may have kept another product from before a reload
 })();

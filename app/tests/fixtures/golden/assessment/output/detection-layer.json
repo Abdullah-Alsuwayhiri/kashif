@@ -1,7 +1,7 @@
 {"name": "Detections harbor-pine-email-and-endpoint-detection", "versions": {"navigator": "4.9", "layer": "4.5"},
 "domain": "enterprise-attack", "description": "description", "filters": {"platforms": ["Windows", "Linux", "macOS"]},
 "sorting": 0, "layout": {"layout": "flat", "aggregateFunction": "sum", "showAggregateScores": false, "countUnscored": false, "showName": true, "showID": false},
-"hideDisable": false, "selectSubtechniquesWithParent": false, "techniques": [{"techniqueID": "T1059.001", "color": "#8BC34A", "comment": "", "enabled": true, "metadata": [{"name": "Applicable to", "value": "all"},
+"hideDisabled": false, "selectSubtechniquesWithParent": false, "techniques": [{"techniqueID": "T1059.001", "color": "#8BC34A", "comment": "", "enabled": true, "metadata": [{"name": "Applicable to", "value": "all"},
 {"name": "Detection score", "value": "3"},
 {"name": "Detection location", "value": "EDR: Office application starts a script interpreter"},
 {"name": "Technique comment", "value": "Fictional sample rule"},

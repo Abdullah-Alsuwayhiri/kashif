@@ -8,7 +8,7 @@
    "macOS"
   ]
  },
- "hideDisable": false,
+ "hideDisabled": false,
  "layout": {
   "aggregateFunction": "sum",
   "countUnscored": false,
@@ -60,7 +60,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution"
+     "value": "OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -87,7 +87,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Scheduled Job Creation, Process Creation, File Modification, Windows Registry Key Creation, Network Traffic Flow"
+     "value": "File Creation, Process Creation, Scheduled Job Creation, Scheduled Job Modification, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -114,7 +114,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Process Creation"
+     "value": "Driver Load, Module Load, Network Connection Creation, Network Traffic Content, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -141,7 +141,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation"
+     "value": "Command Execution, File Creation, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -168,7 +168,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Logon Session Creation, Process Creation"
+     "value": "Logon Session Creation, Logon Session Metadata, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -195,7 +195,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, WMI Creation, Network Connection Creation, Process Creation"
+     "value": "Network Connection Creation, Process Creation, WMI Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -223,7 +223,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution"
+     "value": "Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -251,7 +251,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Windows Registry Key Creation, WMI Creation, Process Creation"
+     "value": "File Creation, File Metadata, WMI Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -278,7 +278,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation, File Modification, Windows Registry Key Creation, Active Directory Object Modification"
+     "value": "File Access, File Metadata, File Modification, Process Creation, Scheduled Job Creation, Script Execution, Service Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -306,7 +306,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Windows Registry Key Modification, Service Creation, Application Log Content, Network Traffic Content, Network Traffic Flow"
+     "value": "Application Log Content, File Modification, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -334,7 +334,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Access, Process Creation, Active Directory Object Access, File Access, Network Traffic Content, Windows Registry Key Access, Network Traffic Flow"
+     "value": "Command Execution, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -369,7 +369,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, File Metadata, Process Creation"
+     "value": "File Creation, Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -409,11 +409,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Application Log Content, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -436,7 +436,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Metadata"
+     "value": "File Access, File Creation, File Metadata, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -463,7 +463,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Logon Session Creation, File Modification"
+     "value": "File Modification, Logon Session Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -509,7 +509,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Driver Load, OS API Execution, Windows Registry Key Modification"
+     "value": "File Access, Firmware Modification, Network Traffic Content, OS API Execution, Process Access, Process Creation, Process Metadata, Service Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -536,7 +536,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation"
+     "value": "File Access, File Creation, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -563,7 +563,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Metadata, Process Creation"
+     "value": "Command Execution, File Metadata, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -590,7 +590,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, User Account Authentication"
+     "value": "User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -617,7 +617,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Script Execution, Process Creation"
+     "value": "Command Execution, Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -650,7 +650,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Command Execution, Network Traffic Content, Process Access, Process Creation, Active Directory Object Access, File Access, Windows Registry Key Access, Network Traffic Flow"
+     "value": "Active Directory Object Access, File Access, Process Access, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -678,7 +678,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Module Load"
+     "value": "File Access, File Creation, Module Load, Network Connection Creation, Network Traffic Content, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -713,7 +713,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Driver Load, Drive Access, Process Creation, Drive Modification"
+     "value": "Command Execution, Drive Access, Drive Modification, Driver Load, Process Creation, User Account Authentication, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -740,7 +740,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Host Status"
+     "value": "Host Status, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -767,7 +767,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Windows Registry Key Modification, Process Creation"
+     "value": "File Creation, File Modification, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -821,7 +821,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Drive Access"
+     "value": "Command Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -862,7 +862,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content, File Modification"
+     "value": "Application Log Content, Command Execution, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -889,7 +889,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Application Log Content, File Modification, Network Traffic Content"
+     "value": "File Creation, File Modification, Logon Session Metadata, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -916,7 +916,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Metadata"
+     "value": "Command Execution, Module Load, Network Connection Creation, Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -949,7 +949,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Host Status, Network Traffic Flow, Network Traffic Content"
+     "value": "Host Status, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -976,7 +976,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Drive Modification, File Modification, Firmware Modification"
+     "value": "Driver Load, File Creation, File Modification, Module Load, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1004,7 +1004,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification, Process Creation"
+     "value": "Command Execution, File Creation, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1031,7 +1031,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Script Execution, Process Creation"
+     "value": "Command Execution, Module Load, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1070,7 +1070,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution"
+     "value": "File Access, File Creation, OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1098,7 +1098,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Command Execution, Driver Load, Windows Registry Key Modification, Process Creation, Service Creation, Service Modification, File Modification, Windows Registry Key Creation"
+     "value": "Command Execution, File Modification, Process Creation, Service Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1126,7 +1126,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Logon Session Metadata, Application Log Content, Network Traffic Content, Network Traffic Flow"
+     "value": "Application Log Content, Logon Session Metadata, Network Connection Creation, Network Traffic Flow, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1154,7 +1154,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, File Metadata, Process Creation, File Modification"
+     "value": "File Metadata, File Modification, Module Load"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1181,7 +1181,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Process Access, File Access"
+     "value": "Application Log Content, File Access, File Modification, Logon Session Creation, Process Access, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1215,11 +1215,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -1242,7 +1242,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Metadata"
+     "value": "File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1269,7 +1269,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Modification, Process Metadata, Process Creation"
+     "value": "Logon Session Metadata, Module Load, Process Access, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1302,7 +1302,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, Network Connection Creation, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1329,7 +1329,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification, Process Metadata, Process Creation"
+     "value": "Command Execution, File Modification, Process Metadata, Process Termination"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1356,7 +1356,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Script Execution"
+     "value": "Command Execution, File Creation, Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1402,7 +1402,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, Application Log Content, Group Metadata, Group Enumeration"
+     "value": "Command Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1430,7 +1430,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Application Log Content, File Access, Logon Session Creation"
+     "value": "Application Log Content, Command Execution, File Access, Logon Session Creation, Network Connection Creation, Network Share Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1458,7 +1458,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Access, Windows Registry Key Access"
+     "value": "File Creation, File Modification, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1491,7 +1491,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Firmware Modification"
+     "value": "Drive Access, Drive Modification, File Creation, Firmware Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1531,7 +1531,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Service Modification, Windows Registry Key Modification, Process Creation"
+     "value": "Process Creation, Service Modification, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1564,7 +1564,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Host Status, Application Log Content, Network Traffic Flow, Network Traffic Content"
+     "value": "Application Log Content, Host Status, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1591,7 +1591,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "File Creation, File Metadata, Module Load, Network Traffic Flow, Process Creation, Process Modification, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1630,7 +1630,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Driver Load, Drive Access, Process Creation, Drive Modification"
+     "value": "Command Execution, Drive Access, Drive Modification, Driver Load, Process Creation, User Account Authentication, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1658,7 +1658,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1691,7 +1691,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Access"
+     "value": "Command Execution, File Access, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1718,7 +1718,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Script Execution, Process Creation, Active Directory Object Access, Network Traffic Content"
+     "value": "Active Directory Object Access, Command Execution, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1746,7 +1746,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Drive Modification"
+     "value": "Drive Access, Drive Modification, File Creation, File Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1773,7 +1773,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access"
+     "value": "Drive Creation, File Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1801,7 +1801,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, File Creation, Module Load, Network Connection Creation, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1828,7 +1828,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Windows Registry Key Modification, File Access"
+     "value": "Command Execution, File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1855,7 +1855,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Process Creation, Process Metadata, File Metadata"
+     "value": "File Access, File Creation, File Metadata, Module Load, Process Creation, Process Metadata, Process Modification, Scheduled Job Creation, Service Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1888,7 +1888,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Deletion, File Modification"
+     "value": "File Creation, File Deletion, File Metadata, File Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1915,7 +1915,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, User Account Authentication"
+     "value": "File Access, File Creation, Process Access, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1942,7 +1942,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access"
+     "value": "File Access, File Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1969,7 +1969,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access, OS API Execution, Process Creation"
+     "value": "File Access, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -1996,7 +1996,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Command Execution, Module Load, Driver Load, Windows Registry Key Modification, Process Creation, File Modification, Windows Registry Key Creation, Kernel Module Load"
+     "value": "File Creation, File Modification, Process Creation, Service Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2024,7 +2024,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Access"
+     "value": "File Modification, Module Load, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2058,7 +2058,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Web Credential Creation, Web Credential Usage, Logon Session Metadata, Process Creation, User Account Authentication, Logon Session Creation"
+     "value": "Logon Session Creation, Logon Session Metadata, User Account Authentication, Web Credential Creation, Web Credential Usage"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2085,7 +2085,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification"
+     "value": "File Creation, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2112,7 +2112,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Termination, Windows Registry Key Modification, Process Creation, File Modification, Service Metadata"
+     "value": "File Deletion, Logon Session Metadata, Process Creation, Process Termination, Service Creation, Service Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2146,7 +2146,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Windows Registry Key Access, Command Execution, OS API Execution, Process Creation"
+     "value": "Command Execution, File Access, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2174,7 +2174,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Creation, Network Traffic Content, Group Enumeration"
+     "value": "Command Execution, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2201,7 +2201,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Creation, Windows Registry Key Modification, Process Creation"
+     "value": "Logon Session Metadata, Process Creation, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2228,7 +2228,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, OS API Execution, Script Execution, File Metadata, User Account Metadata, User Account Creation, Windows Registry Key Modification, Process Creation, Service Creation, Application Log Content, File Modification, Firmware Modification"
+     "value": "Application Log Content, Command Execution, File Creation, File Metadata, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2256,7 +2256,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Module Load, Script Execution, Process Creation"
+     "value": "Module Load, Process Creation, Windows Registry Key Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2283,7 +2283,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Process Creation"
+     "value": "File Creation, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2316,7 +2316,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Traffic Content"
+     "value": "Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2349,7 +2349,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Network Share Access, File Modification, Process Creation"
+     "value": "File Creation, File Modification, Network Share Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2377,7 +2377,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content, Active Directory Object Creation, Active Directory Object Modification"
+     "value": "Active Directory Object Modification, Application Log Content, Command Execution, Process Creation, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2404,7 +2404,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Application Log Content, File Access, File Creation, Network Connection Creation, Network Traffic Content, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1213.006"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Application Log Content, Module Load, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2431,7 +2458,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Creation, File Access, Group Enumeration"
+     "value": "File Access, Process Creation, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2464,7 +2491,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Creation, Windows Registry Key Modification, Process Creation"
+     "value": "Command Execution, File Access, File Creation, Network Connection Creation, Network Traffic Content, Process Creation, Windows Registry Key Modification"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1176.001"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Process Creation, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2497,7 +2551,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, File Metadata, Driver Load, Windows Registry Key Modification, Process Creation, Service Creation, Service Modification, Windows Registry Key Creation, Network Traffic Flow"
+     "value": "Driver Load, Process Creation, Service Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2524,7 +2578,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2551,7 +2605,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Creation"
+     "value": "Module Load, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2578,7 +2632,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification, Scheduled Job Creation, Process Creation"
+     "value": "File Modification, Process Creation, Scheduled Job Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2605,7 +2659,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Group Enumeration, Command Execution, OS API Execution, Process Creation"
+     "value": "Command Execution, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2638,11 +2692,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Network Traffic Flow"
+     "value": "Application Log Content, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -2665,7 +2719,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Deletion, Command Execution, File Modification"
+     "value": "File Deletion, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2692,7 +2746,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Application Log Content, Network Traffic Content, Host Status"
+     "value": "Application Log Content, Network Traffic Content, Process Creation, Process Termination, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2719,7 +2773,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Module Load, Windows Registry Key Modification, Process Creation, Application Log Content, File Modification, Windows Registry Key Creation"
+     "value": "Application Log Content, File Creation, Process Creation, User Account Modification, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2747,7 +2801,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, File Creation, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2780,7 +2834,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Logon Session Creation, Process Creation"
+     "value": "Command Execution, Logon Session Creation, Logon Session Metadata, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2813,7 +2867,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Module Load, Driver Load, Windows Registry Key Modification"
+     "value": "File Creation, Module Load, Process Access, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2840,7 +2894,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Application Log Content, Network Traffic Flow"
+     "value": "Application Log Content, File Creation, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2867,7 +2921,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "File Creation, File Metadata, File Modification, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2894,7 +2948,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Module Load, Script Execution, Process Creation"
+     "value": "Module Load, Process Creation, Windows Registry Key Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2921,7 +2975,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Module Load, File Creation, File Modification"
+     "value": "File Creation, File Metadata, Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2948,7 +3002,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access, User Account Authentication, Script Execution"
+     "value": "File Access, File Creation, Process Creation, Script Execution, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -2976,7 +3030,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution"
+     "value": "Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3004,7 +3058,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access"
+     "value": "File Access, File Modification, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3037,7 +3091,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Access, File Access"
+     "value": "File Access, File Metadata, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3064,7 +3118,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification, File Metadata, Process Creation"
+     "value": "File Metadata, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3081,35 +3135,14 @@
    "comment": "",
    "enabled": true,
    "metadata": [],
-   "techniqueID": "T1608.004"
+   "showSubtechniques": false,
+   "techniqueID": "T1675"
   },
   {
    "comment": "",
    "enabled": true,
-   "metadata": [
-    {
-     "name": "Applicable to",
-     "value": "mail-users"
-    },
-    {
-     "name": "Available data sources",
-     "value": "-"
-    },
-    {
-     "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Creation"
-    },
-    {
-     "name": "DeTT&CT data sources",
-     "value": "-"
-    },
-    {
-     "name": "Score",
-     "value": "0%"
-    }
-   ],
-   "showSubtechniques": false,
-   "techniqueID": "T1007"
+   "metadata": [],
+   "techniqueID": "T1608.004"
   },
   {
    "comment": "",
@@ -3137,6 +3170,34 @@
     }
    ],
    "showSubtechniques": false,
+   "techniqueID": "T1007"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, Network Traffic Content, Process Creation, Service Creation, User Account Authentication"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
    "techniqueID": "T1040"
   },
   {
@@ -3153,7 +3214,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "File Metadata, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3187,7 +3248,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Deletion, OS API Execution, File Metadata, File Modification"
+     "value": "File Creation, File Metadata, File Modification, OS API Execution, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3214,7 +3275,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Windows Registry Key Access, Command Execution, Process Creation"
+     "value": "Process Creation, Windows Registry Key Access, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3241,7 +3302,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "Command Execution, Named Pipe Metadata, Network Connection Creation, Network Traffic Flow, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3269,7 +3330,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "Drive Access, File Access, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3336,7 +3397,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, File Metadata, Active Directory Object Modification"
+     "value": "Active Directory Object Modification, Command Execution, File Creation, File Metadata, Process Creation, WMI Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3363,7 +3424,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Windows Registry Key Modification, Process Creation, File Modification, Windows Registry Key Creation"
+     "value": "Application Log Content, Command Execution, File Creation, File Modification, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3390,7 +3451,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Application Log Content"
+     "value": "Application Log Content, Command Execution, File Creation, File Modification, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3417,7 +3478,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "Command Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3445,11 +3506,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Traffic Content"
+     "value": "Command Execution, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -3500,7 +3561,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Access"
+     "value": "Command Execution, File Access, File Creation, Network Share Access, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3533,7 +3594,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Scheduled Job Creation, Process Creation, File Modification"
+     "value": "Command Execution, File Creation, File Modification, Process Creation, Scheduled Job Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3561,7 +3622,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Module Load, Process Creation"
+     "value": "Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3594,7 +3655,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Host Status"
+     "value": "Command Execution, Firewall Rule Modification, Host Status, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3648,7 +3709,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification, Process Creation, File Modification"
+     "value": "File Creation, Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3675,7 +3736,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Creation"
+     "value": "Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3702,7 +3763,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Network Connection Creation, Process Creation, Windows Registry Key Creation"
+     "value": "Command Execution, File Creation, Network Connection Creation, Network Traffic Flow, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3713,7 +3774,7 @@
      "value": "0%"
     }
    ],
-   "showSubtechniques": false,
+   "showSubtechniques": true,
    "techniqueID": "T1176"
   },
   {
@@ -3730,7 +3791,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content, Application Log Content, Network Traffic Flow, Host Status"
+     "value": "Application Log Content, Firewall Rule Modification, Host Status, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3757,7 +3818,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Host Status"
+     "value": "Driver Load, File Metadata, Host Status, Module Load, Process Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3784,7 +3845,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Module Load"
+     "value": "Module Load, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3812,7 +3873,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Access"
+     "value": "File Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3839,7 +3900,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Firewall Rule Modification, Windows Registry Key Modification, Process Creation, File Modification"
+     "value": "Command Execution, File Modification, Firewall Rule Modification, Network Traffic Content, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3866,7 +3927,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Credential Request"
+     "value": "Active Directory Credential Request, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3899,7 +3960,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "File Creation, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3932,7 +3993,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Deletion, Command Execution, Process Creation, File Modification, User Account Authentication"
+     "value": "Command Execution, File Deletion, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3959,7 +4020,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "File Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -3987,7 +4048,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Drive Creation, File Access, Process Creation"
+     "value": "Drive Creation, File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4015,7 +4076,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Script Execution, Process Creation, File Access"
+     "value": "Command Execution, File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4043,7 +4104,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Modification, Script Execution, Process Creation"
+     "value": "Command Execution, File Creation, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4071,7 +4132,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content, Process Creation"
+     "value": "Application Log Content, Command Execution, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4098,7 +4159,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Firewall Rule Modification, File Deletion, OS API Execution, Firewall Disable, Script Execution, Process Termination, User Account Modification, Driver Load, Windows Registry Key Modification, Process Modification, Process Creation, File Modification, Service Metadata, Windows Registry Key Deletion, Host Status"
+     "value": "Command Execution, Firewall Disable, Firewall Rule Modification, Process Creation, Process Termination, Service Creation, Service Metadata, User Account Modification, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4171,7 +4232,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata, Host Status"
+     "value": "File Creation, File Metadata, File Modification, Module Load, Network Traffic Flow, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4199,7 +4260,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Network Traffic Content"
+     "value": "Application Log Content, Module Load, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4227,7 +4288,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Active Directory Credential Request, File Access, Logon Session Metadata"
+     "value": "Active Directory Credential Request, File Access, Logon Session Metadata, Process Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4255,7 +4316,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Access, Process Creation, File Access"
+     "value": "File Access, OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4283,7 +4344,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Application Log Content, File Access, Network Traffic Flow"
+     "value": "Application Log Content, Command Execution, File Access, File Creation, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4311,7 +4372,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
+     "value": "File Creation, Network Connection Creation, Process Creation, Service Creation, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4322,7 +4383,7 @@
      "value": "0%"
     }
    ],
-   "showSubtechniques": false,
+   "showSubtechniques": true,
    "techniqueID": "T1219"
   },
   {
@@ -4345,7 +4406,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Script Execution"
+     "value": "Command Execution, File Creation, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4372,7 +4433,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Access, Process Modification"
+     "value": "OS API Execution, Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4399,7 +4460,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, File Metadata, User Account Creation, Scheduled Job Modification, Process Creation, Service Creation, File Modification, Service Metadata, Scheduled Job Metadata, Process Metadata"
+     "value": "Command Execution, File Metadata, File Modification, Process Creation, Process Metadata, Service Creation, Service Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4427,7 +4488,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification, Process Creation, File Modification"
+     "value": "File Creation, Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4454,7 +4515,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, Application Log Content, File Access, Windows Registry Key Access, User Account Authentication"
+     "value": "Application Log Content, Command Execution, File Access, File Creation, Network Traffic Content, Process Creation, User Account Authentication, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4482,7 +4543,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Module Load, Windows Registry Key Modification"
+     "value": "File Creation, Module Load, OS API Execution, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4509,7 +4570,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Deletion, Command Execution, Process Creation, Application Log Content, File Modification"
+     "value": "Application Log Content, Command Execution, File Deletion, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4536,7 +4597,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification, Process Creation"
+     "value": "File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4563,7 +4624,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Process Creation, Network Traffic Content"
+     "value": "Command Execution, File Creation, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4591,7 +4652,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Module Load, Process Access, File Metadata, Process Modification, File Modification, Process Metadata"
+     "value": "File Access, Module Load, OS API Execution, Process Access, Process Creation, Process Metadata, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4619,7 +4680,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Application Log Content, Command Execution, File Access, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4646,7 +4707,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Process Creation, Network Connection Creation, Network Traffic Content"
+     "value": "Command Execution, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4680,7 +4741,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Command Execution, Module Load, Network Connection Creation, Windows Registry Key Modification, Process Creation"
+     "value": "Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4708,7 +4769,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, File Modification, File Metadata"
+     "value": "Command Execution, File Access, File Metadata, File Modification, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4741,7 +4802,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Module Load, Script Execution"
+     "value": "Module Load, OS API Execution, Process Access, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4769,7 +4830,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution"
+     "value": "Command Execution, File Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4796,7 +4857,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution"
+     "value": "File Access, File Creation, OS API Execution, Process Creation, Process Termination"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4850,7 +4911,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Volume Modification, Kernel Module Load, Process Creation"
+     "value": "File Creation, Kernel Module Load, OS API Execution, Process Creation, Volume Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4878,7 +4939,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Modification, Process Creation"
+     "value": "File Access, File Creation, Process Creation, Windows Registry Key Modification"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1518.002"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "File Creation, File Metadata, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4905,7 +4993,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Creation"
+     "value": "Command Execution, OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4933,7 +5021,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, File Modification, Process Creation, Service Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1569.003"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Application Log Content, Command Execution, Process Creation, User Account Authentication, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4960,7 +5075,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "File Metadata, Module Load, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -4987,7 +5102,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Process Creation"
+     "value": "Command Execution, File Creation, Network Connection Creation, Process Access, Process Creation, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5014,7 +5129,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, Network Traffic Content, Logon Session Creation, Network Traffic Flow"
+     "value": "Logon Session Creation, Network Connection Creation, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5041,7 +5156,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Script Execution, Windows Registry Key Modification, Process Creation, Application Log Content, Windows Registry Key Creation, Host Status"
+     "value": "Application Log Content, Process Creation, Service Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5068,7 +5183,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation, Scheduled Job Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5096,7 +5211,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Process Creation, Network Share Access, Network Traffic Flow, Logon Session Creation"
+     "value": "Logon Session Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5130,11 +5245,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Network Traffic Flow, Network Traffic Content"
+     "value": "Application Log Content, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -5158,7 +5273,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, OS API Execution, Module Load, Windows Registry Key Modification, Process Creation"
+     "value": "File Creation, Module Load, Process Creation, Windows Registry Key Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5197,7 +5312,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification"
+     "value": "Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5224,7 +5339,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Credential Request, Web Credential Usage, Application Log Content, User Account Authentication, Logon Session Creation"
+     "value": "Process Metadata, Process Modification"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1036.011"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Application Log Content, Logon Session Creation, Process Creation, User Account Authentication, User Account Metadata, Web Credential Usage"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5258,7 +5400,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Command Execution, File Creation, Host Status, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5299,7 +5441,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Firewall Rule Modification, Windows Registry Key Modification, Firewall Disable"
+     "value": "Command Execution, Firewall Rule Modification, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5326,7 +5468,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Script Execution, Process Creation"
+     "value": "Command Execution, File Creation, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5381,7 +5523,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Logon Session Creation, Process Access, Process Modification"
+     "value": "Logon Session Creation, Logon Session Metadata, Module Load, Network Connection Creation, Process Access, Process Modification, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5409,7 +5551,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Module Load, WMI Creation, Process Creation, Network Share Access, Network Traffic Flow, Logon Session Creation"
+     "value": "Command Execution, Logon Session Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5437,7 +5579,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5464,7 +5606,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Module Load, Logon Session Creation, Application Log Content, File Modification"
+     "value": "Active Directory Object Modification, Application Log Content, Logon Session Creation, Module Load, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5510,7 +5652,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "File Creation, Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5537,7 +5679,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, File Deletion, Process Modification, File Modification"
+     "value": "Command Execution, File Modification, Process Modification, Service Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5564,7 +5706,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content, Active Directory Object Creation, User Account Authentication, Active Directory Object Modification"
+     "value": "Active Directory Credential Request, Active Directory Object Access, Active Directory Object Creation, Active Directory Object Modification, Network Traffic Content"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5592,7 +5734,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Modification, Process Creation"
+     "value": "Command Execution, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5626,7 +5768,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Windows Registry Key Deletion, Windows Registry Key Modification, Process Creation, Windows Registry Key Creation, Network Traffic Flow"
+     "value": "Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5654,7 +5796,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation, Service Creation, Service Modification, File Modification"
+     "value": "File Creation, File Modification, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5688,7 +5830,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Access, File Access"
+     "value": "File Access, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5715,7 +5857,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Modification, Process Creation"
+     "value": "File Creation, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5742,7 +5884,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Application Log Content, File Modification, Network Traffic Content"
+     "value": "Application Log Content, File Creation, File Modification, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5777,7 +5919,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Network Traffic Flow, Network Traffic Content"
+     "value": "Application Log Content, Network Traffic Content, Network Traffic Flow"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5804,7 +5946,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, Network Traffic Content, Network Traffic Flow, Logon Session Creation"
+     "value": "Command Execution, Logon Session Creation, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5832,7 +5974,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "File Creation, OS API Execution, Process Metadata"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1564.013"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5859,7 +6028,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Process Creation, Application Log Content, File Modification, Network Traffic Content, Network Traffic Flow"
+     "value": "File Creation, File Modification, Logon Session Creation, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5886,7 +6055,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Object Modification, Command Execution, Active Directory Object Deletion, Active Directory Object Creation"
+     "value": "Active Directory Object Modification, File Creation, File Modification, Process Creation, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5913,7 +6082,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access, Process Creation"
+     "value": "Command Execution, File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5941,7 +6110,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access"
+     "value": "Command Execution, File Access, File Creation, Network Share Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -5974,7 +6143,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Process Creation, Service Metadata, Logon Session Creation, Network Traffic Flow"
+     "value": "Logon Session Creation, Network Traffic Flow, Process Creation, Service Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6001,7 +6170,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Command Execution, File Access, File Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6028,7 +6197,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Logon Session Creation, User Account Authentication"
+     "value": "Logon Session Creation, Logon Session Metadata, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6055,7 +6224,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification, Process Creation"
+     "value": "File Creation, Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6082,7 +6251,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification, Process Creation"
+     "value": "File Access, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6109,7 +6278,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Module Load, Process Creation, File Modification"
+     "value": "File Creation, File Modification, Module Load, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6136,7 +6305,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, User Account Creation, Process Creation"
+     "value": "Command Execution, File Modification, Process Creation, User Account Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6152,6 +6321,13 @@
   {
    "comment": "",
    "enabled": true,
+   "metadata": [],
+   "showSubtechniques": false,
+   "techniqueID": "T1681"
+  },
+  {
+   "comment": "",
+   "enabled": true,
    "metadata": [
     {
      "name": "Applicable to",
@@ -6163,7 +6339,35 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Drive Access, Drive Creation"
+     "value": "Command Execution, Drive Creation, Process Creation, Script Execution"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1674"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Drive Creation, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6191,7 +6395,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, OS API Execution, File Deletion"
+     "value": "Application Log Content, File Deletion, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6224,7 +6428,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Service Creation, Network Traffic Flow, Windows Registry Key Modification, Network Traffic Content"
+     "value": "Network Traffic Content, Network Traffic Flow, Service Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6251,7 +6455,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Object Modification, Command Execution, File Metadata, Process Creation"
+     "value": "Active Directory Object Modification, Command Execution, File Creation, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6279,7 +6483,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Command Execution, Process Access, Windows Registry Key Modification, Process Creation, Logon Session Creation"
+     "value": "File Creation, Process Access, Process Creation, User Account Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6291,6 +6495,33 @@
     }
    ],
    "techniqueID": "T1003.001"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "File Creation, Network Connection Creation, Network Traffic Flow, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1176.002"
   },
   {
    "comment": "",
@@ -6313,7 +6544,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, File Metadata, User Account Modification, Windows Registry Key Modification, Process Creation, File Modification, Process Metadata"
+     "value": "File Creation, Process Access, Process Creation, Process Modification"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1027.016"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "File Metadata, Logon Session Metadata, OS API Execution, Process Creation, Process Metadata, User Account Modification, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6341,7 +6599,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution"
+     "value": "Active Directory Object Modification, Logon Session Metadata, OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6368,7 +6626,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification, File Metadata"
+     "value": "Command Execution, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6395,7 +6653,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification, Process Creation"
+     "value": "Module Load, Process Creation, Windows Registry Key Access, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6422,7 +6680,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Module Load, Network Connection Creation, Process Creation"
+     "value": "Logon Session Creation, Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6449,7 +6707,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, User Account Authentication"
+     "value": "User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6476,7 +6734,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Connection Creation"
+     "value": "Firewall Rule Modification, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6503,7 +6761,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Modification"
+     "value": "File Creation, File Modification, Network Traffic Content"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6542,7 +6800,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution"
+     "value": "File Access, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6585,6 +6843,34 @@
   {
    "comment": "",
    "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1673"
+  },
+  {
+   "comment": "",
+   "enabled": true,
    "metadata": [],
    "techniqueID": "T1590.006"
   },
@@ -6602,7 +6888,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Modification, Process Creation"
+     "value": "Process Access, Process Creation, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6629,7 +6915,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Process Creation"
+     "value": "Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6674,7 +6960,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution"
+     "value": "Command Execution, File Access, File Creation, Module Load, Network Connection Creation, Network Traffic Content, OS API Execution, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6702,7 +6988,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, File Metadata"
+     "value": "File Creation, OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6729,7 +7015,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Script Execution, Process Creation"
+     "value": "Command Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6769,7 +7055,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Module Load, Process Creation, File Modification, Service Metadata"
+     "value": "File Creation, File Metadata, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6796,7 +7082,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Windows Registry Key Modification, Process Creation, File Modification"
+     "value": "File Creation, File Metadata, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6823,7 +7109,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Network Connection Creation, Process Creation, Network Traffic Content, Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6850,7 +7136,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access, Process Creation"
+     "value": "Command Execution, File Access, Process Creation, Script Execution, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6878,7 +7164,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Network Traffic Flow, Network Traffic Content"
+     "value": "Command Execution, Firewall Rule Modification, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6906,7 +7192,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Script Execution, Process Creation, Process Metadata"
+     "value": "Command Execution, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6934,7 +7220,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, Windows Registry Key Modification, Host Status"
+     "value": "File Creation, File Metadata, Network Connection Creation, Network Traffic Content, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1204.005"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, Host Status, Process Termination, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6961,7 +7274,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, User Account Creation, Process Creation"
+     "value": "Command Execution, Logon Session Creation, Process Creation, User Account Authentication, User Account Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -6977,8 +7290,42 @@
   {
    "comment": "",
    "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, File Metadata"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1564.014"
+  },
+  {
+   "comment": "",
+   "enabled": true,
    "metadata": [],
    "techniqueID": "T1589.003"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [],
+   "showSubtechniques": false,
+   "techniqueID": "T1677"
   },
   {
    "comment": "",
@@ -6994,7 +7341,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Script Execution, Process Creation, Network Traffic Content"
+     "value": "Active Directory Object Access, Command Execution, Module Load, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7022,7 +7369,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Credential Request, Logon Session Metadata"
+     "value": "Active Directory Credential Request, Logon Session Metadata, Process Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7049,11 +7396,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Script Execution, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Network Connection Creation, Process Creation, Scheduled Job Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -7089,7 +7436,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "File Creation, Network Connection Creation, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1219.001"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, File Access, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7122,7 +7496,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Driver Metadata, Firmware Modification"
+     "value": "File Creation, File Modification, Network Connection Creation, Network Traffic Content, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1027.017"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Driver Load, Firmware Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7149,7 +7550,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Firewall Rule Modification, Command Execution, File Deletion, File Metadata, Scheduled Job Modification, Windows Registry Key Modification, Process Creation, User Account Deletion, File Modification, Application Log Content, User Account Authentication, Network Traffic Content, Windows Registry Key Deletion"
+     "value": "Application Log Content, File Deletion, File Metadata, File Modification, Scheduled Job Modification, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7177,7 +7578,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Command Execution, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7204,7 +7605,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Windows Registry Key Modification, Process Creation, File Modification, Windows Registry Key Creation"
+     "value": "Command Execution, File Creation, File Metadata, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7243,7 +7644,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Credential Request, Logon Session Creation, User Account Authentication"
+     "value": "Active Directory Credential Request, Logon Session Creation, Module Load, Process Access, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7277,7 +7678,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Creation"
+     "value": "Command Execution, File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7305,11 +7706,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Connection Creation, Network Traffic Content"
+     "value": "Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -7333,7 +7734,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Scheduled Job Modification, Service Creation, Service Metadata, Scheduled Job Metadata"
+     "value": "Process Creation, Scheduled Job Creation, Scheduled Job Metadata, Scheduled Job Modification, Service Creation, Service Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7360,7 +7761,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Access, Process Modification"
+     "value": "OS API Execution, Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7421,7 +7822,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Module Load, Windows Registry Key Modification, Process Creation"
+     "value": "File Creation, Network Connection Creation, Process Creation, Process Metadata"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1127.003"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7448,7 +7876,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content"
+     "value": "Application Log Content, Command Execution, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7475,7 +7903,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Windows Registry Key Modification, File Access"
+     "value": "Command Execution, File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7503,7 +7931,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Active Directory Credential Request, Application Log Content, File Access, Windows Registry Key Access, Logon Session Creation, Active Directory Object Modification"
+     "value": "Active Directory Credential Request, Active Directory Object Modification, Application Log Content, Command Execution, File Access, Windows Registry Key Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7531,7 +7959,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "User Account Modification, Application Log Content, Active Directory Object Creation"
+     "value": "Active Directory Object Creation, Application Log Content, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7558,7 +7986,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "Command Execution, Network Traffic Content, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7593,7 +8021,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Metadata"
+     "value": "File Access, File Creation, File Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7626,7 +8054,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Network Connection Creation, Driver Metadata, Firmware Modification, Drive Modification"
+     "value": "Command Execution, Drive Access, Drive Modification, File Creation, File Modification, Firmware Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7661,7 +8089,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Access, Process Modification"
+     "value": "File Creation, Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7688,7 +8116,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Module Load, Network Connection Creation, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7722,7 +8150,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Service Creation, File Modification, Process Creation"
+     "value": "Command Execution, File Modification, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7761,7 +8189,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access"
+     "value": "File Access, File Creation, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7788,7 +8216,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Metadata, Process Creation"
+     "value": "Command Execution, Process Creation, Process Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7815,7 +8243,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Process Access"
+     "value": "Named Pipe Metadata, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7842,7 +8270,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Process Creation"
+     "value": "Command Execution, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7898,7 +8326,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access, Process Creation"
+     "value": "Command Execution, File Access, File Creation, Logon Session Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7925,7 +8353,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "-"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7952,7 +8380,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Network Connection Creation, Process Creation"
+     "value": "File Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -7979,7 +8407,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Modification, Process Creation"
+     "value": "File Modification, OS API Execution, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8019,7 +8447,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8047,7 +8475,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content"
+     "value": "Application Log Content, Command Execution, File Modification, Logon Session Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8075,7 +8503,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, File Access, File Creation, Logon Session Creation, Module Load, Network Connection Creation, Process Creation, Process Modification, User Account Authentication, WMI Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8110,7 +8538,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Logon Session Creation, Web Credential Usage"
+     "value": "File Access, File Creation, Logon Session Creation, Network Connection Creation, Web Credential Usage"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8165,7 +8593,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution"
+     "value": "OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8192,7 +8620,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Traffic Flow, File Access"
+     "value": "Command Execution, File Access, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8225,7 +8653,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Connection Creation"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8252,7 +8680,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Metadata"
+     "value": "File Metadata, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8304,11 +8732,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Network Connection Creation, Process Creation, Application Log Content"
+     "value": "Application Log Content, File Access, File Creation, File Modification, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -8332,7 +8760,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Application Log Content, File Modification, Network Traffic Content"
+     "value": "Command Execution, File Access, File Creation, File Modification, Process Creation, Script Execution, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8359,7 +8787,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, User Account Metadata, User Account Creation, Windows Registry Key Modification, Process Creation, File Modification"
+     "value": "Command Execution, File Modification, User Account Creation, User Account Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8386,7 +8814,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution"
+     "value": "Logon Session Metadata, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8413,7 +8841,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access"
+     "value": "File Creation, Network Share Access, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8440,7 +8868,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Command Execution, File Access, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8473,7 +8901,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "Command Execution, File Access, Process Access, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8501,7 +8929,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Host Status"
+     "value": "Command Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8528,7 +8956,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Windows Registry Key Creation, Windows Registry Key Modification"
+     "value": "File Creation, Module Load, Process Access, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8555,7 +8983,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, WMI Creation, Process Creation"
+     "value": "Module Load, Process Creation, WMI Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8588,7 +9016,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "Command Execution, File Access, Logon Session Metadata, OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8627,7 +9055,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Process Creation"
+     "value": "Application Log Content, Command Execution, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8655,11 +9083,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "File Access, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -8683,7 +9111,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Metadata, Process Creation"
+     "value": "OS API Execution, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8717,7 +9145,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Web Credential Creation, Logon Session Creation, Web Credential Usage"
+     "value": "File Access, Logon Session Creation, Network Traffic Content, Process Access, Web Credential Creation, Web Credential Usage"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8745,7 +9173,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Logon Session Creation, User Account Authentication, Logon Session Metadata"
+     "value": "Application Log Content, Logon Session Metadata, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8773,7 +9201,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Deletion, File Modification, File Metadata"
+     "value": "File Creation, File Modification, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8807,7 +9235,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Script Execution, Process Creation, Process Metadata"
+     "value": "Command Execution, Module Load, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8834,7 +9262,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Modification, Process Creation"
+     "value": "Logon Session Metadata, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8861,7 +9289,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Module Load"
+     "value": "Module Load, OS API Execution, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8888,7 +9316,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Traffic Content"
+     "value": "Command Execution, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8915,7 +9343,35 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, User Account Authentication, Process Creation"
+     "value": "Command Execution, File Modification, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1679"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Application Log Content, Process Access, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8943,7 +9399,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification, Process Creation"
+     "value": "Command Execution, File Creation, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -8970,7 +9426,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Connection Creation"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9004,7 +9460,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Network Traffic Content"
+     "value": "Application Log Content, File Creation, Module Load, Network Connection Creation, Network Traffic Content, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9032,7 +9488,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Network Traffic Flow"
+     "value": "Application Log Content, Command Execution, Logon Session Creation, Logon Session Metadata, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9060,7 +9516,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Service Metadata, File Modification, Process Creation"
+     "value": "File Creation, File Metadata, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9087,7 +9543,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Modification, Process Creation, File Modification, Windows Registry Key Creation"
+     "value": "File Creation, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9114,7 +9570,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Network Traffic Content, Logon Session Creation, Logon Session Metadata"
+     "value": "Application Log Content, Logon Session Creation, Logon Session Metadata, Network Connection Creation, Network Traffic Content"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9148,7 +9604,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Group Enumeration, Process Creation"
+     "value": "Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9171,6 +9627,12 @@
   {
    "comment": "",
    "enabled": true,
+   "metadata": [],
+   "techniqueID": "T1562.013"
+  },
+  {
+   "comment": "",
+   "enabled": true,
    "metadata": [
     {
      "name": "Applicable to",
@@ -9182,7 +9644,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Group Modification, User Account Modification, Process Creation, File Modification, Active Directory Object Modification"
+     "value": "Active Directory Object Modification, File Modification, Process Creation, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9210,11 +9672,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Application Log Content, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Command Execution, File Access, File Creation, File Modification, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -9238,7 +9700,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation, File Modification, Kernel Module Load"
+     "value": "Command Execution, File Creation, File Modification, Kernel Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9265,7 +9727,35 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Script Execution, Process Creation"
+     "value": "Module Load, Process Creation, Script Execution"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1678"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9298,7 +9788,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access, Drive Creation, Process Creation"
+     "value": "Drive Creation, File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9325,7 +9815,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution"
+     "value": "OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9359,7 +9849,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification, Scheduled Job Creation, Process Creation"
+     "value": "File Creation, Process Creation, Scheduled Job Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9386,11 +9876,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Application Log Content, Network Traffic Flow"
+     "value": "Application Log Content, File Creation, Logon Session Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -9420,7 +9910,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation"
+     "value": "File Creation, Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9447,7 +9937,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Network Connection Creation, Process Creation, Network Traffic Content, Network Traffic Flow, Host Status"
+     "value": "Host Status, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation, Scheduled Job Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9474,7 +9964,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, User Account Authentication, Network Traffic Content"
+     "value": "Command Execution, Logon Session Creation, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9501,7 +9991,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Network Traffic Flow, Network Traffic Content"
+     "value": "Firmware Modification, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9528,7 +10018,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content, User Account Authentication"
+     "value": "User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9556,7 +10046,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, Logon Session Creation, Network Connection Creation, Network Traffic Flow, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9583,7 +10073,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content, Process Creation"
+     "value": "Application Log Content, Command Execution, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9610,7 +10100,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Termination, Driver Load, Windows Registry Key Modification, Process Creation, Service Metadata, Windows Registry Key Deletion, Host Status"
+     "value": "Drive Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1219.003"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Process Creation, Process Termination, Service Creation, Service Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9637,7 +10154,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, File Deletion, File Metadata, File Modification, Network Traffic Content, Network Traffic Flow"
+     "value": "File Access, File Creation, File Metadata, File Modification, Network Traffic Content, OS API Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9665,7 +10182,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Module Load, Process Access, Script Execution, Process Creation"
+     "value": "File Access, Named Pipe Metadata, Process Access, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9693,11 +10210,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Network Connection Creation, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -9721,7 +10238,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Network Share Access, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Drive Access, File Access, File Creation, Network Share Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9762,7 +10279,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Module Load, Windows Registry Key Modification, Process Creation, File Modification, Service Metadata"
+     "value": "File Creation, File Modification, Module Load, Process Creation, Service Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9790,7 +10307,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Script Execution"
+     "value": "Network Connection Creation, Network Traffic Content, OS API Execution, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1036.012"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, File Creation, File Metadata, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9817,7 +10361,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content"
+     "value": "Application Log Content, File Creation, File Metadata, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9856,7 +10400,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Logon Session Creation, User Account Authentication, Logon Session Metadata"
+     "value": "Logon Session Creation, Logon Session Metadata, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9884,11 +10428,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Traffic Content"
+     "value": "Application Log Content, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -9918,7 +10462,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Process Modification, Process Access, OS API Execution, Process Creation"
+     "value": "OS API Execution, Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9945,7 +10489,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Driver Load, Process Creation"
+     "value": "Driver Load, Logon Session Creation, Logon Session Metadata, Module Load, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -9973,7 +10517,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation, File Metadata"
+     "value": "Command Execution, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10000,7 +10544,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "User Account Modification, User Account Deletion, Active Directory Object Modification"
+     "value": "Command Execution, Process Creation, User Account Authentication, User Account Deletion, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10028,7 +10572,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, User Account Authentication"
+     "value": "User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10055,7 +10599,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, OS API Execution, Module Load, Script Execution, File Metadata, WMI Creation, Process Creation, Application Log Content, Windows Registry Key Creation"
+     "value": "Command Execution, File Creation, File Metadata, File Modification, Network Traffic Content, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10083,7 +10627,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "User Account Modification, Application Log Content, User Account Authentication, Logon Session Creation, Active Directory Object Modification"
+     "value": "Active Directory Object Modification, Application Log Content, File Modification, Script Execution, User Account Authentication, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10110,7 +10654,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content, Logon Session Creation, Network Connection Creation"
+     "value": "Application Log Content, Command Execution, Logon Session Creation, Network Connection Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10137,7 +10681,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification"
+     "value": "Application Log Content, File Creation, File Modification, Module Load, Process Creation, Service Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10164,7 +10708,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "Command Execution, File Metadata, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10191,7 +10735,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Windows Registry Key Modification, Process Creation, Service Creation"
+     "value": "Command Execution, File Creation, File Modification, Process Creation, Service Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10218,7 +10762,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Application Log Content, File Metadata"
+     "value": "File Creation, File Modification, Module Load, Process Access, Process Creation, Process Metadata, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10245,7 +10789,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, User Account Metadata, Process Creation"
+     "value": "Active Directory Object Access, Command Execution, Process Creation, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10273,7 +10817,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Module Load, File Metadata, WMI Creation, Windows Registry Key Modification, Process Creation, File Modification"
+     "value": "Command Execution, File Metadata, File Modification, Network Traffic Content, Process Creation, Scheduled Job Creation, Script Execution, WMI Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10301,7 +10845,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification, Process Creation"
+     "value": "File Modification, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10328,7 +10872,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Modification, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "File Creation, File Modification, Network Traffic Content, Network Traffic Flow"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10356,7 +10900,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, User Account Metadata, Active Directory Object Modification"
+     "value": "Active Directory Object Modification, OS API Execution, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10390,7 +10934,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation, Network Share Access, File Modification"
+     "value": "Command Execution, File Creation, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10418,7 +10962,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, File Metadata, Windows Registry Key Modification, Process Creation, File Modification, Windows Registry Key Creation"
+     "value": "Command Execution, File Creation, File Metadata, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10446,7 +10990,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Creation"
+     "value": "OS API Execution, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10479,7 +11023,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Application Log Content, Module Load, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10507,7 +11051,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification"
+     "value": "Module Load, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10534,7 +11078,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, Module Load, Process Creation"
+     "value": "Module Load, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10561,7 +11105,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow"
+     "value": "Command Execution, File Access, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10594,7 +11138,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Driver Load, Windows Registry Key Modification, Process Creation, File Modification, Process Metadata"
+     "value": "File Access, File Modification, Network Connection Creation, Network Traffic Content, OS API Execution, Process Access, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10667,7 +11211,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification, Process Creation"
+     "value": "Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10700,7 +11244,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "Driver Load, File Creation, File Metadata, Module Load, Network Connection Creation, Network Traffic Flow, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10727,7 +11271,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification, File Metadata, Process Metadata"
+     "value": "Command Execution, File Creation, File Metadata, File Modification, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10754,7 +11298,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Connection Creation"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10781,7 +11325,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Application Log Content, File Modification, Process Creation"
+     "value": "Application Log Content, File Access, File Creation, File Modification, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10815,7 +11359,35 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Host Status, Process Creation"
+     "value": "Application Log Content, File Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1667"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Host Status, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10842,7 +11414,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Application Log Content, Process Creation"
+     "value": "Application Log Content, Command Execution, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10869,7 +11441,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Application Log Content, Module Load, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10896,7 +11468,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Command Execution, Network Connection Creation, File Access"
+     "value": "Command Execution, File Access, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10923,7 +11495,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Metadata, Process Creation, Network Share Access, Named Pipe Metadata, Network Traffic Content, Network Traffic Flow"
+     "value": "Command Execution, File Creation, File Metadata, Network Share Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10951,7 +11523,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, File Modification, Process Creation"
+     "value": "File Creation, File Metadata, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -10984,7 +11556,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification, Process Creation"
+     "value": "File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11011,7 +11583,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Windows Registry Key Access, OS API Execution, Command Execution, Process Creation"
+     "value": "Command Execution, OS API Execution, Process Creation, Windows Registry Key Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11038,7 +11610,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Traffic Content"
+     "value": "Network Connection Creation, Network Traffic Content, Network Traffic Flow"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11055,6 +11627,12 @@
   {
    "comment": "",
    "enabled": true,
+   "metadata": [],
+   "techniqueID": "T1059.013"
+  },
+  {
+   "comment": "",
+   "enabled": true,
    "metadata": [
     {
      "name": "Applicable to",
@@ -11066,7 +11644,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "File Access, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11088,6 +11666,13 @@
   {
    "comment": "",
    "enabled": true,
+   "metadata": [],
+   "showSubtechniques": false,
+   "techniqueID": "T1671"
+  },
+  {
+   "comment": "",
+   "enabled": true,
    "metadata": [
     {
      "name": "Applicable to",
@@ -11099,11 +11684,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Network Connection Creation, Network Traffic Content, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -11126,7 +11711,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation, Windows Registry Key Access"
+     "value": "Command Execution, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11154,7 +11739,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Connection Creation"
+     "value": "Network Connection Creation, Network Traffic Flow"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11188,7 +11773,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Logon Session Creation, User Account Authentication, Logon Session Metadata"
+     "value": "Logon Session Metadata, Network Connection Creation, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11215,7 +11800,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, File Creation, Module Load, Network Connection Creation, Process Creation, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11242,7 +11827,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Creation, Windows Registry Key Modification, Process Creation"
+     "value": "File Metadata, File Modification, Network Traffic Content, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1546.018"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, File Modification, Process Creation, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11269,7 +11881,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation, File Modification, Active Directory Object Modification"
+     "value": "Network Share Access, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11296,7 +11908,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Host Status, Application Log Content, Network Traffic Flow, Network Traffic Content"
+     "value": "Application Log Content, Host Status, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11324,7 +11936,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Metadata, Process Creation"
+     "value": "File Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11351,7 +11963,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "Command Execution, Network Traffic Content, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11379,7 +11991,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Script Execution, File Metadata"
+     "value": "File Creation, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11406,7 +12018,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Service Metadata, Command Execution, Network Connection Creation, Process Creation"
+     "value": "Command Execution, Network Connection Creation, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11434,7 +12046,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "File Creation, Module Load, Network Connection Creation, Process Access, Process Creation, Process Metadata, Process Modification, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11461,7 +12073,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content"
+     "value": "Application Log Content, Command Execution, Logon Session Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11495,7 +12107,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "-"
+     "value": "Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11522,7 +12134,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Network Traffic Content"
+     "value": "Network Connection Creation, Network Traffic Content, Network Traffic Flow"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11555,7 +12167,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Firewall Enumeration, Firewall Metadata, Process Creation"
+     "value": "Command Execution, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11582,7 +12194,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification, Script Execution, Process Creation"
+     "value": "Command Execution, File Modification, Process Creation, Process Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11609,7 +12221,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Process Metadata, Process Creation"
+     "value": "Module Load, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11636,7 +12248,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, Network Traffic Content, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11663,7 +12275,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Modification"
+     "value": "Command Execution, File Creation, File Deletion, File Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11696,11 +12308,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Command Execution, Network Connection Creation, Network Traffic Content, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -11724,7 +12336,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, Module Load, Windows Registry Key Modification, Process Creation"
+     "value": "Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11758,7 +12370,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Network Connection Creation, Process Creation, Application Log Content, Network Traffic Content, Network Traffic Flow, Host Status"
+     "value": "Application Log Content, Host Status, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11800,7 +12412,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Windows Registry Key Modification, Process Creation, File Modification"
+     "value": "Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11851,7 +12463,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Network Traffic Flow, Network Traffic Content"
+     "value": "File Metadata, Network Connection Creation, Network Traffic Content, Network Traffic Flow, OS API Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11878,7 +12490,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access"
+     "value": "File Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11905,7 +12517,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Service Creation, Service Modification, File Modification"
+     "value": "Command Execution, File Creation, File Modification, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11932,7 +12544,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Modification, Process Creation, Service Creation, File Modification"
+     "value": "File Modification, Process Creation, Service Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11960,7 +12572,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Module Load, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -11987,7 +12599,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Modification"
+     "value": "File Access, File Modification, OS API Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12027,7 +12639,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Logon Session Metadata"
+     "value": "Active Directory Credential Request, Logon Session Metadata, Process Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12054,7 +12666,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Logon Session Creation"
+     "value": "Application Log Content, Command Execution, File Access, Network Connection Creation, Network Share Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12082,7 +12694,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Deletion, Command Execution, Windows Registry Key Modification, Scheduled Job Modification, Process Creation, User Account Deletion, File Modification, Windows Registry Key Deletion"
+     "value": "Command Execution, File Deletion, Process Creation, Scheduled Job Creation, User Account Deletion, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12098,6 +12710,12 @@
   {
    "comment": "",
    "enabled": true,
+   "metadata": [],
+   "techniqueID": "T1059.012"
+  },
+  {
+   "comment": "",
+   "enabled": true,
    "metadata": [
     {
      "name": "Applicable to",
@@ -12109,7 +12727,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, File Access, Process Creation"
+     "value": "File Metadata, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12136,7 +12754,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "User Account Creation"
+     "value": "User Account Creation, User Account Metadata, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12163,7 +12781,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Network Traffic Flow, Drive Creation"
+     "value": "Application Log Content, Drive Creation, Driver Load, File Creation, Module Load, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12191,7 +12809,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Process Creation, Application Log Content, File Modification, Network Traffic Content, Network Traffic Flow"
+     "value": "File Creation, Firewall Rule Modification, Network Connection Creation, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1219.002"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Application Log Content, Command Execution, Network Traffic Content, Network Traffic Flow, Process Creation, Scheduled Job Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12219,7 +12864,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Deletion, Command Execution, Process Creation, Volume Deletion, File Modification"
+     "value": "Command Execution, File Creation, File Deletion, Process Creation, Process Termination, Volume Deletion"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12247,11 +12892,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Application Log Content, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -12274,7 +12919,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, File Modification, Logon Session Creation, Process Access"
+     "value": "File Modification, Logon Session Creation, Module Load, Process Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12308,7 +12953,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation"
+     "value": "File Creation, File Metadata, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12335,7 +12980,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, User Account Metadata, Script Execution, Active Directory Object Modification"
+     "value": "Active Directory Object Modification, Command Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12362,7 +13007,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Script Execution, File Metadata"
+     "value": "Command Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12389,7 +13034,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Deletion"
+     "value": "Command Execution, File Access, File Deletion, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12416,7 +13061,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Application Log Content, Network Connection Creation, Process Creation"
+     "value": "Application Log Content, File Creation, Logon Session Creation, Network Connection Creation, Process Creation, Process Modification, User Account Authentication, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12444,7 +13089,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow, Host Status"
+     "value": "Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12479,7 +13124,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation"
+     "value": "File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12512,7 +13157,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content, Network Connection Creation, Process Creation"
+     "value": "Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12540,7 +13185,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification, Process Creation"
+     "value": "Command Execution, File Creation, File Modification, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12567,7 +13212,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, User Account Metadata, Process Creation, Active Directory Object Modification, Process Metadata"
+     "value": "Active Directory Object Modification, Logon Session Metadata, OS API Execution, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12595,7 +13240,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Driver Load, OS API Execution, Windows Registry Key Modification"
+     "value": "Driver Load, Logon Session Creation, OS API Execution, Process Access, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12623,7 +13268,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12656,7 +13301,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow"
+     "value": "Command Execution, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12683,7 +13328,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Script Execution, Process Creation"
+     "value": "Command Execution, Module Load, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12710,7 +13355,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Modification, Windows Registry Key Modification, Firmware Modification"
+     "value": "Command Execution, File Modification, Firmware Modification, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12737,7 +13382,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation, Service Creation, Service Modification, File Modification"
+     "value": "Command Execution, File Creation, File Modification, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12764,7 +13409,35 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, Network Traffic Content, Logon Session Creation, Network Traffic Flow"
+     "value": "Command Execution, Process Creation, Process Termination"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1668"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Logon Session Creation, Network Connection Creation, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12791,7 +13464,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, User Account Creation, Process Creation"
+     "value": "Command Execution, File Modification, Process Creation, User Account Creation, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12819,7 +13492,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Modification, Process Creation"
+     "value": "File Access, File Creation, File Metadata, Logon Session Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12837,6 +13510,34 @@
    "enabled": true,
    "metadata": [],
    "techniqueID": "T1584.004"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Application Log Content"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1672"
   },
   {
    "comment": "",
@@ -12859,7 +13560,34 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, File Access, Process Creation"
+     "value": "Command Execution, File Creation, Network Connection Creation, Network Traffic Content, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1204.004"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Command Execution, File Access, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12887,7 +13615,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12921,7 +13649,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Firewall Enumeration, Firewall Metadata, Process Creation"
+     "value": "Application Log Content, Command Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12956,7 +13684,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Access, Process Modification"
+     "value": "Module Load, OS API Execution, Process Access, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -12983,7 +13711,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Application Log Content, Process Creation"
+     "value": "File Access, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13011,7 +13739,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Metadata"
+     "value": "File Access, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13038,7 +13766,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification"
+     "value": "File Metadata, File Modification, Logon Session Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13071,7 +13799,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Credential Request, Logon Session Creation, User Account Authentication"
+     "value": "Active Directory Credential Request, Logon Session Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13098,7 +13826,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Drive Creation, File Access, Process Creation"
+     "value": "Command Execution, Drive Creation, File Access, File Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13126,38 +13854,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Module Load, File Creation, File Modification, Process Creation"
+     "value": "Command Execution, File Creation, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "-"
-    },
-    {
-     "name": "Score",
-     "value": "0%"
-    }
-   ],
-   "techniqueID": "T1574.002"
-  },
-  {
-   "comment": "",
-   "enabled": true,
-   "metadata": [
-    {
-     "name": "Applicable to",
-     "value": "mail-users"
-    },
-    {
-     "name": "Available data sources",
-     "value": "-"
-    },
-    {
-     "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Network Connection Creation, Network Traffic Content, Network Traffic Flow"
-    },
-    {
-     "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -13181,7 +13882,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Script Execution, Process Creation"
+     "value": "Command Execution, Module Load, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13208,7 +13909,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "User Account Modification, Group Modification, Application Log Content"
+     "value": "Application Log Content, Process Creation, User Account Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13248,7 +13949,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification, Process Creation"
+     "value": "Command Execution, File Modification, Host Status, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13275,7 +13976,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Access, Process Modification"
+     "value": "OS API Execution, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13302,7 +14003,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Modification"
+     "value": "Command Execution, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13330,7 +14031,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Module Load, File Metadata"
+     "value": "Module Load, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13357,7 +14058,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Logon Session Metadata, Process Creation, Network Traffic Flow, Logon Session Creation"
+     "value": "Logon Session Creation, Logon Session Metadata, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13384,7 +14085,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Creation, Process Creation"
+     "value": "File Access, Logon Session Creation, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13411,7 +14112,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Modification"
+     "value": "OS API Execution, Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13438,7 +14139,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Network Connection Creation, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13466,7 +14167,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Active Directory Object Deletion, Active Directory Object Creation, Application Log Content, Active Directory Object Modification"
+     "value": "Active Directory Object Modification, Application Log Content, File Modification, Process Creation, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13528,7 +14229,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, File Metadata, Process Creation"
+     "value": "Command Execution, File Creation, File Metadata, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13567,7 +14268,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Module Load, Windows Registry Key Modification, Process Creation, File Modification, Windows Registry Key Creation"
+     "value": "Command Execution, File Creation, Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13601,7 +14302,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Access"
+     "value": "File Creation, File Modification, Process Creation, Volume Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13634,11 +14335,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "File Creation, File Metadata, Network Connection Creation, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -13661,11 +14362,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Network Connection Creation"
+     "value": "File Creation, Network Connection Creation, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -13694,7 +14395,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Driver Load, File Modification, Module Load"
+     "value": "Driver Load, File Creation, File Modification, Module Load, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13721,7 +14422,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Windows Registry Key Modification, Process Creation, Service Creation, Network Traffic Flow"
+     "value": "Network Connection Creation, Process Creation, Service Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13754,7 +14455,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation"
+     "value": "Command Execution, File Access, Logon Session Creation, Module Load, Network Connection Creation, Process Access, Process Creation, WMI Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13809,7 +14510,35 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, OS API Execution, File Metadata, Process Creation, File Modification"
+     "value": "Command Execution, Process Creation, User Account Authentication"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1680"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "File Creation, File Metadata, OS API Execution, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13836,7 +14565,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Credential Request"
+     "value": "Active Directory Credential Request, Logon Session Creation, Logon Session Metadata, Process Access"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13863,7 +14592,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Active Directory Object Access, Network Traffic Flow, Network Traffic Content"
+     "value": "Active Directory Object Access, Active Directory Object Deletion, Network Traffic Content"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13890,7 +14619,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Command Execution, Process Creation"
+     "value": "Command Execution, File Creation, File Modification, Module Load, OS API Execution, Process Access, Process Creation, Process Metadata, Scheduled Job Creation, Scheduled Job Metadata, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13918,7 +14647,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Scheduled Job Creation, Process Creation, File Modification, Network Traffic Flow"
+     "value": "Command Execution, File Modification, Process Creation, Scheduled Job Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13945,7 +14674,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Module Load, Process Access, Process Modification, Process Metadata"
+     "value": "Module Load, Named Pipe Metadata, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -13978,7 +14707,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, OS API Execution, Module Load, Process Access, User Account Modification, Windows Registry Key Modification, Application Log Content, File Modification, User Account Authentication, Windows Registry Key Creation, Logon Session Creation, Active Directory Object Modification"
+     "value": "File Modification, Module Load, Process Access, Process Creation, User Account Modification, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14006,7 +14735,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Modification, Process Creation"
+     "value": "Command Execution, File Modification, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14033,7 +14762,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "OS API Execution, Process Metadata"
+     "value": "File Access, Module Load, Process Access, Process Creation, Process Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14060,7 +14789,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Firmware Modification"
+     "value": "Driver Load, Firmware Modification, Network Traffic Content, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14088,7 +14817,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, File Deletion, Windows Registry Key Modification, Process Creation, Service Metadata"
+     "value": "Command Execution, File Deletion, Process Creation, Service Metadata, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14116,7 +14845,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification, Process Creation"
+     "value": "Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14143,7 +14872,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Network Traffic Flow"
+     "value": "Application Log Content, File Creation, Network Connection Creation, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14170,7 +14899,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Connection Creation, Network Traffic Flow, Network Traffic Content"
+     "value": "Command Execution, Firewall Rule Modification, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation, Service Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14197,7 +14926,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Script Execution, Process Creation"
+     "value": "Command Execution, File Creation, Module Load, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14225,7 +14954,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Flow"
+     "value": "Network Connection Creation, Network Traffic Flow"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14252,11 +14981,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Network Traffic Content"
+     "value": "Network Connection Creation, Network Traffic Content, Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -14270,6 +14999,12 @@
    "enabled": true,
    "metadata": [],
    "techniqueID": "T1598.001"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [],
+   "techniqueID": "T1505.006"
   },
   {
    "comment": "",
@@ -14297,7 +15032,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content"
+     "value": "Module Load, Process Creation, Script Execution"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14330,7 +15065,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Driver Load, Drive Access, Process Creation, Drive Modification"
+     "value": "Command Execution, Drive Access, Drive Modification, Driver Load, Process Creation, User Account Authentication, User Account Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14363,11 +15098,11 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Network Connection Creation, File Access, Network Traffic Content, Network Traffic Flow"
+     "value": "Command Execution, File Access, Network Connection Creation, Network Traffic Content, Network Traffic Flow, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
-     "value": "Web [DeTT&CT data source], Email [DeTT&CT data source], Internal DNS [DeTT&CT data source]"
+     "value": "Email [DeTT&CT data source], Internal DNS [DeTT&CT data source], Web [DeTT&CT data source]"
     },
     {
      "name": "Score",
@@ -14375,6 +15110,33 @@
     }
    ],
    "techniqueID": "T1048.003"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "File Access, File Creation, File Metadata, File Modification, Process Creation"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "techniqueID": "T1027.015"
   },
   {
    "comment": "",
@@ -14423,7 +15185,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Logon Session Creation, User Account Authentication, Logon Session Metadata"
+     "value": "Logon Session Creation, Logon Session Metadata, User Account Authentication"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14450,7 +15212,35 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Application Log Content, Process Creation"
+     "value": "Firewall Rule Modification, Network Connection Creation, Network Traffic Content, Network Traffic Flow, User Account Authentication"
+    },
+    {
+     "name": "DeTT&CT data sources",
+     "value": "-"
+    },
+    {
+     "name": "Score",
+     "value": "0%"
+    }
+   ],
+   "showSubtechniques": false,
+   "techniqueID": "T1669"
+  },
+  {
+   "comment": "",
+   "enabled": true,
+   "metadata": [
+    {
+     "name": "Applicable to",
+     "value": "mail-users"
+    },
+    {
+     "name": "Available data sources",
+     "value": "-"
+    },
+    {
+     "name": "ATT&CK data sources",
+     "value": "Application Log Content, Module Load, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14478,7 +15268,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Process Creation, Module Load, Process Metadata"
+     "value": "File Creation, Module Load, Network Connection Creation, Process Creation, Process Metadata"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14506,7 +15296,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Host Status, Command Execution, Process Creation"
+     "value": "Command Execution, Host Status, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14534,7 +15324,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "File Creation, Command Execution, Process Creation"
+     "value": "Command Execution, File Creation, Module Load, Network Connection Creation, OS API Execution, Process Creation, Windows Registry Key Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14561,7 +15351,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Process Creation"
+     "value": "Process Access, Process Creation"
     },
     {
      "name": "DeTT&CT data sources",
@@ -14588,7 +15378,7 @@
     },
     {
      "name": "ATT&CK data sources",
-     "value": "Command Execution, Module Load, Windows Registry Key Modification, Process Creation"
+     "value": "File Creation, Module Load, Process Creation, Windows Registry Key Modification"
     },
     {
      "name": "DeTT&CT data sources",

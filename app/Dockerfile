@@ -1,8 +1,8 @@
 # Kashif app image. Build context = repo root (see docker-compose.yml).
-#   target "app" – the image of BOTH editions (Lite and Full): Kashif + the analysis engine (DeTT&CT 2.0.0,
+#   target "app" – the image of BOTH editions (Lite and Full): Kashif + the analysis engine (DeTT&CT 2.2.0,
 #                  unmodified, copied from vendor/DeTTECT). No browser in it: the Full edition's PDF service,
 #                  ATT&CK Navigator and DeTT&CT Editor are separate containers (docker compose --profile full).
-#                  The reference data (ATT&CK 16.1, DeTT&CT lists, SigmaHQ, CTID mappings; made by
+#                  The reference data (ATT&CK 18.1, DeTT&CT lists, SigmaHQ, Splunk, CTID mappings; made by
 #                  scripts/collect_core.py) is built in, read-only, from the build context "core".
 #   target "dev" – app + pytest, for the test suite only (never shipped).
 FROM python:3.12-slim-bookworm AS app
@@ -19,6 +19,7 @@ COPY --from=core --chmod=a=rX . /srv/core
 RUN test -f /srv/core/manifest.yaml && mkdir -p /data && chown 1000:1000 /data
 COPY samples /srv/samples
 COPY app/kashif /srv/app/kashif
+COPY LICENSE NOTICE /srv/
 ENV PYTHONPATH=/srv/app HOME=/tmp PYTHONDONTWRITEBYTECODE=1 DETTECT_HOME=/opt/DeTTECT KASHIF_SAMPLES=/srv/samples \
     KASHIF_DATA=/data KASHIF_CORE=/srv/core
 LABEL org.opencontainers.image.title="Kashif" \

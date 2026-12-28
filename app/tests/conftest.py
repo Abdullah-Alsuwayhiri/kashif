@@ -5,6 +5,8 @@ import pytest
 CORE = os.environ.get('KASHIF_TEST_CORE') or os.environ.get('KASHIF_CORE', '/srv/core')
 DETTECT = os.environ.get('DETTECT_HOME', '/opt/DeTTECT')
 SAMPLES = os.environ.get('KASHIF_SAMPLES', '/srv/samples')
+# the git settings of whoever runs the tests (signed commits, hooks) have no part in them
+os.environ.update(GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1')
 FIXTURES = os.path.join(os.path.dirname(__file__), 'fixtures')
 
 

@@ -1,12 +1,13 @@
 """Wizard regressions and speed (ATT&CK loaded once, outputs reused by checksum).
 
-A1: wizard step 2 uses DeTT&CT's data-source layer (same lookup as the Results page). Fixture: a copy of the
+Wizard step 2 uses DeTT&CT's data-source layer (same lookup as the Results page). Fixture: a copy of the
     testing2 log sources (a hand-made test file, no real data) against ATT&CK G0130 Ajax Security Team.
 B:  dettect_fast.py gives the same output files as plain `python dettect.py`; steps run in parallel; a step with the
     same command and input checksums reuses the earlier outputs; step times are recorded.
 """
 
 import html
+import io
 import json
 import os
 import subprocess
@@ -22,6 +23,7 @@ from kashif.web import common
 from tests.conftest import CORE, DETTECT, FIXTURES, SAMPLES
 
 T2 = os.path.join(FIXTURES, 'logsources', 'testing2.yaml')
+SCORED = os.path.join(DETTECT, 'sample-data', 'techniques-administration-endpoints.yaml')  # DeTT&CT's own example
 FAST = os.path.join(os.path.dirname(main.__file__), 'engine', 'dettect_fast.py')
 
 
@@ -63,7 +65,7 @@ def test_a1_step2_seen_by_and_missing_match_results(client, data_dir, sync_runs)
     aid = ajax_assessment(client)
     rows = step2_rows(text(client.get(f'/assess/{aid}/logs')))
     assert rows['T1204.002'][0] == 'Process Creation'
-    assert rows['T1056.001'][0] == 'Driver Load'
+    assert rows['T1056.001'][0] == 'Process Creation'  # ATT&CK 18 maps keylogging through its analytics
     assert 'ATT&CK lists no log sources' not in rows['T1204.002'][1]
     # same mapping as Results
     from tests.formparse import as_dict, form_fields
@@ -90,7 +92,7 @@ def test_a1_old_assessment_without_layer_gets_one(client, data_dir, sync_runs):
 def test_a2_grammar_singular():
     t = common.templates.get_template('wz_results.html')
     src = open(t.filename).read()
-    assert "{{ 'is' if t.visible_not_detected == 1 else 'are' }}" in src
+    assert "attack technique{{ 's' if t.techniques != 1 }}" in src and "way{{ 's' if x.open != 1 }} open" in src
 
 
 def _run_plain_and_fast(args, cache):
@@ -102,7 +104,9 @@ def _run_plain_and_fast(args, cache):
         os.makedirs(os.path.join(d, 'cache'))
         p = subprocess.run(argv + args, cwd=d, capture_output=True, text=True, env=env, timeout=900)
         assert p.returncode == 0, p.stdout + p.stderr
-        outs.append({f: open(os.path.join(d, 'output', f), 'rb').read() for f in os.listdir(os.path.join(d, 'output'))})
+        made = os.path.join(d, 'output')
+        files = {f: open(os.path.join(made, f), 'rb').read() for f in os.listdir(made)}
+        outs.append(files | {'what it said': p.stdout.encode()})
     return outs
 
 
@@ -112,10 +116,13 @@ def _run_plain_and_fast(args, cache):
         ['g', '-g', 'G0130', '-of', 'threat'],
         ['ds', '-fd', T2, '-l', '-of', 'dsl'],
         ['ds', '-fd', os.path.join(SAMPLES, 'sample-datasources-email.yaml'), '-y'],
+        ['d', '-ft', SCORED, '-l', '-of', 'det'],
+        ['v', '-ft', SCORED, '-l', '-of', 'vis'],
+        ['d', '-ft', SCORED, '--health'],
     ],
 )
 def test_b_fast_launcher_same_files_as_plain_dettect(args, tmp_path):
-    stix = os.path.join(CORE, 'attack', 'stix-16.1')
+    stix = os.path.join(CORE, 'attack', 'stix-18.1')
     cache = os.environ.get('KASHIF_ATTACK_CACHE') or str(tmp_path / 'cache')
     plain, fast = _run_plain_and_fast(args + ['--local-stix-path', stix], cache)
     import re
@@ -124,6 +131,44 @@ def test_b_fast_launcher_same_files_as_plain_dettect(args, tmp_path):
         k: re.sub(rb'date: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?', b'date: <now>', v) for k, v in o.items()
     }
     assert plain and mask(plain) == mask(fast)  # `ds -y` stamps the current time on auto scores
+
+
+def test_g3_a_file_is_parsed_once_per_command_and_every_reader_has_its_own_copy(tmp_path, monkeypatch):
+    """Reading the same file four times was nine tenths of a command, and saving the scores starts five commands."""
+    from ruamel.yaml import YAML
+
+    from kashif.engine import dettect_fast
+
+    parse, parsed = YAML.load, []
+
+    def counted(self, stream):
+        parsed.append(1)
+        return parse(self, stream)
+
+    monkeypatch.setattr(YAML, 'load', counted)
+    dettect_fast.read_yaml_once()
+    path = tmp_path / 'x.yaml'
+    text = "a: 'one'  # why\nb:\n- {c: 1, d: 2020-01-02}\n"
+    path.write_text(text)
+
+    def read():
+        with open(path) as f:
+            return YAML().load(f)
+
+    first, second = read(), read()
+    first['b'][0]['c'] = 5
+    out = io.StringIO()
+    YAML().dump(second, out)
+    assert len(parsed) == 1 and second['b'][0]['c'] == read()['b'][0]['c'] == 1
+    plain = io.StringIO()
+    YAML().dump(parse(YAML(), text), plain)
+    assert out.getvalue() == plain.getvalue()  # comments and quotes too
+    path.write_text('a: 2\n')
+    assert read() == {'a': 2} and len(parsed) == 2  # another content is another file
+    path.write_text('a: [\n')
+    for _ in range(2):
+        with pytest.raises(Exception, match='x.yaml'):
+            read()
 
 
 def test_b_reuse_parallel_order_and_timings(client, data_dir, sync_runs):

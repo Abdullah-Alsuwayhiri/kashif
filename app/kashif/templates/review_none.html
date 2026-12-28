@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "_review.html" as rv %}
+{% set attack_ids = True %}
+{% block title %}Attacks without a rule{% endblock %}
+{% set n = no_rule|length %}
+{% block body %}
+<p class="crumbs"><a href="/rules">Detection rules</a> / <a href="/rules?set={{ set_name }}">{{ set_name }}</a>{% if assessment %} / for “{{ assessment }}”{% endif %} / which ways do my rules catch?</p>
+{{ rv.strip(q, left, total, sums, set_name, assessment) }}
+{{ rv.messages(flash, undo, base, query, errors) }}
+<form method="post" action="/rules/review?{{ query }}" id="rv-none"><input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="kind" value="none">
+<section class="card rv-card">
+  <h1 id="rv-q">{{ n }} attack{{ 's' if n != 1 }} of this threat {{ 'have' if n != 1 else 'has' }} no rule of yours. Is that right?</h1>
+  <p class="rv-rulehelp">If you have a rule and forgot to give it the technique, pick it. The technique is added to that rule, and you are asked which ways it catches.</p>
+  {% if n > 1 %}<p><button class="btn" type="submit" name="all" value="1" id="rv-none-all">No rule for all {{ n }}</button> <span class="small muted">or answer one by one:</span></p>{% endif %}
+  {% for t in no_rule %}{% set has = (typed.get('has/' ~ t) or [''])[0] %}
+  <fieldset class="rv-none"><legend><code>{{ t }}</code> {{ att.name(t) }}</legend><input type="hidden" name="t" value="{{ t }}">
+    <div class="rv-choice"><label><input type="radio" name="has/{{ t }}" value="none" {% if has == 'none' %}checked{% endif %}> I have no rule</label>
+      <label><input type="radio" name="has/{{ t }}" value="rule" {% if has == 'rule' %}checked{% endif %}> I have one: pick it</label>
+      <input type="text" name="pick/{{ t }}" list="rv-rules" value="{{ (typed.get('pick/' ~ t) or [''])[0] }}" placeholder="search your rules" aria-label="Your rule for {{ t }} {{ att.name(t) }}" autocomplete="off" data-pick></div></fieldset>{% endfor %}
+  <p class="small muted">A rule you pick also counts for the detection score of that technique, with the rule’s own score.</p>
+</section>
+<datalist id="rv-rules">{% for l in labels %}<option value="{{ l }}">{% endfor %}</datalist>
+<div class="sticky-save rv-foot"><button class="btn secondary" type="submit" id="rv-save">Save and go on</button><span class="small">What you leave empty stays “not reviewed”.</span>
+  <a class="rv-stop" href="{{ back }}">{{ back_text }}</a></div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('review.js') }}"></script>{% endblock %}

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Make an offline bundle of Kashif for an isolated network: the images (with the reference data built in:
-# ATT&CK 16.1, DeTT&CT lists, SigmaHQ, CTID mappings), the compose file and an install script, in one archive.
+# ATT&CK 18.1, DeTT&CT lists, SigmaHQ, Splunk rules, CTID mappings), the compose file and an install script, in one archive.
 #   bash scripts/offline_bundle.sh [lite|full] [version]          (default: lite, the version in the app)
 # Run it on a machine with Docker and internet access (or with the images already built locally).
 # Install on the isolated machine: see docs/offline-install.md.
@@ -34,7 +34,7 @@ KASHIF_IMAGE=$IMAGE
 KASHIF_VERSION=$VERSION
 $([ "$EDITION" = full ] && echo COMPOSE_PROFILES=full)
 # KASHIF_BIND=127.0.0.1      # listen address; see README.md
-# KASHIF_DATA=/srv/kashif-data   # a folder instead of the Docker volume "kashif-data"
+# KASHIF_DATA=/srv/kashif-data   # a folder instead of a Docker volume
 ENV
 cat > "$WORK/$NAME/install.sh" <<'SH'
 #!/bin/bash

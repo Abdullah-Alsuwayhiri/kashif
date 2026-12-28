@@ -1,7 +1,7 @@
-# Fill detection scores into a DeTT&CT technique file from a rules list (CSV: name,system,techniques,score,note[,applies_to]).
+# Fill detection scores into a DeTT&CT technique file from a rules list (CSV: name,tool,techniques,score,note[,machine groups]).
 # The manual step of the workflow: each technique gets the HIGHEST score of the rules that list it, and "location"
 # lists those rules as "System: Rule name". The detection entry is written for all systems, so a rule that applies
-# to some groups of machines only (applies_to) does not count. Default rules list: samples/sample-rules-email.csv.
+# to some groups of machines only (machine groups) does not count. Default rules list: samples/sample-rules-email.csv.
 # Usage: python fill_detection.py <technique file from `ds -y`> <output file> [rules.csv]
 import csv
 import datetime
@@ -23,11 +23,11 @@ D = datetime.date(2026, 1, 20)
 DET = {}  # technique -> (score, [locations], comment)
 with open(rules_csv, newline='') as f:
     for r in csv.DictReader(f):
-        if (r.get('applies_to') or 'all').strip().lower() not in ('', 'all'):
+        if (r.get('machine groups') or 'all').strip().lower() not in ('', 'all'):
             continue
         for tid in r['techniques'].replace(',', ' ').split():
             s, loc, notes = DET.get(tid, (-1, [], []))
-            loc.append(f"{r['system']}: {r['name']}" if r['system'] else r['name'])
+            loc.append(f"{r['tool']}: {r['name']}" if r['tool'] else r['name'])
             if r.get('note') and r['note'] not in notes:
                 notes.append(r['note'])
             DET[tid] = (max(s, int(r['score'])), loc, notes)

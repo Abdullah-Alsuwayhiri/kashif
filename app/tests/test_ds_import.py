@@ -101,7 +101,7 @@ def test_nothing_saved_before_confirmation(client, data_dir):
 
 
 def test_real_editor_output_round_trip_loses_nothing(client, data_dir):
-    """Fixture = file made by the create form, loaded in the official Editor 2.0.0 and saved unchanged (e2e run)."""
+    """Fixture = file made by the create form, loaded in the official Editor 2.2.0 and saved unchanged (e2e run)."""
     src = open(os.path.join(FIXTURES, 'ds_created.yaml')).read()
     saved = open(os.path.join(FIXTURES, 'editor_saved.yaml')).read()
     assert src != saved  # the Editor rewrites the layout ...
@@ -170,7 +170,9 @@ def test_name_inside_file_differs_warns(client):
 
 def test_zero_quality_warning(client):
     create(client)
-    r = upload(client, 'email-cov', client.get('/datasources/email-cov/download').text)
+    zero = dsf.load(client.get('/datasources/email-cov/download').text)
+    zero['data_sources'][0]['data_source'][0]['data_quality'] = dict.fromkeys(dsf.DQ_DIMENSIONS, 0)
+    r = upload(client, 'email-cov', dsf.dump(zero))
     assert 'all data-quality scores are 0, so DeTT&CT treats this entry as NOT available' in r.page
 
 
@@ -212,7 +214,7 @@ def test_unofficial_name_with_suggestion(client):
     r = upload(client, 'email-cov', text)
     assert r.status_code == 422
     assert (
-        "'Process Creations' is not an official data-source name (DeTT&CT 2.0.0 / ATT&CK 16.1). "
+        "'Process Creations' is not an official data-source name (DeTT&CT 2.2.0 / ATT&CK 18.1). "
         "Did you mean 'Process Creation'?" in r.page
     )
 
@@ -244,7 +246,7 @@ def test_dettect_health_errors_are_plain_words(client):
     assert "'available for data analytics' must be true or false" in p
     assert "the date in 'date_connected' is '31/12/2025'; write it as YYYY-MM-DD" in p
     assert "a required field is missing: 'comment'" in p
-    assert "system 'unknown-systems' is used by a data source but is not listed under systems" in p
+    assert "the machine group 'unknown-systems' is used by a data source but is not in the list of machine groups" in p
 
 
 def test_plain_word_translation_unit():

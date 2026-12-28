@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% set wide = True %}
 {% import "_guide.html" as g %}
+{% import "_macros.html" as m %}
 {% set attack_ids = True %}
 {% block title %}Results – {{ doc.title }}{% endblock %}
+{# what is unfinished, in one line beside the report button; it never keeps the user from making one #}
+{% macro unfinished() %}{% set logs_n = logs_state(run)[1] %}{% set ways_n = no_review|length %}{% if logs_n or ways_n %} <span class="small muted unfinished">Not reviewed yet:{% if ways_n %} the ways of {{ ways_n }} technique{{ 's' if ways_n != 1 }}{% endif %}{% if ways_n and logs_n %} and{% endif %}{% if logs_n %} {{ logs_n }} log source{{ 's' if logs_n != 1 }}{% endif %}.{% if not reports %} You can make the report anyway.{% endif %}</span>{% endif %}{% endmacro %}
 {% block body %}
-{% if mode == 'wait' %}<meta http-equiv="refresh" content="3">{% endif %}
+{% if mode == 'wait' %}<meta http-equiv="refresh" content="1">{% endif %}
 {{ g.head('Threat assessment: ' ~ doc.title, 'Step 4 of 4: the results – what your logs can see and your rules can detect for this threat, and what to do next.') }}
 {{ g.bar(steps, now, done, wbase) }}
 {% if doc.sample %}<div class="sample-banner">Sample data – an example, not your environment.</div>{% endif %}
@@ -13,34 +16,37 @@
 {% include "_progress.html" %}
 
 {% elif mode == 'failed' %}
-<div class="box error" role="alert"><strong>The results could not be made.</strong>
+{% if meta.status == 'interrupted' %}<div class="box warn" id="interrupted"><strong>Making the results was interrupted.</strong> <p>{{ meta.error }}</p></div>
+{% else %}<div class="box error" role="alert"><strong>The results could not be made.</strong>
   <p>{{ meta.error|truncate(400) }}</p>
-  <p>What to do: go back one step, check the scores, and save again. If it happens again, open the details below and send the run to your Kashif admin.</p></div>
+  <p>What to do: go back one step, check the scores, and save again. If it happens again, open the details below and send the run to your Kashif admin.</p></div>{% endif %}
 <div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/detection">← Back to my detection</a>
-  <form method="post" action="{{ wbase }}/results"><button class="btn" type="submit">Try again</button></form></div>
+  <form method="post" action="{{ wbase }}/results"><button class="btn" type="submit">{{ 'Run again' if meta.status == 'interrupted' else 'Try again' }}</button></form></div>
 <details class="tech"><summary>Details for power users</summary>{% include "_run_audit.html" %}</details>
 
 {% else %}
 {% set t = res.totals %}
-{% if stale %}<div class="box warn" id="stale">Your log sources or detection scores changed after these results were made.
+{% call m.old_visibility(run.id) %}Updating them calculates the visibility again. Your own scores are kept.
+  <form class="inline" method="post" action="{{ wbase }}/results"><button class="btn small" type="submit">Update the results</button></form>{% endcall %}
+{% if stale %}<div class="box warn" id="stale">Your log sources, rules, ways or detection scores changed after these results were made.
   <form class="inline" method="post" action="{{ wbase }}/results"><button class="btn small" type="submit">Update the results</button></form></div>{% endif %}
 
+{% if not res.schema and not stale %}<div class="box info" id="older-numbers">These results were made by an earlier version of Kashif. It took the highest score when a technique has one per machine group, where DeTT&amp;CT takes the average, and counted a technique under one tactic only.
+  <form class="inline" method="post" action="{{ wbase }}/results"><button class="btn small" type="submit">Update the results</button></form></div>{% endif %}
 <section id="plain-summary">
-  <p class="summary-line">Against <b>{{ threat_label }}</b> ({{ t.techniques }} attack techniques{% if t.groups > 1 %}, {{ t.groups }} groups{% endif %}):</p>
-  <ul class="summary-list">
-    <li><b>{{ t.techniques - t.no_visibility }} of {{ t.techniques }}</b> technique{{ 's' if t.techniques != 1 }} can be seen in your logs{% if t.no_visibility %}; <b>{{ t.no_visibility }}</b> cannot be seen at all{% endif %}.</li>
-    <li><b>{{ t.no_detection }} of {{ t.techniques }}</b> technique{{ 's' if t.techniques != 1 }} {{ 'has' if t.no_detection == 1 else 'have' }} no rule that alerts (detection score 0 or lower).</li>
-    {% if t.visible_not_detected %}<li><b>{{ t.visible_not_detected }}</b> of them {{ 'is' if t.visible_not_detected == 1 else 'are' }} visible but not detected – the data is there, a rule is missing.</li>{% endif %}
-    {% if t.overrides %}<li>{{ t.overrides }} visibility score{{ 's were' if t.overrides != 1 else ' was' }} changed by hand (reasons in the table).</li>{% endif %}
-  </ul>
+  <p class="summary-line">Against <b>{{ threat_label }}</b>: {{ t.techniques }} attack technique{{ 's' if t.techniques != 1 }}{% if t.groups > 1 %}, {{ t.groups }} groups{% endif %}.</p>
 </section>
 {% include "_outside.html" %}
+{{ m.left_out(res) }}
 <div class="kpis">
-  <div class="kpi"><span class="kpi-n">{{ t.techniques }}</span><span class="kpi-l">attack techniques in the threat</span></div>
-  <div class="kpi"><span class="kpi-n">{{ t.visibility_pct }}%</span><span class="kpi-l">average visibility <span class="tip" title="Average visibility score of the threat's techniques, as a share of the maximum (4).">?</span></span></div>
-  <div class="kpi"><span class="kpi-n">{{ t.detection_pct }}%</span><span class="kpi-l">average detection <span class="tip" title="Average detection score of the threat's techniques, as a share of the maximum (5); -1 counts as 0.">?</span></span></div>
+  <div class="kpi"><span class="kpi-n">{{ t.visibility_pct|pct }}</span><span class="kpi-l">average visibility <button type="button" class="tip" data-tip title="Kashif's average of DeTT&amp;CT's visibility scores of the threat's techniques, as a share of the maximum (4). DeTT&amp;CT itself gives no percentage.">?<span class="sr"> Explain</span></button></span></div>
+  <div class="kpi"><span class="kpi-n">{{ t.detection_pct|pct }}</span><span class="kpi-l">average detection <button type="button" class="tip" data-tip title="Kashif's average of DeTT&amp;CT's detection scores of the threat's techniques, as a share of the maximum (5); -1 counts as 0. A technique with several rules has the score of the highest one: an average would go down when you add a rule.">?<span class="sr"> Explain</span></button><br>(-1 counts as 0)</span></div>
+  {% if res.ways and res.ways.reviewed %}<div class="kpi" id="ways-summary"><span class="kpi-n">{{ res.ways.covered }} of {{ res.ways.applicable }}</span><span class="kpi-l">known ways have a rule{% if res.ways.some %}, {{ res.ways.some }} more on some machines only{% endif %}<button type="button" class="tip" data-tip title="The known ways to carry out the techniques of this threat that at least one of your rules detects. A guide beside the detection score; it never changes a score.">?<span class="sr"> Explain</span></button></span><span class="kpi-l" id="ways-reviewed">{{ m.ways_of(res.ways, t.techniques) }}</span></div>
+  {% else %}<div class="kpi"><span class="kpi-n">{{ t.techniques }}</span><span class="kpi-l">attack techniques in the threat</span></div>{% endif %}
   <div class="kpi"><span class="kpi-n">{{ t.visible_not_detected }}</span><span class="kpi-l">visible but not detected<br>(quick wins for new rules)</span></div>
 </div>
+{{ m.starting(logs_state(run)) }}
+{{ m.no_logs(res) }}
 
 <section class="next-panel" id="next-panel">
   <h2>What to do next</h2>
@@ -49,13 +55,25 @@
       ({% for x in nxt.no_data[:6] %}<code title="{{ x.name }}">{{ x.id }}</code>{{ ', ' if not loop.last }}{% endfor %}{{ ' …' if nxt.no_data|length > 6 }}).
       {% if nxt.add_sources %}Log sources that would help most: {% for n, c in nxt.add_sources %}<b>{{ n }}</b> ({{ c }}){{ ', ' if not loop.last }}{% endfor %}.
       <a href="/datasources/{{ doc.datasource }}">Add them to your log sources</a>, then update the results.{% else %}ATT&amp;CK lists no log sources for them.{% endif %}</li>{% endif %}
+    {% if nxt.limited %}<li id="next-limited"><b>{{ nxt.limited|length }} technique{{ 's' if nxt.limited|length != 1 }} with a rule for some machines only</b>, so the score for all machines leaves it out:
+      {% for x in nxt.limited[:6] %}<code title="{{ x.name }}">{{ x.id }}</code>: {{ limited_text(x) }}{{ '; ' if not loop.last }}{% endfor %}{{ ' …' if nxt.limited|length > 6 }}.
+      <a href="/rules?set={{ rule_set|urlencode }}">Your detection rules</a></li>{% endif %}
     {% if nxt.no_rule %}<li><b>{{ nxt.no_rule|length }} technique{{ 's' if nxt.no_rule|length != 1 }} with data but no rule</b>
       ({% for x in nxt.no_rule[:6] %}<code title="{{ x.name }}">{{ x.id }}</code>{{ ', ' if not loop.last }}{% endfor %}{{ ' …' if nxt.no_rule|length > 6 }}).
       <a class="btn small secondary" id="next-sigma" href="/sigma?t={{ nxt.no_rule|map(attribute='id')|join(',') }}&amp;from={{ aid }}">See Sigma rules for exactly these →</a></li>{% endif %}
-    {% if not nxt.no_data and not nxt.no_rule %}<li>Every technique of this threat is visible and has a rule. Review the weakest scores in the table below.</li>{% endif %}
+    {% if nxt.unanswered %}<li id="next-unanswered"><b>{{ nxt.unanswered|length }} technique{{ 's' if nxt.unanswered|length != 1 }} with a rule you were not asked about yet</b>, so its ways are not counted:
+      {% for x in nxt.unanswered[:4] %}<code title="{{ x.name }}">{{ x.id }}</code> {{ x.unanswered|join('; ') }}{{ ', ' if not loop.last }}{% endfor %}{{ ' …' if nxt.unanswered|length > 4 }}.
+      <a class="btn small secondary" href="/rules/review?set={{ rule_set|urlencode }}&amp;threat=a:{{ aid }}">Answer now →</a></li>{% endif %}
+    {% if nxt.open_ways %}<li id="next-partly"><b>{{ nxt.open_ways|length }} technique{{ 's' if nxt.open_ways|length != 1 }} with open ways</b>, that is known ways without a rule, or with one for some machines only:
+      {% for x in nxt.open_ways[:8] %}<span class="nowrap"><code title="{{ x.name }}">{{ x.id }}</code>: {{ x.open }} way{{ 's' if x.open != 1 }} open</span>{{ ', ' if not loop.last }}{% endfor %}{{ ' …' if nxt.open_ways|length > 8 }}.
+      <a class="btn small secondary" id="next-ways" href="/rules/ways?set={{ rule_set|urlencode }}&amp;show=threat&amp;threat=a:{{ aid }}">See the ways of this threat →</a></li>{% endif %}
+    {% if no_review %}<li id="next-review"><b>{{ no_review|length }} technique{{ 's' if no_review|length != 1 }} whose ways you have not reviewed</b>
+      ({{ no_review[:3]|map(attribute='name')|join(', ') }}{% if no_review|length > 3 %} and {{ no_review|length - 3 }} more{% endif %}).
+      <a class="btn small secondary" href="/rules/ways?set={{ rule_set|urlencode }}&amp;show={% if no_review|length == 1 %}all&amp;q={{ no_review[0].id }}#w-{{ no_review[0].id }}{% else %}open&amp;threat=a:{{ aid }}{% endif %}">Review {{ 'its' if no_review|length == 1 else 'their' }} ways →</a></li>{% endif %}
+    {% if t.counted != 0 and not nxt.no_data and not nxt.no_rule and not nxt.limited and not nxt.open_ways and not no_review %}<li>Every technique {{ 'counted here' if t.counted is defined and t.counted != t.techniques else 'of this threat' }} is visible and has a rule. Review the weakest scores in the table below.</li>{% endif %}
     <li><b>Share the results:</b>
       {% if reports %}<a class="btn small" href="/reports/{{ reports[0] }}" id="open-report">Open the report →</a>
-      {% else %}<form class="inline" method="post" action="{{ wbase }}/report"><button class="btn small" type="submit" id="create-report">Create report →</button></form>{% endif %}</li>
+      {% else %}<form class="inline" method="post" action="{{ wbase }}/report"><button class="btn small" type="submit" id="create-report">Create report →</button></form>{% endif %}{{ unfinished() }}</li>
   </ol>
 </section>
 
@@ -64,12 +82,13 @@
 {% endfor %}
 
 <h2>Per attack technique</h2>
-<div class="entries-wrap"><table id="tech-table"><thead><tr><th>Attack technique</th><th>Tactic</th><th class="num">Groups</th><th>Visibility</th><th>Detection</th><th>Based on</th><th>Log sources missing</th></tr></thead><tbody>
-{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td><td class="small">{{ x.tactic }}</td><td class="num">{{ x.groups }}</td>
-<td><span title="{{ vis_scale[x.visibility].text }}">{{ x.visibility }} – {{ vis_scale[x.visibility].name }}</span>
+<div class="entries-wrap"><table id="tech-table"><thead><tr><th>Attack technique</th><th>Tactic</th>{% if not one_group %}<th class="num">Groups</th>{% endif %}<th>Visibility</th><th>Detection</th><th>Based on</th><th>Log sources missing</th></tr></thead><tbody>
+{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td><td class="small">{{ (x.tactics or [x.tactic])|join(', ') }}</td>{% if not one_group %}<td class="num">{{ x.groups }}</td>{% endif %}
+<td><span title="{{ vis_scale[x.visibility].text }}&#10;{{ NO_QUALITY }}">{{ x.visibility }} – {{ vis_scale[x.visibility].name }}</span>
+  {{ m.per_group(x.visibility_groups) }}{% if x.no_machines %}<div class="small muted">not counted: for {{ x.platforms|join(', ') }}</div>{% endif %}
   {% if x.override %}<div class="small manual-note">changed by hand (auto {{ x.auto if x.auto is not none else '–' }}): {{ x.override_reason }}</div>{% elif x.auto is not none %}<div class="small muted">automatic</div>{% endif %}</td>
-<td><span title="{{ det_scale[x.detection].text }}">{{ x.detection }} – {{ det_scale[x.detection].name }}</span></td>
-<td class="small">{{ x.basis|join('; ') or '–' }}{% if x.det_comment %}<div class="muted">{{ x.det_comment }}</div>{% endif %}</td>
+<td><span title="{{ det_scale[x.detection].text }}">{{ x.detection }} – {{ det_scale[x.detection].name }}</span>{{ m.ways_badge(x.ways) }}{{ m.det_detail(x) }}</td>
+<td class="small">{{ x.basis|join('; ') or '–' }}{% if x.det_comment %}<div class="muted">{{ x.det_comment }}</div>{% endif %}{{ m.ways(x.ways, 'none' if x.no_ways else res.ways and res.ways.reviewed) }}</td>
 <td class="small">{{ x.missing|join(', ') or '–' }}</td></tr>{% endfor %}
 </tbody></table></div>
 
@@ -82,8 +101,8 @@
     {% for k, lab in [('threat', 'threat'), ('threat-visibility', 'threat + visibility'), ('threat-detection', 'threat + detection'), ('visibility-layer', 'visibility (all techniques)'), ('detection-layer', 'detection (all techniques)')] %}
     <a href="/runs/{{ run.id }}/download/output/navigator/{{ k }}.json" download>{{ lab }}</a>{% if edition.features.navigator %} (<a target="_blank" rel="noopener" href="{{ nav[k] }}">open ↗</a>){% endif %}{{ ' ·' if not loop.last }}
     {% endfor %}</p>
-  <p class="small">Run <a href="/runs/{{ run.id }}">{{ run.id }}</a> · inputs: log sources <code>{{ doc.datasource }}</code>, technique file <code>{{ doc.techniques }}</code>, threat <code>{{ doc.threat.scenario }}</code>.
-    Averages: visibility / 4 and detection / 5 over the threat's techniques.</p>
+  <p class="small">Run <a href="/runs/{{ run.id }}">{{ run.id }}</a> · inputs: log sources <code>{{ doc.datasource }}</code>, rule set <code>{{ meta.params.rule_set or doc.rules or 'my-rules' }}</code>, technique file <code>{{ doc.techniques }}</code>, threat <code>{{ doc.threat.scenario }}</code>.
+    The percentages are Kashif's average of DeTT&amp;CT's scores: visibility / 4 and detection / 5 over the threat's techniques.</p>
   {% include "_run_audit.html" %}
 </details>
 {% endif %}

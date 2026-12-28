@@ -2,36 +2,56 @@
 {% import "_guide.html" as g %}
 {% block title %}Upload rules{% endblock %}
 {% block body %}
-{{ g.head('Upload a list of rules', 'Upload your rules from Excel or CSV. You see every row and every problem first; nothing is saved until you confirm.', [('My rules', '/rules')]) }}
+{% set crumbs = [('Detection rules', '/rules')] if new else [('Detection rules', '/rules'), (set_name, '/rules?set=' ~ set_name)] %}
+{{ g.head('Upload a list of rules', 'Upload your rules from Excel or CSV. You see every row and every problem first; nothing is saved until you confirm.', crumbs) }}
 {% include "_messages.html" %}
+{% if preview %}<p id="upload-target">The rules go into {{ 'a new rule set' if new else 'the rule set' }} <b>{{ set_name }}</b>{% for x in sets if x.name == set_name and not new %}, which has {{ x.rules }} rule{{ 's' if x.rules != 1 }} now{% endfor %}. <a href="/rules/upload?{{ into }}">Choose another set</a></p>{% endif %}
 {% if not preview %}
-<div class="card">
-  <h3>The file format</h3>
-  <p>One row per rule, with these columns in the first row: <code>name</code>, <code>system</code>, <code>techniques</code>, <code>score</code>, <code>note</code>.</p>
+<form method="post" action="/rules/upload?{{ into }}" enctype="multipart/form-data" id="rules-upload-form" class="card">
+  <fieldset class="set-choice" id="upload-into"><legend>Which rule set do they go into?</legend>
+    <label>Rule set<select name="into" id="into">{% for x in sets %}<option value="{{ x.name }}" {% if x.name == pick %}selected{% endif %}>{{ x.name }} ({{ x.rules }} rule{{ 's' if x.rules != 1 }})</option>{% endfor %}<option value="+new" {% if pick == '+new' %}selected{% endif %}>New rule set …</option></select></label>
+    <label id="into-new">Name of the new rule set<input name="new_name" value="{{ new_name }}" maxlength="63" placeholder="e.g. customer-a" autocomplete="off"></label></fieldset>
+  <label>Your file (.xlsx or .csv){{ g.file('.xlsx,.csv,.yaml,.yml') }}</label>
+  <div class="wizard-nav"><a class="btn secondary" href="/rules?set={{ set_name }}">Back</a><button class="btn" type="submit">Check the file</button></div>
+</form>
+<p class="small">First time? <a href="/rules/example.xlsx">Download the example</a>, put your rules in it, and upload it here.</p>
+<details class="tech" id="file-format"><summary>What must be in the file?</summary>
+  <p>One row per rule, with these columns in the first row: <code>name</code>, <code>tool</code>, <code>techniques</code>, <code>score</code>, <code>note</code>.</p>
   <ul class="small">
     <li><b>techniques</b>: ATT&amp;CK IDs separated by spaces or commas, e.g. <code>T1566.001 T1204.002</code>.</li>
     <li><b>score</b>: detection score from -1 to 5 (-1 None, 0 Forensics / context, 1 Basic, 2 Fair, 3 Good, 4 Very good, 5 Excellent).</li>
-    <li><b>applies_to</b> (optional column): groups of machines the rule runs on, e.g. <code>workstations</code>; empty = all.</li>
-    <li><b>system</b> and <b>note</b> may be empty. A rule with the same system and name as an existing rule replaces it.</li>
+    <li><b>machine groups</b> (optional column): the machines the rule watches, e.g. <code>workstations</code>; empty = all.</li>
+    <li><b>ways</b> (optional column): the ways of its techniques the rule detects, separated by <code>;</code>, with the names from <a href="/rules/ways?set={{ set_name }}">Ways and my rules</a>. If two techniques have a way of the same name, write <code>T1059.001: name</code>. An empty cell leaves the ways as they are.</li>
+    <li><b>looks for</b> (optional column): the search or query of the rule, or a short note. It helps you to answer which ways the rule catches, and stays on this computer. A column called <code>search</code> or <code>query</code> works too. An empty cell keeps the text the rule has.</li>
+    <li><b>tool</b>: where the rule runs, e.g. <code>SIEM</code> or <code>EDR</code>. It and <b>note</b> may be empty. A row with the same tool and name as an existing rule replaces that rule. Older files that call this column <code>system</code> or <code>where the rule runs</code> still work.</li>
   </ul>
+  <p id="ways-file"><b>The list of ways.</b> The Excel file from <a href="/rules/ways?set={{ set_name }}">Ways and my rules</a> is uploaded here too, and so is a use-case checklist from an earlier version of Kashif.</p>
   <p>Example files: <a href="/rules/example.xlsx" id="ex-xlsx">my-rules-example.xlsx</a> · <a href="/rules/example.csv" id="ex-csv">my-rules-example.csv</a></p>
-</div>
-<form method="post" action="/rules/upload" enctype="multipart/form-data" id="rules-upload-form" class="card">
-  <label>Your file (.xlsx or .csv)<input type="file" name="file" accept=".xlsx,.csv,.yaml,.yml" required></label>
-  <div class="wizard-nav"><a class="btn secondary" href="/rules">Back</a><button class="btn" type="submit">Check the file</button></div>
-</form>
+</details>
 {% else %}
 <p>File <b>{{ filename }}</b>: {{ preview|length }} row(s){% if bad %}, <b class="err-inline" style="display:inline">{{ bad }} with problems</b>{% endif %}.</p>
-{% if token %}<div class="box ok" role="status">All {{ preview|length }} rows are fine. Check them, then press <b>Save</b> (bottom right).</div>{% endif %}
-{% if bad %}<div class="box error" role="alert"><strong>Nothing was saved.</strong> Fix the rows marked below in your file and upload it again.</div>{% endif %}
-{% if dup %}<div class="box error" role="alert"><strong>Nothing was saved.</strong> These rules appear more than once in the file: {{ dup|join(', ') }}. Keep one row per rule.</div>{% endif %}
-<table id="preview"><thead><tr><th>Rule</th><th>System</th><th>Applies to</th><th>Techniques</th><th>Score</th><th>Note</th><th>Check</th></tr></thead><tbody>
+{% if token and not bad %}<div class="box ok" role="status">All {{ preview|length }} rows are fine{% set n_old = preview|selectattr('replaces')|list|length %}: {{ preview|length - n_old }} new, {{ n_old }} update{{ 's' if n_old == 1 }} a rule you have. Press <b>Save</b>, or look at the rows first.</div>{% endif %}
+{% if bad %}<div class="box error" role="alert" id="upload-problems"><strong>Nothing was saved.</strong>{% if mistakes %} {{ 'One row has' if mistakes == 1 else mistakes ~ ' rows have' }} a mistake.{% endif %}{% if dup %} {{ dup }} rows name a rule that is in the file more than once: keep one row per rule.{% endif %} The last column says what is wrong. Correct it in your file and upload it again{% if token %}, or save the correct rows now and leave the others out (bottom of the page){% endif %}.</div>{% endif %}
+{% set long = token and not bad and preview|length > 15 %}{% if long %}<details class="secondary"><summary>Look at the {{ preview|length }} rows</summary>{% endif %}<table id="preview"><thead><tr><th>Rule</th><th>Tool</th><th>Machine groups</th><th>Techniques</th>{% if ways_column %}<th>Ways</th>{% endif %}<th>Score</th><th>Note</th>{% if looks_column %}<th>Looks for</th>{% endif %}<th>Check</th></tr></thead><tbody>
 {% for p in preview %}<tr class="{{ 'removed' if p.errors }}"><td>{{ p.rule.name }}</td><td>{{ p.rule.system }}</td><td class="small">{{ (p.rule.applies_to or ['all'])|join(', ') }}</td>
   <td>{% for t in p.rule.techniques %}<code title="{{ att.techniques.get(t, {}).get('name', 'unknown') }}">{{ t }}</code> {% endfor %}</td>
-  <td>{{ p.rule.score if p.rule.score is not none else '?' }}</td><td class="small">{{ p.rule.note }}</td>
-  <td class="small">{% if p.errors %}{% for e in p.errors %}<div>{{ e }}</div>{% endfor %}{% elif p.replaces %}updates an existing rule{% else %}✓ new{% endif %}</td></tr>{% endfor %}
-</tbody></table>
-<div class="wizard-nav"><a class="btn secondary" href="/rules/upload">Upload another file</a>
-{% if token %}<form method="post" action="/rules/upload/{{ token }}"><button class="btn" type="submit" id="rules-confirm">Save {{ preview|length }} rule(s)</button></form>{% endif %}</div>
+  {% if ways_column %}<td class="small">{% for t, names in p.detects.items() if names %}<div><code>{{ t }}</code> {{ names|join('; ') }}</div>{% else %}{% if p.typed %}{{ p.typed }}{% elif p.replaces %}as they are{% else %}not chosen yet{% endif %}{% endfor %}</td>{% endif %}
+  <td>{{ p.rule.score if p.rule.score is not none else '?' }}</td><td class="small">{{ p.rule.note }}</td>{% if looks_column %}<td class="small cut">{{ (p.rule.looks_for or '')|truncate(120) }}</td>{% endif %}
+  <td class="small">{% if p.errors %}{% for e in p.errors %}<div>{{ e }}</div>{% endfor %}{% elif p.replaces %}updates an existing rule{% else %}✓ new{% endif %}{% for t in p.old_ids %}<div class="muted">{{ att.replaced[t] }} instead of {{ t }}, as you chose</div>{% endfor %}</td></tr>{% endfor %}
+</tbody></table>{% if long %}</details>{% endif %}
+{% if ways_n %}<div class="box info" id="upload-ways">The file also has your choices per way for {{ ways_n }} technique{{ 's' if ways_n != 1 }}. They are saved with the rules.</div>{% endif %}
+{% if gone %}<div class="box warn" id="register-removals"><strong>{{ gone|length }} rule(s) will be removed</strong>, because the register lists them and they are no longer marked “yes”: {% for r in gone %}{{ r.name }}{{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}
+{% if ids_token %}<form method="post" action="/rules/upload/{{ ids_token }}/new-ids?{{ into }}" id="new-ids" class="box info">{{ old_ids }} row{{ 's use IDs' if old_ids != 1 else ' uses an ID' }} that ATT&amp;CK replaced. The new ones are named in the last column.
+  <button class="btn secondary small" type="submit">Use the new IDs and check again</button> <span class="small muted">Nothing is saved by this.</span></form>{% endif %}
+{% if bad and left_token %}<p id="left-out">If you leave {{ 'the wrong row' if bad == 1 else 'the ' ~ bad ~ ' wrong rows' }} out: <a href="/rules/upload/left-out/{{ left_token }}.xlsx">download {{ 'it' if bad == 1 else 'them' }} as Excel</a>, with the reason in a column of its own, to correct and upload later.</p>{% endif %}
+<div class="wizard-nav upload-foot"><a class="btn secondary" href="/rules/upload?{{ into }}">{{ 'Upload the corrected file' if bad else 'Upload another file' }}</a>
+{% if token %}<form method="post" action="/rules/upload/{{ token }}?{{ into }}">{% if bad %}<button class="btn" type="submit" id="rules-partly">Save the {{ preview|length - bad }} correct row{{ 's' if preview|length - bad != 1 }} and leave out {{ bad }}</button>{% else %}<button class="btn" type="submit" id="rules-confirm">Save {{ preview|length }} rule(s)</button>{% endif %}</form>{% endif %}</div>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script>
+(function () {
+  const pick = document.getElementById('into'), box = document.getElementById('into-new'); if (!pick) return;
+  const fit = () => { const on = pick.value === '+new'; box.hidden = !on; box.querySelector('input').required = on; };
+  pick.addEventListener('change', () => { fit(); if (!box.hidden) box.querySelector('input').focus(); }); fit();
+})();
+</script>{% endblock %}

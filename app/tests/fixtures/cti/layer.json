@@ -1,0 +1,32 @@
+{
+ "name": "x",
+ "versions": {
+  "attack": "14",
+  "navigator": "4.9",
+  "layer": "4.5"
+ },
+ "domain": "enterprise-attack",
+ "techniques": [
+  {
+   "techniqueID": "T1566",
+   "showSubtechniques": true
+  },
+  {
+   "techniqueID": "T1566.001",
+   "score": 1
+  },
+  {
+   "techniqueID": "T1059.001",
+   "color": "#ff0000"
+  },
+  {
+   "techniqueID": "T1105",
+   "score": 1,
+   "enabled": false
+  },
+  {
+   "techniqueID": "T1076",
+   "score": 2
+  }
+ ]
+}

@@ -55,11 +55,25 @@ def test_main_flow(page):
     page.goto(KASHIF + '/')
     expect(page.locator('#sample-remove')).to_be_visible()
 
+    # which ways of an attack do the rules catch: two attacks answered, one of them for the picture
+    for tid, name in (('T1566.001', ''), ('T1059.001', 'question')):
+        for turn in range(2):  # each has two rules
+            page.goto(KASHIF + f'/rules/review?set=sample-rules&t={tid}')
+            boxes = page.locator('.rv-pick input')
+            if not boxes.count():
+                break
+            boxes.nth(min(1, boxes.count() - 1)).check()
+            page.evaluate('window.scrollTo(0, 0)')
+            if name and not turn:
+                shot(page, name)
+            page.click('#rv-save')
+            page.wait_for_load_state()
+
     # 2. check the log sources
     page.goto(KASHIF + '/datasources')
     expect(page.locator('#ds-files')).to_contain_text('sample-company-logs')
     page.goto(KASHIF + '/datasources/sample-company-logs')
-    expect(page.locator('h1')).to_have_text('sample-company-logs')
+    expect(page.locator('h1')).to_contain_text('sample-company-logs')
     frame(page, 'logsources', 2)
 
     # 3. threat assessment for one known group
@@ -127,3 +141,11 @@ def test_main_flow(page):
     page.evaluate('window.scrollTo(0, 0)')
     page.wait_for_timeout(1000)
     frame(page, 'report-saved', 3)
+
+
+def test_the_short_table_of_the_report(page):
+    """The report of the flow above, as it is printed."""
+    page.goto(KASHIF + '/reports/report-ta505/preview')
+    expect(page.locator('#r-detection')).to_contain_text(re.compile(r'\d of \d'))
+    page.evaluate("window.scrollBy(0, document.querySelector('#r-ways-line').getBoundingClientRect().top - 20)")
+    shot(page, 'report-table')

@@ -1,0 +1,1 @@
+{% if plugin_problems %}<div class="box warn" id="plugin-problems"><strong>Some rule sources or plugins are not used</strong><ul>{% for name, why in plugin_problems %}<li><b>{{ name }}</b>: {{ why }}</li>{% endfor %}</ul>Everything else works as usual. The administrator of this machine can fix or remove the plugin.</div>{% endif %}

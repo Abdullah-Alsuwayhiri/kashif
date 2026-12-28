@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% import "_macros.html" as m %}
+{% set attack_ids = True %}
+{% block title %}Ways and my rules{% endblock %}
+{% macro row(tid, n, w, others=[], groups=[]) %}{% set id = tid ~ '/' ~ n %}{% set new = n == 'new' %}
+<tr class="way{{ ' own' if w.own }}{{ ' new-way' if new }}">
+  <td>{% if w.typed or new %}<input type="text" name="way/{{ id }}" value="{{ w.way }}" maxlength="200" placeholder="a way of my own" aria-label="A way of my own for {{ tid }}">
+    {% else %}<input type="hidden" name="way/{{ id }}" value="{{ w.way }}">{{ w.way }}{% endif %}
+    {% if w.own %}<input type="hidden" name="own/{{ id }}" value="1">{% if not new %} <span class="tag">own way</span>{% if not w.typed %} <label class="inline-l small"><input type="checkbox" name="remove/{{ id }}" value="1" {% if w.remove %}checked{% endif %}> remove</label>{% endif %}{% endif %}{% endif %}
+    {% if w.like %}<div class="small way-like" data-like="{{ w.like }}"><span class="badge manual-b">may be a repeat</span> Looks like “{{ w.like }}”{% if w.like_why %}: {{ w.like_why }}{% endif %} <span class="js-only"><button type="button" class="link" data-compare>compare</button></span></div>{% endif %}
+    {{ m.what_happens(w) }}
+    {% set only = (w.machines or [])|map('lower')|list %}{% set known = groups|map('lower')|list %}
+    {% if groups|length > 1 or only %}<details class="small way-only"{% if only %} open{% endif %}><summary>This way can only happen on these machine groups</summary>
+      <input type="hidden" name="groups/{{ id }}" value="1">{% for gname in groups %}<label class="inline-l"><input type="checkbox" name="only/{{ id }}" value="{{ gname }}" {% if gname|lower in only %}checked{% endif %}> {{ gname }}</label> {% endfor %}
+      {% for gname in w.machines or [] if gname|lower not in known %}<label class="inline-l" title="not a machine group of your log sources"><input type="checkbox" name="only/{{ id }}" value="{{ gname }}" checked> {{ gname }} ⚠</label> {% endfor %}
+      <span class="muted">Leave all empty when it can happen on every group of the technique’s platform. A rule for all the groups you tick covers this way fully.</span></details>{% endif %}</td>
+  <td><div class="way-cell">{% if w.was is defined %}<input type="hidden" name="was/{{ id }}" value="{{ w.was }}">{% endif %}
+    <div class="way-rules">
+      <span class="tags">{% for r in w.rules or [] %}<label class="rule-tag"><input type="checkbox" name="rule/{{ id }}" value="{{ r }}" checked> {{ r }}{% if r in (w.new or []) %}<input type="hidden" name="new/{{ id }}" value="{{ r }}">{% endif %}</label>{% endfor %}</span>
+      <button type="button" class="link js-only way-more" aria-label="Add a rule that detects {{ w.way or 'my own way' }}">+ rule</button>
+      <input type="text" name="add/{{ id }}" value="{{ w.add or '' }}" autocomplete="off" placeholder="add a rule: search, or type a new name" title="Your rules are listed as “tool: name”, for example “SIEM: Encoded PowerShell”" aria-label="Rules that detect {{ w.way or 'my own way' }}">
+      <noscript><label class="inline-l small"><input type="checkbox" name="addnew/{{ id }}" value="1"> it is a new rule</label></noscript>
+    </div>
+    {% if w.state in ('part', 'elsewhere', 'logged') %}<div class="small way-reach">{% if w.state == 'part' %}<b>Partly covered:</b> {{ only_on(w.at) }}{% elif w.state == 'logged' %}<b>Not covered:</b> logged only, no alert (the rule has score 0){% else %}<b>Not covered:</b> the rule runs on {{ only_on(w.at) }}, and this way cannot happen there{% endif %}</div>{% endif %}
+    <div class="way-foot small"><span class="way-none muted">{% if w.choice == 'none' and not w.add %}No rule. <a href="/sigma?t={{ tid }}" target="_blank" rel="noopener">Look for a public rule</a>{% endif %}</span>
+      {% if not new %}<span class="way-links js-only">
+        <button type="button" class="link" data-leave="other">This is a repeat of another way</button>
+        <button type="button" class="link" data-leave="na">This cannot happen here</button>
+        <span class="way-from muted" hidden></span>
+        <span class="way-out" hidden><b>Not counted:</b> <span data-why></span> <button type="button" class="link" data-compare></button> <button type="button" class="link" data-count>Count it again</button></span></span>{% endif %}
+      {# the fields behind those links; without the script they are shown as they are #}
+      <span class="way-plain"><label class="inline-l">Leave it out of the count <select name="reason/{{ id }}" class="way-reason" aria-label="Leave it out of the count: {{ w.way or 'my own way' }}"><option value="">no, count it</option>
+        {% for k, text in reasons.items() if k != 'other' or w.can_repeat or w.choice == k %}<option value="{{ k }}" {% if w.choice == k %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+        <label class="inline-l">it repeats <select name="repeats/{{ id }}" aria-label="The way that {{ w.way or 'my own way' }} repeats"><option value="">–</option>{% for o in others if o.way != w.way %}<option value="{{ o.way }}" {% if o.way == w.repeats %}selected{% endif %}>{{ o.way }}</option>{% endfor %}</select></label>
+        <label class="inline-l"><input type="checkbox" name="drop/{{ id }}" value="1"> and take its rules off</label></span></div>
+    <div class="small muted way-hint" hidden></div></div></td>
+</tr>{% endmacro %}
+{% block body %}
+{{ g.head('Ways and my rules', 'One attack technique can be carried out in several ways. Here you see which ways your rules detect, and can fill in many at once. For a single rule, the same choices are in the rule’s own form.', [('Detection rules', '/rules'), (set_name, '/rules?set=' ~ set_name)]) }}
+{% if saved == '0' %}<div class="box info" role="status">Nothing changed.</div>{% elif saved %}<div class="box ok" role="status" id="ways-saved">Saved: {{ saved }} technique{{ 's' if saved != '1' }}.</div>{% endif %}
+{% include "_messages.html" %}
+{% if not has_list %}<div class="box error" role="alert">MITRE’s list of ways is missing from the reference data. You can still add ways of your own.</div>{% endif %}
+{% if todo %}<p id="ways-guided"><a class="btn" href="/rules/review?set={{ set_name|urlencode }}{% if f.threat %}&amp;threat={{ f.threat|urlencode }}{% endif %}">Answer one question at a time</a> <span class="muted">{{ todo }} technique{{ 's' if todo != 1 }} of your rules still need{{ 's' if todo == 1 }} an answer. This page has them all in one table.</span></p>{% endif %}
+<p id="ways-sums">Rule set <b>{{ set_name }}</b>: <b>{{ sums.reviewed }}</b> technique{{ 's' if sums.reviewed != 1 }} reviewed; <b>{{ sums.covered }}</b> of {{ sums.applicable }} counted way{{ 's' if sums.applicable != 1 }} {{ 'has' if sums.covered == 1 or sums.applicable == 1 else 'have' }} a rule{% if sums.some %}, {{ sums.some }} more on some machines only{% endif %}.</p>
+<details class="box info" id="ways-note"{% if not sums.reviewed %} open{% endif %}><summary><b>How it works</b></summary><p>Add the rules that detect a way. They are listed as “tool: name”, for example “SIEM: Encoded PowerShell”; type a new rule the same way. A way without a rule is “No rule”. A rule that runs on some of your machine groups only covers the way partly, and a rule with score 0 (logged only, no alert) does not cover it. As soon as you choose something for one way, the technique counts as reviewed. Techniques you do not touch stay “not reviewed”.</p>
+  <details class="small"><summary>When do I leave a way out of the count?</summary><p>Every way counts unless you say otherwise. A way you leave out can no longer show up as a gap, so do it only for these two reasons:</p><p><b>This cannot happen here</b>: for example a cloud way when you have no cloud.</p><p><b>This is a repeat of another way</b>: MITRE’s list describes some ways twice. You pick the way it repeats and see the steps of both side by side. Ask yourself: could a rule detect one and miss the other? If yes, or if you are not sure, keep both. If no, count them as one, and keep the one that covers more. It is offered only when another way of the technique is counted.</p><p>“May be a repeat” is a hint, worked out by a program from the texts. It can be wrong in both directions. Real repeats can differ in their words and in the number of steps.</p></details>
+  <details class="small"><summary>How far can I trust the count?</summary><p>{{ note }}</p><p>It does not change the detection score, and the two can disagree. The score says how good your detection of the technique is, on DeTT&amp;CT’s scale; the count says how many of its known ways have a rule. A high score with few ways covered is a reason to look again.</p></details></details>
+
+<form method="get" action="/rules/ways" class="toolbar" id="ways-filter">
+  {% if sets|length > 1 %}<label class="inline-l">Rule set <select name="set">{% for x in sets %}<option {% if x.name == set_name %}selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>{% else %}<input type="hidden" name="set" value="{{ set_name }}">{% endif %}
+  <label class="inline-l">Show <select name="show">{% for k, label in show_options.items() %}<option value="{{ k }}" {% if k == f.show %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="inline-l">Threat <select name="threat" {% if not threats %}disabled{% endif %}><option value="">{{ '– any –' if threats else '– no assessment or scenario yet –' }}</option>{% for group, items in threats %}<optgroup label="{{ group }}">{% for v, label in items %}<option value="{{ v }}" {% if v == f.threat %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+  <select name="tactic" aria-label="Tactic"><option value="">every tactic</option>{% for t in tactics %}<option value="{{ t.short }}" {% if t.short == f.tactic %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select>
+  <span class="ways-search"><input type="search" name="q" value="{{ f.q }}" placeholder="search technique or way" aria-label="Search techniques and ways"><button class="btn small" type="submit">Show</button></span>
+</form>
+<p class="small muted"><span id="ways-total">{{ total }} technique{{ 's' if total != 1 }}</span>{% if pages > 1 %}, page {{ page }} of {{ pages }}{% endif %}.
+  <a href="/rules/ways.xlsx?{{ query }}" id="ways-xlsx">Download this list as Excel</a> to fill in many at once, then <a href="/rules/upload?set={{ set_name }}" id="ways-upload">upload it</a>.</p>
+
+{% if rows %}
+<form method="post" action="/rules/ways?{{ query }}&amp;page={{ page }}" id="ways-form" data-refused="{{ 'yes' if errors else '' }}">
+<input type="hidden" name="base" value="{{ base }}">
+{% for r in rows %}
+<section class="card way-card" id="w-{{ r.id }}" data-tid="{{ r.id }}" data-groups="{{ r.groups|tojson|forceescape }}">
+  <h2><code>{{ r.id }}</code> {{ r.name }} <span class="badge way-count{{ ' st-done' if r.reviewed }}">{% if r.reviewed %}{{ r.tally }}{% elif r.ways or not has_list %}not reviewed{% else %}MITRE lists no ways{% endif %}</span> <span class="badge manual-b way-after" aria-live="polite" hidden></span></h2>
+  <p class="small muted">{{ r.tactics|join(', ') }}{% if r.no_way %} · <span class="no-way" data-rules="{{ r.no_way|tojson|forceescape }}">Your rules tagged with it, without a way chosen here: <b>{{ r.no_way|join('; ') }}</b>.<span class="js-only"> Press the name of the rule beside each way it detects.</span></span>{% endif %}</p>
+  {% if not r.ways %}<p class="small">{% if has_list %}There is nothing to review here. {% endif %}You can add a way of your own.</p>{% endif %}
+  <p class="box warn way-half"{% if not r.mostly_out %} hidden{% endif %}>More than half of the ways of this technique are left out of the count. Gaps can hide there: check that each one really is a repeat, or really cannot happen.</p>
+  {% if r.ways %}<table class="ways"><thead><tr><th>Way</th><th>Rules that detect it</th></tr></thead><tbody>
+  {% for w in r.ways %}{{ row(r.id, loop.index0, w, r.ways, r.groups) }}{% endfor %}
+  </tbody></table>{% endif %}
+  {% if not r.reviewed and r.ways %}<label class="inline-l small way-reviewed"><input type="checkbox" name="reviewed/{{ r.id }}" value="1"> Reviewed: I have no rule for the ways left empty</label>{% endif %}
+  <details class="small way-add"><summary>Add a way of my own</summary><table class="ways"><tbody>{{ row(r.id, 'new', {'way': '', 'own': True, 'choice': '', 'rules': [], 'steps': []}, [], r.groups) }}</tbody></table></details>
+</section>{% endfor %}
+<div class="sticky-save"><button class="btn" type="submit" id="ways-save">Save this page</button><span class="muted small" id="ways-state">{% if errors %}Not saved. Correct the problem above, then save again.{% else %}No changes yet.{% endif %}</span></div>
+</form>
+{% if pages > 1 %}<p class="list-actions" id="ways-pages">{% if page > 1 %}<a class="btn secondary small" href="/rules/ways?{{ query }}&amp;page={{ page - 1 }}">← Previous page</a>{% endif %}{% if page < pages %} <a class="btn secondary small" href="/rules/ways?{{ query }}&amp;page={{ page + 1 }}">Next page →</a>{% endif %}</p>{% endif %}
+{% elif f.show == 'threat' and not f.threat %}<div class="empty" id="ways-empty"><strong>Pick a threat</strong>{% if threats %}Choose an assessment or a threat scenario above.{% else %}There is no assessment or threat scenario yet. <a href="/assess">Start a threat assessment</a> first.{% endif %}</div>
+{% else %}<div class="empty" id="ways-empty"><strong>No technique matches</strong>Change the filter, or <a href="/rules/ways?set={{ set_name }}&amp;show=all{% if f.q %}&amp;q={{ f.q|urlencode }}{% endif %}">look in all techniques</a>.</div>{% endif %}
+<dialog id="way-ask" class="ask" aria-labelledby="way-ask-q"><p id="way-ask-q"></p>
+  <div class="ask-foot"><button type="button" class="btn secondary" data-ask="no">Keep it as it is</button><button type="button" class="btn" data-ask="yes">Take the rule off and leave the way out</button></div></dialog>
+<dialog id="way-compare" class="ask wide" aria-labelledby="way-compare-q"><h2 id="way-compare-q">Do these two describe the same thing?</h2>
+  <p id="way-compare-ask"><b>Could a rule detect one and miss the other?</b> If yes, or if you are not sure, keep both. If no, count them as one. Keep the one that covers more.</p>
+  <div class="compare"><section><h3>Not counted</h3><p><b data-cmp="name"></b></p><div data-cmp="mine"></div></section>
+  <section><h3><label for="way-compare-pick">Counted</label></h3><p><select id="way-compare-pick"></select></p><div data-cmp="other"></div></section></div>
+  <p class="small" data-cmp="rules" hidden><label class="inline-l"><input type="checkbox" checked> <span></span></label></p>
+  <p class="small js-only"><button type="button" class="link" data-cmp-swap>Swap the two</button></p>
+  <div class="ask-foot"><button type="button" class="btn secondary" data-cmp-no>Keep both</button><button type="button" class="btn" data-cmp-yes disabled>The same: count them as one</button></div></dialog>
+{% endblock %}
+{% block scripts %}<script type="application/json" id="my-rules-data">{{ rules_json|safe }}</script>
+<script type="application/json" id="tools-data">{{ tools_json|safe }}</script>
+<script src="{{ static_url('ways.js') }}"></script>{% endblock %}

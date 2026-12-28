@@ -7,6 +7,7 @@ import re
 
 from kashif import main
 from kashif.engine.attack import attack
+from kashif.services import datasources as dsf
 from kashif.services import myrules as mr
 from kashif.services import overview, suggest
 from kashif.services import report as rpt
@@ -23,7 +24,8 @@ def text(r):
 
 def empty_set(client, name='zero'):
     """A log-source set with no quality scores (like email-coverage-example / testing1)."""
-    client.post('/datasources/new', data={'name': name, 'sys-0-name': 'ws', 'ds': ['Process Creation']})
+    doc = dsf.build(name, ['Process Creation'], [{'name': 'ws', 'platforms': []}])
+    client.post('/datasources/upload', files={'file': (f'{name}.yaml', dsf.dump(doc).encode())})
 
 
 def test_c_setup_checklist_then_status_bar(client, data_dir):

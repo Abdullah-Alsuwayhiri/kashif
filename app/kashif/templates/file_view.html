@@ -4,6 +4,7 @@
 <p class="crumbs"><a href="/">Home</a> / <a href="{{ back }}">{{ run.id if run else back }}</a> / {{ rel }}</p>
 <h1 class="fv-title"><code>{{ rel }}</code></h1>
 <p class="actions"><span class="muted small">{{ size }} bytes · read-only</span> <a class="btn secondary small" href="{{ download }}">Download</a> <a href="{{ back }}">← back</a></p>
+{% if exact %}<p class="small" id="per-day">The download holds one score per day, so the score editor reads it right; this page shows the full history. The exact file this run used: <a href="{{ exact }}">open</a>.</p>{% elif stored_scores %}<p class="small" id="per-day">This page shows the full history of every score. The download holds one score per day (the last one).</p>{% endif %}
 {% if cut %}<div class="box warn">Large file: only the first 2 MB are shown. Download it for the full file.</div>{% endif %}
 {% if code is none %}<div class="box warn">Binary file: download it to open.</div>
 {% else %}<pre class="code" id="file-code"><code>{{ code|safe }}</code></pre>{% endif %}

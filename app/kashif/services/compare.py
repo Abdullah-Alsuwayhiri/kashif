@@ -4,9 +4,30 @@ import json
 import os
 from typing import TYPE_CHECKING, Any
 
+from . import ways as wy
+
 if TYPE_CHECKING:
     from ..engine.attack import Attack
     from ..engine.runs import Run
+
+
+WAYS_ROWS = (
+    ('reviewed', 'techniques with reviewed ways'),
+    ('covered', 'ways with a rule'),
+    ('applicable', 'counted ways'),
+    ('partly', 'partly covered techniques'),
+)
+
+
+def _n(res: dict, key: str) -> object:
+    """A total; a percentage without anything to count is “–”."""
+    v = res['totals'][key]
+    return '–' if v is None else v
+
+
+def _ways(technique: dict) -> str:
+    w = technique.get('ways')
+    return f'{w["covered"]} of {w["applicable"]}: {w["text"]}' if w else 'not reviewed'
 
 
 def _load(run: 'Run', name: str) -> Any:
@@ -89,7 +110,11 @@ def compare(ra: 'Run', rb: 'Run', att: 'Attack | None' = None) -> dict:
             'visible_not_detected',
             'overrides',
         ):
-            out['totals'].append({'what': k.replace('_', ' '), 'a': aa['totals'][k], 'b': ab['totals'][k]})
+            out['totals'].append({'what': k.replace('_', ' '), 'a': _n(aa, k), 'b': _n(ab, k)})
+        wa, wb = aa.get('ways') or {}, ab.get('ways') or {}
+        if wa.get('reviewed') or wb.get('reviewed'):  # runs from before the ways: '–'
+            for k, what in WAYS_ROWS:
+                out['totals'].append({'what': what, 'a': wa.get(k, '–'), 'b': wb.get(k, '–')})
         ta = {t['id']: t for t in aa['techniques']}
         tb = {t['id']: t for t in ab['techniques']}
         for tid in sorted(set(ta) | set(tb)):
@@ -99,6 +124,8 @@ def compare(ra: 'Run', rb: 'Run', att: 'Attack | None' = None) -> dict:
                 for k in ('groups', 'visibility', 'detection')
                 if x.get(k, '–') != y.get(k, '–')
             ]
+            if wy.comparable(x.get('ways')) != wy.comparable(y.get('ways')):
+                cols.append(('ways', _ways(x), _ways(y)))
             if cols:
                 out['rows'].append({'id': tid, 'name': (x or y).get('name', ''), 'cols': cols})
     return out

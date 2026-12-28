@@ -13,6 +13,7 @@
   </form>
   {% endif %}
 </div>
+{% include "_core_problems.html" %}
 {% if request.query_params.get('removed') %}<div class="box ok" role="status">Sample data removed: {{ request.query_params.get('removed') }}.</div>{% endif %}
 {% if request.query_params.get('discarded') %}<div class="box ok" role="status">Draft discarded: {{ request.query_params.get('discarded') }}.</div>{% endif %}
 {% if sample %}
@@ -26,7 +27,7 @@
   <h2>Set up your environment first</h2>
   <ol class="checklist">
     <li class="{{ 'todo' }}"><span class="ck">1</span><div><b>Add your log sources</b> <span class="badge manual-b">required</span>
-      <div class="small">Every analysis starts from which logs you collect and how good they are.
+      <div class="small">Every analysis starts from which logs you collect, and on which machines.
       {% if env.empty_sets %}You have {{ env.empty_sets|length }} set{{ 's' if env.empty_sets|length != 1 }} ({{ env.empty_sets|join(', ') }}) without quality scores yet – results would be empty.{% endif %}</div></div>
       {% if env.empty_sets %}<a class="btn" href="/datasources/{{ env.empty_sets[0] }}?then=/">Fill in {{ env.empty_sets[0] }}</a>{% else %}<a class="btn" href="/datasources">Add log sources</a>{% endif %}</li>
     <li class="{{ 'done' if env.rules else 'todo' }}"><span class="ck">{{ '✓' if env.rules else '2' }}</span><div><b>Add your detection rules</b> <span class="badge">optional</span>
@@ -53,7 +54,7 @@
      state=('Needs log sources first' if setup else ''), id='goal-coverage') }}
 </div>
 {% if not setup %}<div class="choices setup-goals">
-  {{ g.choice('/datasources', 'logs', 'Set up my log sources', 'Which logs you collect (email, proxy, EDR …) and how good they are.',
+  {{ g.choice('/datasources', 'logs', 'Set up my log sources', 'Which logs you collect (email, proxy, EDR …), and on which machines.',
      state=(env.sets ~ ' set' ~ ('s' if env.sets != 1 else '') ~ ', ' ~ env.ready ~ ' ready') if env.sets else 'Required – none of your own yet', id='goal-logs', go='Open') }}
   {{ g.choice('/rules', 'rules', 'Add my detection rules', 'Your SIEM and EDR rules and the attack techniques each one detects.',
      state=(env.rules ~ ' rule' ~ ('s' if env.rules != 1 else '')) if env.rules else 'Optional – none of your own yet', id='goal-rules', go='Open') }}

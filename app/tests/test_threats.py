@@ -1,4 +1,4 @@
-"""D1: threat scenarios – ATT&CK 16.1 groups/campaigns, import, builder (DeTT&CT group-administration files)."""
+"""Threat scenarios – ATT&CK 18.1 groups/campaigns, import, builder (DeTT&CT group-administration files)."""
 
 import html
 import json
@@ -31,7 +31,7 @@ def dettect_group_layer(path):
                 '-g',
                 path,
                 '--local-stix-path',
-                f'{CORE}/attack/stix-16.1',
+                f'{CORE}/attack/stix-18.1',
                 '-of',
                 'g',
             ],
@@ -47,14 +47,14 @@ def dettect_group_layer(path):
 
 def test_attack_catalogue_16_1():
     att = attack(CORE)
-    assert att.version == '16.1'
+    assert att.version == '18.1'
     assert [t['name'] for t in att.tactics][:3] == ['Reconnaissance', 'Resource Development', 'Initial Access']
     oil = att.groups['G0049']
     assert oil['name'] == 'OilRig' and 'APT34' in oil['aliases'] and 'T1566.001' in oil['techniques']
     assert att.search('apt34')[0]['id'] == 'G0049'
     assert att.search('G0092')[0]['name'] == 'TA505'
     assert att.campaigns and all(c['id'].startswith('C') for c in att.campaigns.values())
-    assert 'T1086' not in att.techniques  # revoked in 16.1 (PowerShell moved to T1059.001)
+    assert 'T1086' not in att.techniques  # revoked in 18.1 (PowerShell moved to T1059.001)
 
 
 def test_threat_page_lists_attack_groups_searchable(client):
@@ -83,11 +83,11 @@ def test_import_errors_in_plain_words(client, data_dir):
         (b'version: 1.2\nfile_type: technique-administration\ntechniques: []\n', 'This is not a group file'),
         (
             b'version: 1\nfile_type: group-administration\ngroups:\n- group_name: X\n  technique_id: [T9999]\n',
-            'T9999 is not an active technique in ATT&CK 16.1',
+            'T9999 does not exist in ATT&CK 18.1',
         ),
         (
             b'version: 1\nfile_type: group-administration\ngroups:\n- group_name: X\n  technique_id: [T1086]\n',
-            'T1086 is not an active technique in ATT&CK 16.1 (unknown, revoked or deprecated)',
+            'T1086 was replaced by T1059.001 (PowerShell).',
         ),
         (
             b'version: 1\nfile_type: group-administration\ngroups:\n- group_name: X\n  technique_id: [phishing]\n',

@@ -1,10 +1,10 @@
 """CORE data: manifest verification and the official data-source names.
 
-Names come only from DeTT&CT v2.0.0 files copied into CORE:
+Names come only from DeTT&CT v2.2.0 files copied into CORE:
   - dettect/editor_data_sources.json  key 'ATT&CK-Enterprise' (106 ATT&CK data components)
   - dettect/data_source_platforms.json keys 'ATT&CK-Enterprise' and 'DeTT&CT-Enterprise' (platform per name,
     and the 4 DeTT&CT data sources)
-Help text (parent data source, description) comes from ATT&CK STIX 16.1 in CORE.
+Help text (parent data source, description) comes from ATT&CK STIX 18.1 in CORE.
 """
 
 import functools
@@ -13,6 +13,7 @@ import json
 import os
 
 from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 DETTECT_SUFFIX = ' [DeTT&CT data source]'
 # Official DeTT&CT descriptions are not in a data file; we only show the name and its platforms for these.
@@ -26,19 +27,36 @@ def _sha256(path: str) -> str:
     return h.hexdigest()
 
 
+class DamagedError(ValueError):
+    """The list of the reference data cannot be read."""
+
+
 def load_manifest(core: str) -> dict:
-    """The CORE manifest.yaml as a dict."""
-    with open(os.path.join(core, 'manifest.yaml')) as f:
-        return YAML(typ='safe').load(f)
+    """The CORE manifest.yaml as a dict. DamagedError when it is not what Kashif wrote."""
+    try:
+        with open(os.path.join(core, 'manifest.yaml'), encoding='utf-8') as f:
+            m = YAML(typ='safe').load(f)
+        for src in m['sources']:
+            for x in src['files']:
+                if not isinstance(x['path'], str) or not isinstance(x['sha256'], str):
+                    raise TypeError(x)
+    except FileNotFoundError:
+        raise
+    except (OSError, YAMLError, ValueError, TypeError, KeyError, RecursionError) as e:
+        raise DamagedError('damaged file: manifest.yaml (the list of the reference data) cannot be read') from e
+    return m
 
 
-def verify_core(core: str, deep_sigma: bool = False) -> list[str]:
-    """Check every manifest file exists with the recorded sha256. Returns list of problems (empty = OK)."""
+def verify_core(core: str, deep: bool = False) -> list[str]:
+    """Check every manifest file exists with the recorded sha256. Returns list of problems (empty = OK).
+    deep = also every single file of the rule sources (their FILES.sha256 lists)."""
     problems = []
     try:
         m = load_manifest(core)
     except FileNotFoundError:
         return ['CORE manifest.yaml is missing: run scripts/collect_core.py']
+    except DamagedError as e:
+        return [str(e)]
     for src in m['sources']:
         for f in src['files']:
             p = os.path.join(core, f['path'])
@@ -46,14 +64,15 @@ def verify_core(core: str, deep_sigma: bool = False) -> list[str]:
                 problems.append(f"missing file: {f['path']}")
             elif _sha256(p) != f['sha256']:
                 problems.append(f"changed file (sha256 differs): {f['path']}")
-    if deep_sigma:
-        sig = os.path.join(core, 'sigma')
-        with open(os.path.join(sig, 'FILES.sha256')) as fh:
+    lists = [f['path'] for src in m['sources'] for f in src['files'] if f['path'].endswith('/FILES.sha256')]
+    for rel_list in lists if deep else []:
+        root = os.path.join(core, os.path.dirname(rel_list))
+        with open(os.path.join(core, rel_list)) as fh:
             for line in fh:
                 digest, rel = line.rstrip('\n').split('  ', 1)
-                p = os.path.join(sig, rel)
+                p = os.path.join(root, rel)
                 if not os.path.exists(p) or _sha256(p) != digest:
-                    problems.append(f'sigma file missing or changed: {rel}')
+                    problems.append(f'{os.path.basename(root)} file missing or changed: {rel}')
     return problems
 
 
@@ -95,15 +114,25 @@ class Catalogue:
             }
 
     def _stix_help(self) -> dict[str, tuple[str, str]]:
-        p = os.path.join(self.core, 'attack', 'stix-16.1', 'enterprise-attack', 'enterprise-attack.json')
+        """{data component: (group name, description)} from ATT&CK STIX.
+        Up to ATT&CK 17 every component named its data source ("Process Creation" -> "Process"). ATT&CK 18
+        deprecated the data sources and dropped that link, but still publishes their names; a component is
+        grouped under the data source whose name its own name starts with. The few that start with none
+        ("Active DNS", "OS API Execution", ...) get no group. This only orders the pick lists."""
+        p = os.path.join(self.core, 'attack', 'stix-18.1', 'enterprise-attack', 'enterprise-attack.json')
         with open(p) as f:
             objs = json.load(f)['objects']
         live = [o for o in objs if not o.get('revoked') and not o.get('x_mitre_deprecated')]
-        sources = {o['id']: o['name'] for o in live if o['type'] == 'x-mitre-data-source'}
+        sources = {o['id']: o['name'] for o in objs if o['type'] == 'x-mitre-data-source'}
+        by_length = sorted(set(sources.values()), key=len, reverse=True)
         out = {}
         for o in live:
             if o['type'] == 'x-mitre-data-component':
-                out[o['name']] = (sources.get(o.get('x_mitre_data_source_ref'), ''), o.get('description', ''))
+                name = o['name']
+                parent = sources.get(o.get('x_mitre_data_source_ref'), '') or next(
+                    (s for s in by_length if name == s or name.startswith(s + ' ')), ''
+                )
+                out[name] = (parent, o.get('description', ''))
         return out
 
     @property
@@ -185,7 +214,7 @@ def _xlsx_sheets(path: str) -> dict[str, list[dict[str, str]]]:
 
 @functools.lru_cache(maxsize=4)
 def quality_table(core: str) -> dict[str, dict]:
-    """Official DeTT&CT 2.0.0 data-quality texts (scoring_table.xlsx in CORE).
+    """Official DeTT&CT 2.2.0 data-quality texts (scoring_table.xlsx in CORE).
 
     {dimension key: {'title', 'description', 'questions', 'example',
                      'scores': [{'value': 0..5, 'name': 'None', 'text': '...' or ''}]}}

@@ -10,6 +10,7 @@ import pytest
 from kashif.engine import dettect
 from kashif.services import datasources as dsf
 from kashif.storage.store import DISPLAY_TZ
+from tests.conftest import DETTECT
 from tests.formparse import as_dict, form_fields, set_field, set_multi
 
 N = 'cov'
@@ -74,14 +75,14 @@ def test_create_with_two_systems(client, data_dir):
         {'applicable_to': 'mail-servers', 'platform': ['Linux']},
     ]
     assert all(det['applicable_to'] == ['all'] for ds in d['data_sources'] for det in ds['data_source'])
-    assert dettect.health_datasources('/opt/DeTTECT', str(data_dir / 'datasources' / f'{N}.yaml')).ok
+    assert dettect.health_datasources(DETTECT, str(data_dir / 'datasources' / f'{N}.yaml')).ok
 
 
 def test_create_needs_a_named_system(client, data_dir):
     r = client.post('/datasources/new', data={'name': 'x1', 'ds': SEL}, follow_redirects=False)
-    assert r.status_code == 422 and 'Add at least one system' in text(r)
+    assert r.status_code == 422 and 'Add at least one machine group' in text(r)
     r = client.post('/datasources/new', data={'name': 'x1', 'sys-0-name': 'A', 'sys-1-name': 'a', 'ds': SEL})
-    assert r.status_code == 422 and "System name 'a' is used twice" in text(r)
+    assert r.status_code == 422 and "Machine group 'a' is there twice" in text(r)
     assert not (data_dir / 'datasources' / 'x1.yaml').exists()
 
 
@@ -108,7 +109,7 @@ def test_add_rename_and_set_platforms(client, data_dir):
     assert d['systems'][1]['platform'] == ['Linux', 'macOS']
     assert details(d, 'Process Creation')[0]['applicable_to'] == ['office-workstations']
     saved = text(client.get(r.headers['location']))
-    assert "system 'workstations' renamed to 'office-workstations'" in saved
+    assert "machine group 'workstations' renamed to 'office-workstations'" in saved
 
 
 def test_remove_system_in_use_is_blocked_unused_is_allowed(client, data_dir):
@@ -120,7 +121,7 @@ def test_remove_system_in_use_is_blocked_unused_is_allowed(client, data_dir):
     f = form_fields(page(client), 'systems-form') + [('sys-1-remove', 'yes')]
     r = post_systems(client, f)
     assert r.status_code == 422
-    assert "System 'mail-servers' is still used by: Process Creation" in text(r)
+    assert "Machine group 'mail-servers' is still used by: Process Creation" in text(r)
     assert (data_dir / 'datasources' / f'{N}.yaml').read_bytes() == before
     f = form_fields(page(client), 'systems-form') + [('sys-0-remove', 'yes')]  # workstations: unused
     assert post_systems(client, f).status_code == 303
@@ -133,7 +134,7 @@ def test_system_rules(client):
     r = post_systems(client, set_field(f, 'sys-0-name', 'ALL'))
     assert r.status_code == 422 and "cannot be called 'all'" in text(r)
     r = post_systems(client, set_field(f, 'sys-0-name', 'Mail-Servers'))
-    assert r.status_code == 422 and 'used twice' in text(r)
+    assert r.status_code == 422 and 'is there twice' in text(r)
 
 
 # ---- 1c/1d: entries ------------------------------------------------------------------
@@ -205,9 +206,9 @@ def test_remove_entry_and_add_data_source(client, data_dir):
 @pytest.mark.parametrize(
     'values,message',
     [
-        (['all', 'workstations'], "'all' cannot be combined with other systems"),
-        ([], 'an entry applies to no system'),
-        (['ghost'], "system 'ghost' is not in this file's systems list"),
+        (['all', 'workstations'], "'all' cannot be combined with other machine groups"),
+        ([], 'an entry has no machine group'),
+        (['ghost'], "machine group 'ghost' is not in this file's list"),
     ],
 )
 def test_applicable_to_rules(client, data_dir, values, message):
@@ -228,7 +229,7 @@ def test_same_system_in_two_entries_is_refused(client):
     f += [('e-77-ds', 'Process Creation'), ('e-77-src', ''), ('e-77-applicable_to', 'Workstations')]
     f += [(f'e-77-dq_{d}', '0') for d in dsf.DQ_DIMENSIONS]
     r = post_entries(client, f)
-    assert r.status_code == 422 and "system 'Workstations' is in two entries" in text(r)
+    assert r.status_code == 422 and "machine group 'Workstations' is in two entries" in text(r)
 
 
 @pytest.mark.parametrize(
@@ -257,8 +258,11 @@ def test_enabled_must_match_scores(client):
     create(client)
     f = form_fields(page(client), 'entries-form')
     k = entry_index(f, 'Email [DeTT&CT data source]')
+    for d in dsf.DQ_DIMENSIONS:
+        f = set_field(f, f'e-{k}-dq_{d}', '0')
     r = post_entries(client, set_field(f, f'e-{k}-enabled', 'yes'))
     assert r.status_code == 422 and "'enabled' is on but every data-quality score is 0" in text(r)
+    f = [(name, v) for name, v in f if name != f'e-{k}-enabled']
     r = post_entries(client, set_field(f, f'e-{k}-dq_timeliness', '3'))
     assert r.status_code == 422 and "'enabled' is off but some data-quality scores are above 0" in text(r)
 
@@ -268,8 +272,8 @@ def test_platform_warning_keeps_data(client, data_dir):
     create(client)
     t = text(client.get(f'/datasources/{N}'))
     assert (
-        "'Active Directory Credential Request' is not a data source of the platform(s) of system "
-        "'mail-servers' (Linux). It is kept, but DeTT&CT will not count it for that system."
+        "'Active Directory Credential Request' is not a data source of the platform(s) of machine group "
+        "'mail-servers' (Linux). It is kept, but DeTT&CT will not count it for that group."
     ) in t
     assert 'Active Directory Credential Request' in [x['data_source_name'] for x in doc(data_dir)['data_sources']]
     # saving something else does not drop it either
@@ -290,9 +294,7 @@ def test_all_entry_blocks_other_entries(client, data_dir):
     f += [(f'e-60-dq_{d}', '0') for d in dsf.DQ_DIMENSIONS]
     r = post_entries(client, f)
     assert r.status_code == 422
-    assert "'Process Creation': one entry applies to 'all', so this data source can have only that one entry." in text(
-        r
-    )
+    assert "'Process Creation': one entry is for 'all', so this data source can have only that one entry." in text(r)
     assert (data_dir / 'datasources' / f'{N}.yaml').read_bytes() == before
 
 

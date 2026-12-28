@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set wide = True %}
 {% set attack_ids = True %}
+{% import "_macros.html" as m %}
 {% block title %}Assessment – {{ meta.title }}{% endblock %}
 {% block body %}
 <p class="crumbs"><a href="/">Home</a> / <a href="/assess">assessment</a> / {{ run.id }}</p>
@@ -8,14 +9,18 @@
 {% set t = res.totals %}
 <div class="kpis">
   <div class="kpi"><span class="kpi-n">{{ t.techniques }}</span><span class="kpi-l">techniques in the threat<br>({{ t.groups }} group{{ 's' if t.groups != 1 }})</span></div>
-  <div class="kpi"><span class="kpi-n">{{ t.visibility_pct }}%</span><span class="kpi-l">average visibility<br>({{ t.no_visibility }} with none{% if t.overrides %}, {{ t.overrides }} manual{% endif %})</span></div>
-  <div class="kpi"><span class="kpi-n">{{ t.detection_pct }}%</span><span class="kpi-l">average detection<br>({{ t.no_detection }} with no detection)</span></div>
+  <div class="kpi"><span class="kpi-n">{{ t.visibility_pct|pct }}</span><span class="kpi-l">average visibility<br>({{ t.no_visibility }} with none{% if t.overrides %}, {{ t.overrides }} manual{% endif %})</span></div>
+  <div class="kpi"><span class="kpi-n">{{ t.detection_pct|pct }}</span><span class="kpi-l">average detection, -1 counts as 0<br>({{ t.no_detection }} with no detection{% if t.some_machines %}, {{ t.some_machines }} with a rule for some machines only{% endif %})</span></div>
   <div class="kpi"><span class="kpi-n">{{ t.visible_not_detected }}</span><span class="kpi-l">visible but not detected<br>(quick wins for new rules)</span></div>
 </div>
+{{ m.starting(logs_state(run)) }}
+{{ m.no_logs(res) }}
 {% include "_outside.html" %}
+{{ m.left_out(res) }}
+{% if res.ways and res.ways.reviewed %}<p id="ways-summary">Ways: <b>{{ res.ways.covered }} of {{ res.ways.applicable }}</b> {{ 'counted' if res.ways.not_counted is defined else 'applicable' }} ways have a rule{% if res.ways.some %}, {{ res.ways.some }} more on some machines only{% endif %} ({{ m.ways_of(res.ways, t.techniques) }}). A guide beside the detection score, not part of it.</p>{% endif %}
 <p class="actions"><a class="btn" href="/reports/new?run={{ run.id }}" id="make-report">Make report from this run →</a>
   <a class="btn secondary" href="/sigma?run={{ run.id }}" id="sigma-link">Sigma suggestions</a>
-  <span class="muted small">Averages: visibility score / 4 and detection score / 5 over the threat's techniques; detection -1 counts as 0.</span></p>
+  <span class="muted small">The averages are Kashif's: DeTT&amp;CT's visibility score / 4 and detection score / 5 over the threat's techniques; detection -1 counts as 0.</span></p>
 
 {% for key, label in [('threat', 'Threat profile'), ('visibility', 'Visibility'), ('detection', 'Detection')] %}
 <section class="matrix-sec" id="m-{{ key }}">
@@ -27,12 +32,13 @@
 {% endfor %}
 
 <h2>Per technique</h2>
-<div class="entries-wrap"><table id="tech-table"><thead><tr><th>Technique</th><th>Tactic</th><th class="num">Groups</th><th>Visibility</th><th>Detection</th><th>Based on</th><th>Data sources missing</th></tr></thead><tbody>
-{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td><td class="small">{{ x.tactic }}</td><td class="num">{{ x.groups }}</td>
+<div class="entries-wrap"><table id="tech-table"><thead><tr><th>Technique</th><th>Tactic</th>{% if not one_group %}<th class="num">Groups</th>{% endif %}<th>Visibility</th><th>Detection</th><th>Based on</th><th>Data sources missing</th></tr></thead><tbody>
+{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td><td class="small">{{ (x.tactics or [x.tactic])|join(', ') }}</td>{% if not one_group %}<td class="num">{{ x.groups }}</td>{% endif %}
 <td>{{ x.visibility }} {{ vis_scale|selectattr('value', 'equalto', x.visibility)|map(attribute='name')|first }}
+  {{ m.per_group(x.visibility_groups) }}{% if x.no_machines %}<div class="small muted">not counted: for {{ x.platforms|join(', ') }}</div>{% endif %}
   {% if x.override %}<div class="small manual-note">manual (auto {{ x.auto if x.auto is not none else '–' }}): {{ x.override_reason }}</div>{% elif x.auto is not none %}<div class="small muted">auto</div>{% endif %}</td>
-<td>{{ x.detection }} {{ det_scale|selectattr('value', 'equalto', x.detection)|map(attribute='name')|first }}</td>
-<td class="small">{{ x.basis|join('; ') }}{% if x.det_comment %}<div class="muted">{{ x.det_comment }}</div>{% endif %}</td>
+<td>{{ x.detection }} {{ det_scale|selectattr('value', 'equalto', x.detection)|map(attribute='name')|first }}{{ m.ways_badge(x.ways) }}{{ m.det_detail(x) }}</td>
+<td class="small">{{ x.basis|join('; ') }}{% if x.det_comment %}<div class="muted">{{ x.det_comment }}</div>{% endif %}{{ m.ways(x.ways, 'none' if x.no_ways else res.ways and res.ways.reviewed) }}</td>
 <td class="small">{{ x.missing|join(', ') or '–' }}</td></tr>{% endfor %}
 </tbody></table></div>
 

@@ -2,14 +2,18 @@
 
 import contextlib
 import datetime as dt
+import functools
 import hashlib
 import json
 import os
 import re
+from collections.abc import Callable
+from typing import Annotated, Any
 from urllib.parse import quote
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Query, Request
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from starlette.responses import Response
 
 from .. import edition as ed
@@ -18,12 +22,15 @@ from ..engine import runs as runsmod
 from ..engine.attack import attack
 from ..engine.core import Catalogue, catalogue
 from ..services import assessment as asm
+from ..services import cti, guide, hints, numbers, rulesets
 from ..services import datasources as dsf
-from ..services import myrules as mr
+from ..services import ways as wy
+from ..storage import items
+from ..storage.items import TECH_NAME
+from ..storage.repo import data_lock
 from ..storage.store import DISPLAY_TZ, Store
 
 PKG_DIR = os.path.dirname(os.path.dirname(__file__))
-MAX_UPLOAD = 5 * 1024 * 1024
 SAMPLES_DIR = os.environ.get('KASHIF_SAMPLES', '/srv/samples')
 BACKGROUND_RUNS = True  # tests set False to run analyses in the request
 
@@ -51,6 +58,28 @@ def ds_display(name: str | list | tuple) -> str | list:
     return str(name).replace(' [DeTT&CT data source]', '').replace(' (DeTT&CT)', '')
 
 
+# in a sentence: a path, a registry key, a program, a switch, a function: what a person types or reads in a log
+_CODE = re.compile(
+    r"""(?:[A-Za-z]:|\\{1,2}[\w<>$-]+|HK(?:LM|CU|EY_\w+)|%\w+%|[A-Z][A-Za-z]+Cache)
+        (?:\\+(?:Windows\ NT|Program\ Files(?:\ \(x86\))?|Start\ Menu|[^\s\\,;)"'”’]+))+  # paths, keys
+    | \b[\w.-]+\.(?:exe|dll|ps1|bat|cmd|vbs|js|hta|dmp|docx?|docm|xlsm|sh|plist|conf|log|txt|lnk|sys|msi|so|dylib|py)\b
+    | (?<![\w/])(?:/[A-Za-z][a-z]{1,14}|/[A-Z](?=\s)|--?[A-Za-z][A-Za-z-]{2,24})(?![\w/-])  # switches: /Create, -EncodedCommand
+    | \b(?:schtasks|powershell|rundll32|regsvr32|certutil|wmic|cmd|sc|net|reg|whoami|nltest|psexec)\b(?=\s+/)
+    | \b[a-z_]+\.[a-z_]+(?:\.[a-z_]+)*(?=\s*(?:=|!=|includes|contains|set|points|matches))  # fields: process.command_line
+    | \b[A-Z][a-z]+(?:[A-Z][a-z]+)*-[A-Z]\w+ | \b[A-Z][a-z]+(?:[A-Z][a-z0-9]+){1,}W?\b(?=\()""",
+    re.VERBOSE,
+)
+
+
+def code_text(text: object) -> Markup:
+    """MITRE's words with paths, programs, commands and registry keys in the code font; everything is escaped."""
+    text, out, at = str(text).replace('\u2011', '-'), Markup(''), 0
+    for m in _CODE.finditer(text):
+        out += Markup('{}<code>{}</code>').format(text[at : m.start()], m.group(0))
+        at = m.end()
+    return out + text[at:]
+
+
 def static_url(name: str) -> str:
     """/static/<name>?v=<content hash>: a changed file gets a new URL, so no browser keeps an old copy."""
     try:
@@ -63,8 +92,60 @@ def static_url(name: str) -> str:
 
 templates.env.filters['plain'] = plain_value
 templates.env.filters['ds'] = ds_display
+templates.env.filters['hyphens'] = lambda text: str(text).replace('\u2011', '-')  # the page font has no such sign
+templates.env.globals['guide_of'] = guide.of
+templates.env.globals['score_help'] = guide.SCORES.get
+templates.env.globals['broken'] = lambda folder: Store(S(), folder).broken()
+templates.env.filters['together'] = lambda scores: numbers.dettect_score(scores, -1)
+templates.env.filters['brief'] = hints.brief
+templates.env.filters['marked'] = hints.marked
+templates.env.filters['code'] = code_text
 templates.env.globals['static_url'] = static_url
 templates.env.globals['outside_note'] = asm.OUTSIDE_NOTE
+
+
+def logs_state(run: runsmod.Run) -> tuple[int, int, int]:
+    """(log sources the visibility of a run rests on, how many of them nobody had reviewed), from the run's own files. An assessment
+    rests on the log sources that see its techniques, a coverage run on all of its file; (0, 0) when the run has no such file."""
+    name = next((i['name'] for i in run.meta().get('inputs') or [] if i['source'].startswith('datasources/')), '')
+    path = os.path.join(run.dir, 'inputs', name)
+    if not name or not os.path.exists(path):
+        return 0, 0, 0
+    used = None
+    if os.path.exists(os.path.join(run.dir, 'output', 'assessment.json')):
+        used = {a for x in asm.load_result(run.dir, S().core)['techniques'] for a in x['available']}
+    with open(path) as f:
+        return dsf.review_state(f.read(), used)
+
+
+def by_old_loader(run_id: str) -> bool:
+    """Was this run made by a version of Kashif that could show the visibility of network techniques one too low?"""
+    try:
+        return runsmod.before_loader(runsmod.Run(S(), run_id or '-').meta())
+    except FileNotFoundError:
+        return False
+
+
+def file_state(name: str, used: set[str] | None = None) -> tuple[int, int, int]:
+    """The same for a log-source file as it is now."""
+    return dsf.review_state(store().read(name), used) if name and store().exists(name) else (0, 0, 0)
+
+
+templates.env.globals['logs_state'] = logs_state
+templates.env.globals['file_state'] = file_state
+templates.env.globals['by_old_loader'] = by_old_loader
+templates.env.globals['NO_QUALITY'] = (
+    'Data quality is not part of this number.'  # under DeTT&CT's own text of a visibility score
+)
+templates.env.globals['ways_tally'] = wy.tally
+templates.env.globals['ways_lines'] = wy.lines
+templates.env.globals['only_on'] = wy.only_on
+templates.env.filters['mark_ids'] = lambda text, ids: Markup(cti.mark(text, ids))  # it escapes the text
+templates.env.globals['share'] = numbers.share
+templates.env.filters['pct'] = numbers.show
+templates.env.globals['groups_text'] = asm.groups_text
+templates.env.globals['limited_text'] = asm.limited_text
+templates.env.globals['left_out_text'] = asm.left_out_text
 
 
 def local_today() -> dt.date:
@@ -75,6 +156,18 @@ def local_today() -> dt.date:
 def S() -> Settings:
     """Current settings (from the environment)."""
     return load_settings()
+
+
+def one_change(fn: Callable) -> Callable:
+    """For a page function that looks at a file and saves it: all of it is one change of the data folder (storage/repo.py).
+    Not for functions that run DeTT&CT (seconds) or that are async (another request would get in on the same thread)."""
+
+    @functools.wraps(fn)
+    def inner(*args: Any, **kw: Any) -> Any:
+        with data_lock(S()):
+            return fn(*args, **kw)
+
+    return inner
 
 
 def store() -> Store:
@@ -98,7 +191,7 @@ def rstore() -> Store:
 
 
 def rulestore() -> Store:
-    """The detection-rules list."""
+    """The rule sets."""
     return Store(S(), 'rules')
 
 
@@ -107,19 +200,55 @@ def cat() -> Catalogue:
     return catalogue(S().core)
 
 
-def my_rules() -> list[dict]:
-    """The user's detection rules (empty when none saved)."""
-    rs = rulestore()
-    return mr.load(rs.read(mr.FILE)).get('rules') or [] if rs.exists(mr.FILE) else []
+def my_rules(name: str = rulesets.FIRST) -> list[dict]:
+    """The rules of one rule set (empty when none saved)."""
+    return rulesets.read(S(), name)
 
 
-def save_rules(rules: list[dict], message: str) -> str:
-    """Save the rules list as a new version; returns the version."""
+def save_rules(rules: list[dict], message: str, name: str = rulesets.FIRST, **kw: Any) -> str | None:
+    """Save a rule set as a new version; returns the version. kw: ways, renamed, answered, asked (rulesets.save)."""
+    return rulesets.save(S(), rules, message, name, **kw)
+
+
+# Pages about rules work on one rule set, named in the address (?set=edr); without it, on the default one.
+SetName = Annotated[str, Query(alias='set')]
+
+
+def known_set(name: str) -> str:
+    """The rule set of a request (404 when it does not exist; the first set may still be empty)."""
+    if not name:
+        return rulesets.default(S())
+    if not items.exists(S(), 'rules', name):
+        name = items.resolve(S(), 'rules', name) or name  # renamed: old links open the new name
+    if not items.exists(S(), 'rules', name) and name not in (rulesets.default(S()), rulesets.FIRST):
+        raise HTTPException(404, 'Unknown rule set')
+    return name
+
+
+NEW_SET = '+new'  # the choice "New rule set" of the upload page; no set can have this name
+NewSet = Annotated[
+    str, Query(alias='new')
+]  # an upload into a set that does not exist yet (?new=edr): it is made with the first save
+
+
+def target_set(name: str, new: str) -> str:
+    """The rule set an upload goes into: a new one, or one that is there."""
+    if not new:
+        return known_set(name)
+    if problem := rulesets.name_error(S(), new):
+        raise HTTPException(409, f'The new rule set cannot be made. {problem}')
+    return new
+
+
+def base_of(name: str) -> str:
+    """The version of a rule set a page was made from ('' = no such set yet)."""
     rs = rulestore()
-    text = mr.dump({'rules': rules})
-    if rs.exists(mr.FILE):
-        return rs.save_version(mr.FILE, text, message)
-    return rs.create(mr.FILE, text, message)
+    return rs.head(name) if rs.exists(name) else ''
+
+
+def all_rules() -> list[dict]:
+    """The rules of every set of the user (without the sample)."""
+    return [r for n in rulesets.own(S()) for r in my_rules(n)]
 
 
 def links(request: Request) -> dict:
@@ -155,6 +284,12 @@ def check_ds_name(name: str) -> None:
         raise HTTPException(404, 'Unknown data-source file')
 
 
+def check_tech_name(name: str) -> None:
+    """404 for a technique-file name that is not valid; "<log sources>.<rule set>" is."""
+    if not TECH_NAME.fullmatch(name):
+        raise HTTPException(404, 'Unknown technique file')
+
+
 def slug_name(raw: str, limit: int = 63) -> str:
     """File-safe name: lower case, '-' between words, cut at a word boundary within `limit` characters."""
     s = re.sub(r'[^a-z0-9_-]+', '-', (raw or '').lower()).strip('-')
@@ -165,7 +300,7 @@ def slug_name(raw: str, limit: int = 63) -> str:
 
 
 def attack_actors() -> list[dict]:
-    """ATT&CK 16.1 groups and campaigns for the pickers."""
+    """ATT&CK 18.1 groups and campaigns for the pickers."""
     att = attack(S().core)
     return [
         {'id': d['id'], 'name': d['name'], 'aliases': d['aliases'], 'kind': d['kind'], 'techniques': d['techniques']}

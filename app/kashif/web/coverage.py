@@ -8,12 +8,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.responses import Response
 
 from ..engine import runs as runsmod
-from ..services import coverage as cov
 from ..services import datasources as dsf
-from . import common
+from . import run_again
 from .common import S, check_ds_name, get_run, navigator_url, render, store
+from .forms import PageRoute
 
-router = APIRouter()
+router = APIRouter(route_class=PageRoute)
 
 
 # ---------------------------------------------------------------- C: coverage
@@ -36,7 +36,7 @@ def coverage_start(request: Request, file: str = Form(...), system: str = Form('
     st = store()
     if not st.exists(file):
         raise HTTPException(404, 'Unknown data-source file')
-    text = st.read(file)
+    head, text = st.current(file)
     if not next((f for f in dsf.file_rows(store(), history=False) if f['name'] == file), {}).get('filled'):
         return render(
             request,
@@ -50,10 +50,7 @@ def coverage_start(request: Request, file: str = Form(...), system: str = Form('
     systems = [str(x.get('applicable_to')) for x in dsf.load(text).get('systems') or []]
     if system and system not in systems:
         raise HTTPException(400, 'Unknown system for this file')
-    run = runsmod.Run.create(
-        S(), 'coverage', f'{file} {system or "all"}', {'datasource_file': file, 'system': system or ''}
-    )
-    runsmod.start(run, cov.run_work(S(), file, text, st.head(file), system), background=common.BACKGROUND_RUNS)
+    run = run_again.coverage(file, head, text, system or '')
     return RedirectResponse(f'/coverage/result/{run.id}', status_code=303)
 
 

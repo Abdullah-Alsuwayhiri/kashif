@@ -1,0 +1,33 @@
+{# Pieces of the guided review (web/review.py). #}
+{% macro strip(q, left, total, sums, set_name, assessment='') %}
+<div class="rv-strip" id="rv-strip">
+  <span><b>{{ total - left }}</b> of {{ total }} attacks answered <progress max="{{ total or 1 }}" value="{{ total - left }}" aria-label="Attacks answered"></progress></span>
+  <span id="rv-count" title="Only saved answers are counted. Rule set “{{ set_name }}”.">Known ways covered{% if assessment %} for {{ assessment }}{% endif %}: <b>{{ sums.covered }} of {{ sums.applicable }}</b></span>
+</div>{% endmacro %}
+
+{% macro messages(flash, undo, base, query, errors) %}
+{% if errors %}<div class="box error" role="alert"><strong>Not saved.</strong> {% if errors|length == 1 %}{{ errors[0] }}{% else %}<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+{% if flash %}<div class="box ok rv-flash" role="status">{{ 'Saved: ' if undo }}{{ flash }}{{ '.' if undo }}{% if undo %}
+  <form class="inline" method="post" action="/rules/review/undo?{{ query }}" id="rv-undo"><input type="hidden" name="was" value="{{ undo }}"><input type="hidden" name="now" value="{{ base }}"><button class="link" type="submit">Undo</button></form>{% endif %}</div>{% endif %}{% endmacro %}
+
+{% macro component(log) %}{% if log and log != 'No Equivalent Component' %} <span class="muted">({{ log }})</span>{% endif %}{% endmacro %}
+
+{# what the user wrote about the rule: never more than a scroll box, whatever is in it #}
+{% macro looks(rules, name=false) %}{% for r in rules if r.looks_for or r.note %}<div class="rv-text">{% if name and rules|length > 1 %}<b>{{ r.name }}</b> {% endif %}{% if r.looks_for %}<span class="rv-log-h">It looks for</span><pre tabindex="0" aria-label="What {{ r.name }} looks for">{{ r.looks_for }}</pre>{% else %}<span class="rv-log-h">Your note</span> {{ r.note }}{% endif %}</div>{% endfor %}{% endmacro %}
+
+{# the steps of a way that a rule could catch: the one closest to the rule first, the others in few words. MITRE's words. #}
+{% macro steps(w) %}{% set look = w.look|default([]) %}{% if look %}{% set first = look[0] if look[0].near %}<div class="rv-look">
+  <div class="rv-from">The attack, step by step (from MITRE)</div>
+  {% if first %}<div class="rv-near"><span class="rv-log-h">Closest to your rule</span> {{ first.step|code }}{% if first.seen %}<div class="rv-seen">In the log: {{ first.seen|code }}{{ component(first.log) }}</div>{% endif %}
+  {% if first.shared %}<div class="rv-shared">Careful: this is also a step of “{{ first.shared[:2]|join('”, “') }}”{% if first.shared|length > 2 %} and {{ first.shared|length - 2 }} more{% endif %}. Catching it does not prove this way.</div>{% endif %}</div>{% endif %}
+  {% set rest = look[1:] if first else look %}{% if rest %}<div class="rv-rest"><span class="rv-log-h">{{ 'Other steps' if first else 'Steps' }}</span> {% for s in rest %}{{ s.step|brief|code }}{% if s.shared %} <span class="rv-tag" title="Also a step of: {{ s.shared|join('; ') }}. Catching it does not prove this way.">shared</span>{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}</div>
+{% elif w.own %}<div class="small muted">A way you added yourself.</div>{% endif %}{% endmacro %}
+
+{% macro steps_table(steps, near='') %}<table class="rv-steps"><thead><tr><th>What the attacker does</th><th>What it looks like in the log</th></tr></thead><tbody>{% for s in steps %}<tr{% if near and s.step == near %} class="near"{% endif %}><td>{% if near and s.step == near %}<span class="rv-tag">closest to your rule</span> {% endif %}{{ s.step|code }}</td><td>{{ (s.seen or '–')|code }}{{ component(s.log) }}</td></tr>{% endfor %}</tbody></table>{% endmacro %}
+
+{# the steps and a public rule of a way, only when asked for #}
+{% macro more(w, tid, set_name, rule='') %}{% set look = w.look|default([]) %}{% for s in w.all_steps %}{% if not loop.first %}<p class="muted">Or, as MITRE also describes it:</p>{% endif %}{{ steps_table(s, look[0].step if look and look[0].near else '') }}{% endfor %}
+<details class="rv-d js-only" data-public="/rules/review/public?set={{ set_name|urlencode }}&amp;t={{ tid }}&amp;way={{ w.way|urlencode }}{% if rule %}&amp;r={{ rule }}{% endif %}"><summary>Show a public rule like yours</summary><div class="rv-public" aria-live="polite">Looking …</div></details>{% endmacro %}
+
+{# why the question is asked although the technique was answered before #}
+{% macro again(why, one, assessment='') %}{% if why %}<p class="rv-again-why box info">{% if why == 'new' %}You answered this attack before, for {{ 'other rules' }}. There is no saved answer for this rule yet.{% else %}You answered for this rule before. {{ {'name': 'Its name', 'groups': 'Its machine groups', 'search': 'Its search'}[why] }} changed since, so please check the answer.{% endif %} Your earlier answers are kept.</p>{% endif %}{% endmacro %}

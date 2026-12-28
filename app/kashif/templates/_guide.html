@@ -1,11 +1,13 @@
 {% import "_icons.html" as i %}
-{# Building blocks: page head with "what this step does", wizard bar, choice cards, score guide. #}
-{% macro head(title, does, crumbs=None) %}
+{% import "_tour.html" as tour %}
+{# Building blocks: page head with "what this step does", wizard bar, choice cards. #}
+{% macro head(title, does, crumbs=None, help='', asked=False) %}
 <div class="page-head">
   {% if crumbs %}<p class="crumbs">{% for label, url in crumbs %}<a href="{{ url }}">{{ label }}</a> / {% endfor %}</p>{% endif %}
-  <h1>{{ title }}</h1>
+  <h1>{{ title }}{% if help %} {{ tour.button(help, asked) }}{% endif %}</h1>
   <p class="does" data-does>{{ does }}</p>
 </div>
+{% if help %}{{ tour.window(help, asked) }}{% endif %}
 {% endmacro %}
 
 {% macro bar(steps, now, done, base='') %}
@@ -31,25 +33,8 @@
     {% if get %}<dt>You get</dt><dd>{{ get }}</dd>{% endif %}
   </dl>{% endif %}
   {% if state %}<span class="c-state">{{ state }}</span>{% endif %}
-  <span class="c-go">{{ go }}</span>
+  {% if go %}<span class="c-go">{{ go }}</span>{% endif %}
 </a>
-{% endmacro %}
-
-{# Plain examples per detection level, written against the official DeTT&CT meanings (det_scale from scoring_table.xlsx). #}
-{% set DET_EXAMPLES = {
-  -1: 'No rule, and the logs are not used for this technique.',
-  0: 'The logs are kept and you can search them during an investigation, but nothing alerts.',
-  1: 'A simple signature: one known file name, process name, hash, domain or IP. Easy to get around.',
-  2: 'A correlation rule, for example an Office program starting a command shell, or an email link followed by a click.',
-  3: 'Behaviour analytics that catch many known ways of doing the technique, alerting in real time.',
-  4: 'Real-time analytics that catch almost all known ways of doing the technique; hard to get around.',
-  5: 'Like 4, and every known way of doing the technique is covered.'} %}
-{% macro det_guide(det_scale) %}
-<details class="tech guide" id="det-guide"><summary>How do I choose a detection score?</summary>
-<p class="small muted">Level names and the small grey texts are DeTT&amp;CT's official scale; the first line of each is a plain example.</p>
-<dl class="guide-list">
-{% for s in det_scale %}<dt><span class="lvl">{{ s.value }}</span> {{ s.name }}</dt><dd>{{ DET_EXAMPLES[s.value] }}<span class="official">Official: {{ s.text }}</span></dd>{% endfor %}
-</dl></details>
 {% endmacro %}
 
 {# The same actions on every list, in the same order: Open · Rename · Duplicate · Delete #}
@@ -59,3 +44,7 @@
   {% if duplicate %}<form class="inline" method="post" action="/items/{{ kind }}/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>{% endif %}
   <a class="danger-link" href="/items/{{ kind }}/{{ name }}/delete">Delete</a></span>
 {% endmacro %}
+
+{# a file picker with the app's own words: the browser's own button can be in another language. The native control lies over the
+   whole box, invisible, so click, keyboard and drag and drop are the browser's own. Without a script it is shown as it is. #}
+{% macro file(accept, multiple=False, required=True, label='', name='file', mb=5) %}<span class="filepick" data-filepick data-mb="{{ mb }}"><input type="file" name="{{ name }}" accept="{{ accept }}"{% if multiple %} multiple{% endif %}{% if required %} required{% endif %}{% if label %} aria-label="{{ label }}"{% endif %}><span class="btn secondary small fp-btn" aria-hidden="true">Choose {{ 'files' if multiple else 'a file' }}</span><span class="fp-name" data-fp-name data-none="{{ 'No files chosen. You can also drop them here.' if multiple else 'No file chosen. You can also drop it here.' }}" aria-live="polite">{{ 'No files chosen. You can also drop them here.' if multiple else 'No file chosen. You can also drop it here.' }}</span></span>{% endmacro %}

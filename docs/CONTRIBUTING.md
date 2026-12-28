@@ -19,7 +19,7 @@ printf 'COMPOSE_FILE=docker-compose.build.yml\nKASHIF_CORE_SRC=%s\n' "$HOME/kash
 docker compose up -d --build                                # Lite, built from source; Full: --profile full
 ```
 
-The images get the same names as the published ones. Your data stays in the `kashif-data` volume unless you set
+The images get the same names as the published ones. Your data stays in its Docker volume unless you set
 `KASHIF_DATA` (see `.env.example`).
 
 ## Checks (the same ones CI runs)

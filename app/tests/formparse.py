@@ -15,6 +15,7 @@ class _FormParser(HTMLParser):
         self.in_template = 0
         self.fields = []  # [(name, value)]
         self.inputs = []  # every input (for edits): dict(attrs)
+        self._off = []  # open <fieldset>s: True = disabled, so nothing in it is submitted
         self._textarea = None
         self._select = None  # [name, first option value, chosen value or None]
 
@@ -28,6 +29,10 @@ class _FormParser(HTMLParser):
             self.in_form = True
             return
         if not self.in_form:
+            return
+        if tag == 'fieldset':
+            self._off.append('disabled' in a)
+        if any(self._off):
             return
         if tag == 'input':
             self.inputs.append(a)
@@ -59,6 +64,8 @@ class _FormParser(HTMLParser):
             return
         if self.in_template:
             return
+        if tag == 'fieldset' and self._off:
+            self._off.pop()
         if tag == 'textarea' and self._textarea is not None:
             v = self._textarea[1]
             if v.startswith('\n'):  # HTML drops one leading newline in <textarea>

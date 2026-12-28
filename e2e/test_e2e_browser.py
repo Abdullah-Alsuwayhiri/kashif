@@ -1,10 +1,10 @@
 """Browser tests on the running stack: the real user path for log sources and the DeTT&CT Editor round trip.
 
 1. Kashif "create log sources" screen: tick platform + data sources, Finish.
-2. Download the file from Kashif, load it in the official DeTT&CT Editor 2.0.0, save it unchanged
+2. Download the file from Kashif, load it in the official DeTT&CT Editor 2.2.0, save it unchanged
    -> import back into Kashif: no change in content (round trip loses nothing).
 3. Same, but fill values in the Editor UI -> import shows exactly those changes, saved as new version.
-4. Navigator opens with ATT&CK v16.1 from the local file.
+4. Navigator opens with ATT&CK v18.1 from the local file.
 Saved Editor files are written to the test fixtures so the unit tests can replay them.
 """
 
@@ -123,7 +123,7 @@ def test_editor_round_trip_unchanged(page):
         shutil.copy(saved, os.path.join(FIXTURES, 'editor_saved.yaml'))
 
 
-def test_navigator_loads_attack_16_1(page):
+def test_navigator_loads_attack_18_1(page):
     page.goto(NAVIGATOR + '/')
     page.get_by_text('Create New Layer').first.click()
     page.wait_for_timeout(500)
@@ -134,13 +134,12 @@ def test_navigator_loads_attack_16_1(page):
 
 
 def _fill_first_data_source(page):
-    """In the Editor UI: the Email row -> enable (all DQ = 1),
+    """In the Editor UI: the Email row, enabled with its starting quality (all DQ = 1),
     analytics on, add a product, data field completeness slider to 3."""
     page.locator('table tbody tr', has_text='Email').first.click()
     page.locator('#collapseHeader .cursor-pointer').first.click()
     page.wait_for_timeout(600)
     switches = page.locator('label.vue-js-switch')
-    switches.nth(0).click()  # Data source enabled -> every data-quality score 1
     switches.nth(1).click()  # Available for data analytics
     prod = page.get_by_placeholder('Products')
     prod.fill('E2E Mail Gateway')
@@ -188,7 +187,7 @@ def test_editor_round_trip_filled(page):
         '%Y-%m-%d'
     )  # no date shift (Riyadh browser)
     others = [d for d in doc['data_sources'] if d['data_source_name'] != 'Email [DeTT&CT data source]']
-    assert all(d['data_source'][0]['data_quality']['timeliness'] == 0 for d in others)
+    assert all(d['data_source'][0]['data_quality']['timeliness'] == 1 for d in others)
     if FIXTURES:
         shutil.copy(saved, os.path.join(FIXTURES, 'editor_filled.yaml'))
 
@@ -206,13 +205,16 @@ def test_inapp_edit_entries_scores_and_platform_warning(page):
     page.goto(f'{KASHIF}/datasources/{NAME}')
     # platform warning: AD Credential Request is not a Linux data source
     expect(page.locator('#warnings')).to_contain_text(
-        "'Active Directory Credential Request' is not a data source of the platform(s) of system 'mail-servers'"
+        "'Active Directory Credential Request' is not a data source of the platform(s) of machine group 'mail-servers'"
     )
     # Process Creation: entry 1 -> workstations, scores via 'enabled' + typing; add entry 2 -> mail-servers
     r = _row(page, 'Process Creation')
     r.locator('input[value=workstations]').check()
     expect(r.locator('input[data-all]')).not_to_be_checked()  # 'all' is exclusive
-    r.locator('label.switch:has(input[data-enabled])').click()  # Editor behaviour: all scores -> 1
+    toggle = r.locator('label.switch:has(input[data-enabled])')  # on from the start; Editor behaviour: off -> all 0
+    toggle.click()
+    expect(r.locator('select[name$="-dq_timeliness"]')).to_have_value('0')
+    toggle.click()
     expect(r.locator('label.switch:has(input[data-enabled]) .yes')).to_be_visible()
     expect(r.locator('select[name$="-dq_timeliness"]')).to_have_value('1')
     r.locator('select[name$="-dq_device_completeness"]').select_option('4')
@@ -258,7 +260,7 @@ def test_inapp_systems_and_restore(page):
     page.locator('#systems-form [data-sys]').nth(1).locator('input[name$="-remove"]').check()
     page.click('#systems-form button[type=submit]')
     expect(page.locator('#systems-form .box.error')).to_contain_text(
-        "System 'mail-servers' is still used by: Process Creation"
+        "Machine group 'mail-servers' is still used by: Process Creation"
     )
     # restore the version made by the create form (last row)
     page.goto(f'{KASHIF}/datasources/{NAME}')
@@ -285,7 +287,7 @@ def test_theme_toggle_persists_after_reload(browser):
     page.click('#theme-toggle')
     assert page.evaluate('document.documentElement.dataset.theme') == 'dark'
     bg = page.evaluate('getComputedStyle(document.body).backgroundColor')
-    assert bg == 'rgb(14, 19, 23)'
+    assert bg == 'rgb(13, 18, 22)'
     page.reload()
     assert page.evaluate('document.documentElement.dataset.theme') == 'dark'  # remembered
     for url, name in [
@@ -376,9 +378,11 @@ def test_home_pipeline(browser, theme):
         expect(cards.nth(i).locator('dt').first).to_have_text('When')
     expect(page.locator('#goal-reports')).to_be_visible()
     page.screenshot(path=os.path.join(OUT, f'home-{theme}.png'), full_page=True)
-    page.click('#goal-logs')
-    expect(page).to_have_url(re.compile(r'/datasources$'))
-    expect(page.locator('h1')).to_have_text('Log sources')
+    # no scored log sources yet: the setup cards; otherwise the environment bar. Never both.
+    expect(page.locator('#setup, #env-bar')).to_have_count(1)
+    page.locator('#setup a[href^="/datasources"], #env-bar a[href="/datasources"]').first.click()
+    expect(page).to_have_url(re.compile(r'/datasources(/[^/?]+\?then=/)?$'))
+    expect(page.locator('h1')).to_be_visible()
     ctx.close()
 
 
@@ -404,7 +408,7 @@ def test_b_products_toggles_all_rule_and_search(page):
     page.click('button[data-add-entry="File Creation"]')
     expect(page.locator('tr[data-group="File Creation"] [data-group-msg]')).to_contain_text("One entry is 'all'")
     page.click('#entries-form button[type=submit]')
-    expect(page.locator('#entries-form .box.error')).to_contain_text("'File Creation': one entry applies to 'all'")
+    expect(page.locator('#entries-form .box.error')).to_contain_text("'File Creation': one entry is for 'all'")
     # remove the extra entry again and save
     _row(page, 'File Creation', 1).locator('[data-remove]').check()
     expect(page.locator('tr[data-group="File Creation"] [data-group-msg]')).to_have_text('')
@@ -434,9 +438,9 @@ def test_b_suggested_system_chips(page):
 def test_coverage_run_and_open_in_navigator(browser):
     ctx = browser.new_context(viewport={'width': 1600, 'height': 1000})
     page = ctx.new_page()
-    # give Process Creation some data quality first (the restore test reset the file to all zeros)
+    # change a score first (the restore test put the starting quality back)
     page.goto(f'{KASHIF}/datasources/{NAME}')
-    _row(page, 'Process Creation').locator('label.switch:has(input[data-enabled])').click()
+    _row(page, 'Process Creation').locator('select[name$="-dq_retention"]').select_option('3')
     page.click('#entries-form button[type=submit]')
     expect(page.locator('#saved-box')).to_contain_text('Saved as new version')
     page.goto(KASHIF + '/coverage')
@@ -477,7 +481,7 @@ def test_d_full_flow(browser):
     )
     page = ctx.new_page()
     T = NAME + '-threat'
-    # D1: ATT&CK search, then the builder
+    # ATT&CK search, then the builder
     page.goto(KASHIF + '/threats')
     page.fill('#actor-q', 'apt34')
     expect(page.locator('#actors tbody tr:not([hidden])')).to_have_count(1)
@@ -491,7 +495,7 @@ def test_d_full_flow(browser):
     expect(page.locator('#sel-chips li')).to_have_count(3)
     page.click('#builder-form button[type=submit]')
     expect(page.locator('h1')).to_have_text(f'Scenario: {T}')
-    # D2: generate a technique file and score it
+    # Generate a technique file and score it
     page.goto(KASHIF + '/techniques')
     page.select_option('#gen-form select[name=file]', NAME)
     page.fill('#gen-form input[name=name]', NAME + '-tech')
@@ -510,7 +514,7 @@ def test_d_full_flow(browser):
     page.click('#tech-form button[type=submit]')
     expect(page.locator('#saved-box')).to_contain_text('Saved as new version')
     expect(page.locator('tr[data-tid="T1059.001"] .reason-now').first).to_contain_text('EDR data only in the console')
-    # D3: assessment
+    # Assessment
     page.goto(f'{KASHIF}/assess/manual?threat={T}')  # Advanced path (the guided wizard is in test_usability_walk.py)
     page.select_option('#assess-form select[name=ds]', NAME)
     page.select_option('#assess-form select[name=tech]', NAME + '-tech')
@@ -520,7 +524,7 @@ def test_d_full_flow(browser):
     expect(page.locator('#tech-table')).to_contain_text('EDR rule: encoded PowerShell')
     expect(page.locator('#tech-table')).to_contain_text('EDR data only in the console')
     page.screenshot(path=os.path.join(OUT, 'd-assessment.png'), full_page=True)
-    # D4: report
+    # Report
     page.click('#make-report')
     page.fill('#report-new input[name=name]', NAME + '-report')
     page.fill('#report-new input[name=title]', 'E2E coverage report')
@@ -533,7 +537,7 @@ def test_d_full_flow(browser):
         page.click('#preview-link')
     prev = pv.value
     expect(prev.locator('#r-purpose')).to_contain_text('Purpose written in the browser.')
-    expect(prev.locator('svg')).to_have_count(4)
+    expect(prev.locator('svg.matrix-svg')).to_have_count(3)
     expect(prev.locator('#r-visibility')).to_contain_text('set by hand')
     prev.screenshot(path=os.path.join(OUT, 'd-report-preview.png'), full_page=True)
     r = httpx.get(f'{KASHIF}/reports/{NAME}-report/export.pdf', timeout=120)

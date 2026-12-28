@@ -8,7 +8,6 @@ import subprocess
 from urllib.parse import unquote
 
 import pytest
-from ruamel.yaml import YAML
 
 from kashif.engine import runs as runsmod
 from kashif.web import common
@@ -57,7 +56,7 @@ def test_outputs_equal_manual_dettect_chain(client, data_dir, sync_runs, variant
     out = os.path.join(run.dir, 'output')
     for n in ('datasources-layer', 'visibility-layer'):
         assert json.load(open(f'{out}/{n}.json')) == json.load(open(f'{g}/{n}.json')), n
-        assert json.load(open(f'{out}/navigator/{n}.json')) == json.load(open(f'{g}/{n}-v16.json')), n
+        assert json.load(open(f'{out}/navigator/{n}.json')) == json.load(open(f'{g}/{n}-nav.json')), n
     assert mask_dates(open(f'{out}/techniques.yaml').read()) == mask_dates(open(f'{g}/techniques.yaml').read())
 
 
@@ -72,7 +71,7 @@ def test_run_folder_page_and_navigator(client, data_dir, sync_runs, monkeypatch)
     assert m['params'] == {'datasource_file': 'email-sample', 'system': 'workstations'}
     cmds = run.commands()
     dettect_cmds = [c['command'] for c in cmds if c['type'] == 'dettect']
-    stix = os.path.join(CORE, 'attack', 'stix-16.1')
+    stix = os.path.join(CORE, 'attack', 'stix-18.1')
     assert dettect_cmds == [
         'python dettect.py ds -fd inputs/email-sample.yaml --health',
         f'python dettect.py ds -fd inputs/email-sample.yaml -a workstations -l --local-stix-path {stix} -of datasources-layer',
@@ -92,9 +91,11 @@ def test_run_folder_page_and_navigator(client, data_dir, sync_runs, monkeypatch)
     assert nav.startswith('http://testserver:4200/#layerURL=')
     raw_url = unquote(nav.split('#layerURL=')[1])
     assert raw_url == f'http://testserver/runs/{rid}/raw/output/navigator/visibility-layer.json'
-    r = client.get(raw_url.replace('http://testserver', ''))
-    assert r.headers['access-control-allow-origin'] == '*'
-    assert r.json()['versions']['attack'] == '16'
+    r = client.get(raw_url.replace('http://testserver', ''), headers={'Origin': 'http://testserver:4200'})
+    assert r.headers['access-control-allow-origin'] == 'http://testserver:4200'  # the Navigator, not any site
+    other = client.get(raw_url.replace('http://testserver', ''), headers={'Origin': 'https://evil.example'})
+    assert 'access-control-allow-origin' not in other.headers
+    assert r.json()['versions']['attack'] == '18'
     # downloads
     assert client.get(f'/runs/{rid}/download/output/techniques.yaml').status_code == 200
     assert client.get(f'/runs/{rid}/raw/../../datasources/email-sample.yaml').status_code == 404
@@ -104,13 +105,12 @@ def test_summary_numbers_come_from_dettect_outputs(client, data_dir, sync_runs):
     install(client, data_dir)
     rid, run = run_cov(client, 'workstations')
     res = json.load(open(os.path.join(run.dir, 'output', 'coverage.json')))
-    tdoc = YAML(typ='safe').load(open(os.path.join(run.dir, 'output', 'techniques.yaml')))
-    # every technique score equals DeTT&CT's visibility score in its own technique file
-    dettect_scores = {
-        t['technique_id']: max(o['score_logbook'][0]['score'] for o in t['visibility']) for t in tdoc['techniques']
-    }
+    # every technique score is the one in DeTT&CT's own visibility layer (it leaves out a technique with score 0)
+    layer = json.load(open(os.path.join(run.dir, 'output', 'visibility-layer.json')))
+    dettect_scores = {t['techniqueID']: t['score'] for t in layer['techniques'] if isinstance(t.get('score'), int)}
+    assert dettect_scores and set(dettect_scores) <= set(res['scores'])
     for tid, s in res['scores'].items():
-        assert s == dettect_scores[tid], tid
+        assert s == dettect_scores.get(tid, 0), tid
     tot = res['totals']
     assert tot['techniques_all'] == len(res['scores'])
     assert tot['visible_all'] == sum(1 for v in res['scores'].values() if v > 0)
@@ -157,3 +157,31 @@ def test_file_viewer_highlights_read_only(client, data_dir, sync_runs):
     assert '&quot;attack&quot;' in j or '"attack"' in j
     assert client.get(f'/runs/{rid}/view/commands.sh').status_code == 200
     assert client.get(f'/runs/{rid}/view/../run.yaml').status_code == 404
+
+
+def test_the_commands_of_a_run_can_be_repeated_by_hand(client, data_dir, sync_runs):
+    """commands.sh as it is, with plain dettect.py: the same files as the run has, and the run itself is not touched."""
+    import subprocess
+    import sys
+
+    from tests.conftest import DETTECT
+
+    install(client, data_dir)
+    _, run = run_cov(client, 'workstations')
+    before = {f['rel']: f['size'] for f in run.files()}
+    env = {k: v for k, v in os.environ.items() if k not in ('PYTHONHASHSEED', 'TZ')}
+    env |= {'DETTECT_HOME': DETTECT, 'PATH': os.path.dirname(sys.executable) + os.pathsep + env['PATH']}
+    p = subprocess.run(['bash', os.path.join(run.dir, 'commands.sh')], cwd='/', env=env, capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout[-1500:] + p.stderr[-1500:]
+    out = re.search(r'The files are in (.+)$', p.stdout.strip()).group(1)
+    read = lambda folder, name: json.load(open(os.path.join(folder, name)))
+    for name in ('datasources-layer.json', 'visibility-layer.json'):
+        assert read(out, name) == read(os.path.join(run.dir, 'output'), name), name
+    assert {f['rel']: f['size'] for f in run.files()} == before
+    p = subprocess.run(
+        ['bash', os.path.join(run.dir, 'commands.sh')],
+        env={**env, 'DETTECT_HOME': '/nowhere'},
+        capture_output=True,
+        text=True,
+    )
+    assert p.returncode == 2 and 'Set DETTECT_HOME' in p.stderr

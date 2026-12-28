@@ -11,13 +11,19 @@ from ..engine import runs as runsmod
 from ..engine.attack import attack
 from ..engine.core import score_scale
 from ..services import datasources as dsf
+from ..services import roundtrip, rulesets
 from ..services import techfiles as tf
 from ..services import threats as thr
-from ..storage.store import StoreError
-from . import common
-from .common import MAX_UPLOAD, S, check_ds_name, render, slug_name, store, tfstore, tstore
+from ..services import ways as wy
+from ..services import wizard as wz
+from ..services.score_saves import Saved, save_edits, typed, version
+from ..storage.items import TECH_NAME
+from ..storage.store import ChangedError, StoreError, TakenError
+from . import run_again, tech_return
+from .common import S, check_ds_name, check_tech_name, render, slug_name, store, tfstore, tstore
+from .forms import MAX_TECH, PageForm, PageRoute
 
-router = APIRouter()
+router = APIRouter(route_class=PageRoute)
 
 
 @router.get('/techniques', response_class=HTMLResponse)
@@ -34,7 +40,7 @@ def techniques_page(request: Request, errors: str = '') -> Response:
             {
                 'name': n,
                 'techniques': len(r),
-                'detected': sum(1 for x in r if x['det_max'] >= 1),
+                'detected': sum(1 for x in r if x['det'] >= 1),
                 'manual': sum(1 for x in r if any(v['manual'] for v in x['visibility'])),
                 'changed': h[0]['date'] if h else '',
             }
@@ -65,18 +71,17 @@ def techniques_generate(request: Request, file: str = Form(...), name: str = For
                 f"A technique file named '{target}' already exists (or the name is not valid). " 'Give another name.'
             ],
         )
-    work = tf.generate_work(S(), file, st.read(file), st.head(file), target, fs)
-    run = runsmod.Run.create(
-        S(), 'techgen', f'{target} from {file}', {'datasource_file': file, 'technique_file': target}
-    )
-    runsmod.start(run, work, background=common.BACKGROUND_RUNS)
+    run = run_again.techniques(file, target)
     return RedirectResponse(f'/runs/{run.id}', status_code=303)
 
 
 @router.post('/techniques/import', response_class=HTMLResponse)
-async def techniques_import(request: Request, file: UploadFile, name: str = Form('')) -> Response:
+def techniques_import(request: Request, file: UploadFile, name: str = Form('')) -> Response:
     """Import a DeTT&CT technique file (checked before it is saved)."""
-    raw = await file.read(MAX_UPLOAD * 4 + 1)
+    raw = file.file.read(MAX_TECH + 1)
+    stem = os.path.splitext(file.filename or '')[0]
+    if not name.strip() and TECH_NAME.fullmatch(stem) and tfstore().exists(stem):
+        return tech_return.preview(request, stem, raw, file.filename or '')  # a file from here comes back
     name = slug_name(name or os.path.splitext(file.filename or '')[0])
     errors, warnings = [], []
     try:
@@ -87,6 +92,7 @@ async def techniques_import(request: Request, file: UploadFile, name: str = Form
         _, errors, warnings = tf.validate(text, attack(S().core))
     if not errors:
         h = tf.health(S(), text)
+        warnings = [*warnings, *h.warnings]
         if not h.ok:
             errors = ['File check: ' + m for m in h.messages]
     if not errors and dsf.check_file_name(name):
@@ -94,7 +100,7 @@ async def techniques_import(request: Request, file: UploadFile, name: str = Form
     if not errors:
         try:
             tfstore().create(name, text, f'Import technique file {file.filename}')
-        except StoreError:
+        except TakenError:
             errors.append(f"A technique file named '{name}' already exists.")
     if errors:
         return render(
@@ -138,12 +144,19 @@ def _tech_editor(
             ql = q.lower()
             rows = [r for r in rows if ql in r['id'].lower() or ql in r['name'].lower()]
         elif show != 'all':
-            rows = [r for r in rows if r['det_max'] >= 0 or any(v['manual'] for v in r['visibility'])]
+            rows = [r for r in rows if r['det'] >= 0 or any(v['manual'] for v in r['visibility'])]
+    logs, rule_set = rulesets.pair_of(S(), name)
+    ways = rulesets.read_ways(S(), rule_set) if rule_set else {}
+    env = rulesets.env(S(), rule_set, logs) if ways else None
+    for r in rows:
+        r['ways'] = wy.result(S().core, ways, r['id'], env) if r['id'] in ways else None
     return render(
         request,
         'tech_editor.html',
         status_code=status_code,
         name=name,
+        logs=logs,
+        old_loader=wz.made_before(fs, name),
         rows=rows,
         threat=threat,
         q=q,
@@ -157,6 +170,7 @@ def _tech_editor(
         history=fs.history(name),
         total=len(doc.get('techniques') or []),
         doc=doc,
+        posted=posted or {},
     )
 
 
@@ -165,56 +179,56 @@ def tech_edit_page(
     request: Request, name: str, threat: str = '', q: str = '', show: str = '', saved: str = ''
 ) -> Response:
     """Editor of one technique file."""
-    check_ds_name(name)
+    check_tech_name(name)
     if not tfstore().exists(name):
         raise HTTPException(404, 'Unknown technique file')
     return _tech_editor(request, name, threat, q, show, saved=saved)
 
 
 @router.post('/techniques/{name}', response_class=HTMLResponse)
-async def tech_edit_save(request: Request, name: str) -> Response:
+def tech_edit_save(request: Request, form: PageForm, name: str) -> Response:
     """Save edited scores of a technique file as a new version."""
-    check_ds_name(name)
+    check_tech_name(name)
     fs = tfstore()
     if not fs.exists(name):
         raise HTTPException(404, 'Unknown technique file')
-    form = await request.form()
     keep = {'threat': form.get('threat') or '', 'q': form.get('q') or '', 'show': form.get('show') or ''}
-    if form.get('base') != fs.head(name):
-        return _tech_editor(
-            request,
-            name,
-            status_code=409,
-            errors=['The file changed since you opened this page. Nothing was saved; reload and do the change again.'],
-            **keep,
-        )
     edits, errors = tf.edits_from_form(form)
-    new_text, changes, errs2 = tf.apply(fs.read(name), edits, attack(S().core))
-    errors += errs2
-    if not errors and changes:
-        h = tf.health(S(), new_text)
-        if not h.ok:
-            errors = ['File check: ' + m for m in h.messages]
-    if errors:
-        return _tech_editor(request, name, status_code=422, errors=errors, **keep)
-    if not changes:
-        rev = 'same'
-    else:
-        msg = f'Edit scores: {changes[0]}' + (f' (+{len(changes) - 1} more)' if len(changes) > 1 else '')
-        rev = fs.save_version(name, new_text, msg[:150] + '\n\n' + '\n'.join('- ' + c for c in changes)) or 'same'
+    out = Saved(errors=errors)
+    if not errors:
+        try:
+            out = save_edits(S(), name, form.get('base') or '', edits, attack(S().core))
+        except ChangedError as e:
+            out = Saved(clash=[str(e)])
+    if out.clash:
+        errors = [
+            'The file changed since you opened this page. Nothing was saved. What you typed is still below; check it and '
+            f'press Save again. Changed meanwhile: {"; ".join(out.clash[:8])}'
+            + (f'; and {len(out.clash) - 8} more.' if len(out.clash) > 8 else '.')
+        ]
+    if errors := errors or out.errors:
+        shown = version(fs, name, form.get('base') or '') or fs.read(name)
+        return _tech_editor(
+            request, name, status_code=409 if out.clash else 422, errors=errors, posted=typed(form, shown), **keep
+        )
+    rev = out.rev or 'same'
     qs = '&'.join(f'{k}={quote(v)}' for k, v in keep.items() if v)
     return RedirectResponse(f'/techniques/{name}?saved={rev}' + ('&' + qs if qs else ''), status_code=303)
 
 
 @router.get('/techniques/{name}/download')
 def tech_download(name: str, rev: str = '') -> Response:
-    """Download a technique file (any version)."""
-    check_ds_name(name)
+    """Download a technique file (any version) with one score per day, as the DeTT&CT Editor needs it."""
+    check_tech_name(name)
     fs = tfstore()
     if not fs.exists(name):
         raise HTTPException(404, 'Unknown technique file')
+    try:
+        text = roundtrip.for_download(fs.read(name, rev or None))
+    except StoreError:
+        raise HTTPException(404, 'Unknown version') from None
     return Response(
-        fs.read(name, rev or None),
+        text,
         media_type='application/x-yaml',
         headers={'Content-Disposition': f'attachment; filename="{name}.yaml"'},
     )

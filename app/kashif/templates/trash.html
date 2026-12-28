@@ -5,7 +5,7 @@
 {{ g.head('Trash', 'Deleted items stay here until you restore them or delete them permanently.', [('Settings', '/settings')]) }}
 {% if request.query_params.get('purged') %}<div class="box ok" role="status">Deleted permanently: {{ request.query_params.get('purged') }}.</div>{% endif %}
 {% if target %}
-<div class="card confirm-card" id="confirm-purge"><p class="summary-line">Delete <b>{{ target.title }}</b> ({{ target.label }}) permanently?</p>
+<div class="card confirm-card" id="confirm-purge"><p class="summary-line">Delete <b>{{ target.title }}</b> ({{ target.label }}{% if target.scores %} and the detection scores saved with it{% endif %}) permanently?</p>
   <p class="small">It is removed from Kashif and from the Trash and cannot be restored here. {% if target.kind != 'runs' %}Its older versions stay in the data folder's git history (Kashif never rewrites history); an administrator can still read them there.{% else %}Run folders are not versioned: its inputs, commands and outputs are gone.{% endif %}</p>
   <form method="post" action="/trash/purge" class="wizard-nav"><input type="hidden" name="id" value="{{ target.id }}">
     <a class="btn secondary" href="/trash">Cancel</a><button class="btn danger" type="submit">Delete permanently</button></form></div>
@@ -13,7 +13,7 @@
 {% if items %}
 <p>{{ items|length }} item{{ 's' if items|length != 1 }} in the Trash.</p>
 <table id="trash"><thead><tr><th>Item</th><th>Kind</th><th>Deleted (Asia/Riyadh)</th><th></th></tr></thead><tbody>
-{% for it in items %}<tr><td>{{ it.title }}{% if it.title != it.name %}<div class="small muted">{{ it.name }}</div>{% endif %}</td><td>{{ it.label }}</td><td>{{ it.when }}</td>
+{% for it in items %}<tr><td>{{ it.title }}{% if it.title != it.name %}<div class="small muted">{{ it.name }}</div>{% endif %}{% if it.scores %}<div class="small">with {{ 'their' if it.kind == 'datasources' else 'its' }} detection scores for {{ it.scores|map(attribute='rules' if it.kind == 'datasources' else 'logs')|join(', ') }}</div>{% endif %}</td><td>{{ it.label }}</td><td>{{ it.when }}</td>
 <td class="right nowrap"><form class="inline" method="post" action="/trash/restore"><input type="hidden" name="id" value="{{ it.id }}"><button class="btn small" type="submit">Restore</button></form>
   <a class="small danger-link" href="/trash?purge={{ it.id|urlencode }}">Delete permanently</a></td></tr>{% endfor %}
 </tbody></table>

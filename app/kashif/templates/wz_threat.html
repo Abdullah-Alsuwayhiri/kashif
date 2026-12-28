@@ -1,6 +1,23 @@
 {% extends "base.html" %}
 {% import "_guide.html" as g %}
 {% set attack_ids = True %}
+{# the passage of the report beside a technique #}
+{% macro says(t) %}{% if t.where == t.id %}<span class="muted">Only the ID, without a text of its own (for example in a list).</span>{% else %}{{ t.where|mark_ids([t.id] + (t.old or [])) }}{% endif %}{% endmacro %}
+{% macro check(why) %}<div class="check-this"><span class="badge manual-b">Check this one</span> not ticked for you: {{ why }}</div>{% endmacro %}
+{# every Enterprise technique with a tick box, and a search #}
+{% macro picker(techniques, selected, tactic_names, skip=[]) %}
+  <div class="toolbar">
+    <input type="search" id="tq" placeholder="Search an ID or name (e.g. phishing, T1059)…" aria-label="Search techniques">
+    <select id="ttac" aria-label="Tactic"><option value="">All tactics</option>{% for k, v in tactic_names.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <label class="chip"><input type="checkbox" id="tonly"> only ticked</label> <span class="muted" id="sel-count"></span>
+  </div>
+  <ul class="pchips" id="sel-chips" aria-label="Ticked techniques"></ul>
+  <div class="tech-box"><table id="techs"><tbody>
+  {% for t in techniques if t.id not in skip %}<tr data-q="{{ (t.id ~ ' ' ~ t.name)|lower }}" data-tac="{{ t.tactics|join('|') }}">
+    <td><input type="checkbox" name="technique" value="{{ t.id }}" {% if t.id in selected %}checked{% endif %} aria-label="{{ t.id }} {{ t.name }}"></td>
+    <td><code>{{ t.id }}</code></td><td>{{ t.name }}</td><td class="small muted">{{ t.tactics|map('replace', '-', ' ')|join(', ') }}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endmacro %}
 {% block title %}New threat assessment{% endblock %}
 {% block body %}
 {{ g.head('Am I ready for a specific threat?', 'Step 1 of 4: choose the threat. Kashif then checks which of its attack techniques your logs can see and your rules can detect.') }}
@@ -9,27 +26,28 @@
 
 {% if not how %}
 <h2 class="q">How do you want to choose the threat?</h2>
-<div class="choices two" id="threat-choices">
-  {{ g.choice('/assess/new/attack', '', 'Pick from ATT&CK', 'Search the known attacker groups and campaigns in ATT&CK and tick the ones that target you.',
-     when='A threat-intel report or your sector names known groups (e.g. OilRig, TA505).', id='how-attack') }}
-  {{ g.choice('/assess/new/saved', '', 'Use a saved threat', 'Reuse a threat that you or a colleague saved before. Every threat you pick here is saved automatically.',
-     when='You repeat an assessment, for example every quarter.', id='how-saved') }}
-  {{ g.choice('/assess/new/upload', '', 'Upload a file', 'You already have the threat as a file, for example exported from Kashif or from an earlier report.',
-     when='Someone sent you the threat as a file.', id='how-upload') }}
-  {{ g.choice('/assess/new/build', '', 'Build from techniques', 'Pick the attack techniques one by one, for example from an incident or an intel report.',
-     when='The threat is not a known ATT&CK group, or you need only part of one.', id='how-build') }}
+<div class="choices" id="threat-choices">
+  {{ g.choice('/assess/new/report', '', choices.report[0], choices.report[1], when='You have a report, or an export from a threat-intel source.', id='how-report', primary=True, go='') }}
+  {{ g.choice('/assess/new/attack', '', choices.attack[0], choices.attack[1], when='Your sector or a report names known groups (e.g. OilRig, TA505).', id='how-attack', go='') }}
+  {% if saved_threats %}{{ g.choice('/assess/new/saved', '', choices.saved[0], 'Reuse a threat that you or a colleague saved before. Every threat you pick here is saved automatically.', when='You repeat an assessment, for example every quarter.', state=saved_threats ~ ' saved', id='how-saved', go='') }}
+  {% else %}<div class="choice off" id="how-saved"><span class="c-title">{{ choices.saved[0] }}</span><p class="c-line">Nothing is saved yet. Every threat you use in an assessment is saved, and you can pick it here next time.</p></div>{% endif %}
+</div>
+<h3 id="other-ways">Other ways</h3>
+<div class="choices small-choices">
+  {{ g.choice('/assess/new/upload', '', choices.upload[0], choices.upload[1], id='how-upload', go='') }}
+  {{ g.choice('/assess/new/build', '', choices.build[0], 'Tick the techniques one by one. For a threat that no report or known group describes.', id='how-build', go='') }}
 </div>
 {% if open_items %}
-<h2>Or continue an assessment</h2>
+<h2>{{ 'Or continue an assessment' if open_items|map(attribute='state')|unique|list == ['draft'] else 'Your assessments' }}</h2>
 <ul class="recent" id="open-assessments">{% for a in open_items %}<li><a href="/assess/{{ a.id }}">{{ a.title }}</a>
   {% if a.doc.sample %}<span class="badge sample-b">sample</span>{% endif %}
   <span class="badge st-{{ a.state }}">{{ a.state }}</span>
-  {% if a.state == 'draft' %}<a class="small danger-link" href="/items/assessments/{{ a.id }}/delete">Discard draft</a>{% elif a.state != 'running' %}<a class="small danger-link" href="/items/assessments/{{ a.id }}/delete">Delete</a>{% endif %}
-  <span class="r-when">{{ a.changed }}</span></li>{% endfor %}</ul>
+  <span class="r-when">{{ a.changed }}</span>{% if a.state != 'running' %}<a class="small danger-link row-end" href="/items/assessments/{{ a.id }}/delete">{{ 'Discard draft' if a.state == 'draft' else 'Delete' }}</a>{% endif %}</li>{% endfor %}</ul>
+<p><a href="/assessments">All my assessments</a></p>
 {% endif %}
 
 {% elif how == 'attack' %}
-<h2 class="q">{{ choices[how][0] }}</h2><p class="muted">{{ choices[how][1] }} Each group's techniques come from ATT&amp;CK 16.1.</p>
+<h2 class="q">{{ choices[how][0] }}</h2><p class="muted">{{ choices[how][1] }} Each group's techniques come from ATT&amp;CK 18.1.</p>
 <form method="post" action="/assess/new/attack" id="wz-attack">
   <div class="toolbar"><input type="search" id="actor-q" placeholder="Search a name, alias or ID (e.g. OilRig, APT34, G0049)…" aria-label="Search groups and campaigns" autofocus>
     <span class="muted small" id="actor-count"></span></div>
@@ -59,7 +77,7 @@
 {% elif how == 'upload' %}
 <h2 class="q">{{ choices[how][0] }}</h2><p class="muted">{{ choices[how][1] }}</p>
 <div class="card small">
-  <p>Each group in the file has a name and a list of ATT&amp;CK technique IDs; the IDs must exist in ATT&amp;CK 16.1.</p>
+  <p>Each group in the file has a name and a list of ATT&amp;CK technique IDs; the IDs must exist in ATT&amp;CK 18.1.</p>
   <pre class="cmd">version: 1
 file_type: group-administration
 groups:
@@ -71,26 +89,69 @@ groups:
   <p>Example file: <a href="/assess/example-threat.yaml" id="ex-threat">example-threat.yaml</a> (3 groups, 10 techniques of a fictional company).</p>
 </div>
 <form method="post" action="/assess/new/upload" enctype="multipart/form-data" id="wz-upload" class="card">
-  <label>Threat file<input type="file" name="file" accept=".yaml,.yml" required></label>
+  <label>Threat file{{ g.file('.yaml,.yml') }}</label>
   <label>Name to save it under (optional)<input name="name" placeholder="taken from the file name"></label>
   <div class="wizard-nav"><a class="btn secondary" href="/assess">← Back</a><button class="btn" type="submit">Next: my logs →</button></div>
 </form>
+
+{% elif how == 'report' and review %}
+{% set found = review.use|map(attribute='id')|list %}
+<h2 class="q">Check the techniques found in your report</h2>
+<p class="muted" id="cti-found">{{ found|length }} technique{{ 's' if found|length != 1 }} found in <strong>{{ review.source }}</strong>. Read the sentence beside each one, untick what is wrong, and add what is missing. Kashif does not tick an ID when its sentence has a “not” or the like, or when it stands in a part such as an appendix, detections or mitigations: you decide. Nothing is saved until you press Next.</p>
+<form method="post" action="/assess/new/report" id="wz-check">
+  <input type="hidden" name="stage" value="checked"><input type="hidden" name="review" value="{{ carry }}">
+  <label>Name of the threat<input name="name" value="{{ group_name }}" required maxlength="80" placeholder="e.g. Invoice phishing, March incident">
+    <span class="help">The name of the file, until you type a better one. The assessment, its matrices and its report use this name.</span></label>
+  <table id="cti-review"><thead><tr><th>Use</th><th>Technique</th><th>What the report says there</th></tr></thead><tbody>
+  {% for t in review.use %}<tr><td><input type="checkbox" name="technique" value="{{ t.id }}" {% if t.id in selected %}checked{% endif %} aria-label="{{ t.id }} {{ t.name }}"></td>
+    <td><code>{{ t.id }}</code> {{ t.name }}{% if t.old %}<div class="small">The report says {% for o in t.old %}<code>{{ o }}</code>{{ ', ' if not loop.last }}{% endfor %}, an old ID that ATT&amp;CK replaced with this one.</div>{% endif %}</td>
+    <td class="small">{{ says(t) }}{% if t.check %}{{ check(t.check) }}{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if review.not_used or review.notes %}<h3>Named in the report, but not used</h3>
+  <table id="cti-not-used"><thead><tr><th>In the report</th><th>Why it is not used</th><th>What the report says there</th></tr></thead><tbody>
+  {% for t in review.not_used %}<tr><td><code>{{ t.id }}</code></td><td class="small">{{ t.why }}</td><td class="small">{{ says(t) }}</td></tr>{% endfor %}
+  {% for n in review.notes %}<tr><td></td><td class="small" colspan="2">{{ n }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+  {% if review.groups %}<p class="small">The report names {% for g in review.groups %}<strong>{{ g.name }}</strong> ({{ g.id }}, {{ g.times }} times){{ ', ' if not loop.last }}{% endfor %}. What ATT&amp;CK knows about a group is under “Pick from ATT&amp;CK”.</p>{% endif %}
+  <details id="cti-more"{% if selected|reject('in', found)|list %} open{% endif %}><summary>Add a technique that is not in this list</summary>
+  {{ picker(techniques, selected, tactic_names, found) }}</details>
+  <div class="wizard-nav"><a class="btn secondary" href="/assess/new/report">← Back</a><button class="btn" type="submit">Next: my log sources →</button></div>
+</form>
+
+{% elif how == 'report' %}
+<h2 class="q">{{ 'Check the techniques found in your reports' if many else choices[how][0] }}</h2><p class="muted">{{ 'Read the sentence beside each one and untick what is wrong. The ones marked “Check this one” are not ticked: you decide. Nothing is saved until you press Next.' if many else choices[how][1] }}</p>
+{% if named %}
+<div class="box" id="cti-named"><p><strong>The report names {{ 'these ATT&amp;CK groups' if named|length > 1 else 'an ATT&amp;CK group' }}.</strong> You can start from what ATT&amp;CK knows about {{ 'them' if named|length > 1 else 'it' }} instead:</p>
+  <p>{% for g in named %}<a class="btn secondary" href="/assess/new/attack?actor={{ g.id }}">{{ g.name }} ({{ g.id }}, {{ g.techniques }} techniques)</a> {% endfor %}</p></div>
+{% endif %}
+{% if many %}
+<form method="post" action="/assess/new/report" id="wz-many" class="card">
+  <input type="hidden" name="stage" value="save">
+  <p><strong>{{ many.rows|length }} technique(s) found in {{ many.reports|length }} reports.</strong> Techniques named by more reports come first. Each report is saved as one group of the same threat, so the results show how many reports use a technique.</p>
+  {% for r in many.reports %}<input type="hidden" name="r-{{ loop.index0 }}-name" value="{{ r.name }}"><input type="hidden" name="r-{{ loop.index0 }}-ids" value="{{ (r.use|map(attribute=0)|list + r.replaced|map(attribute=1)|list)|join(' ') }}">
+  <p class="small"><strong>{{ loop.index }}.</strong> {{ r.source }} ({{ r.kind }}): {{ r.use|length + r.replaced|length }} techniques{% if r.replaced %}; replaced in ATT&amp;CK 18.1: {% for old, new, name, where in r.replaced %}<code>{{ old }}</code> → <code>{{ new }}</code>{{ ', ' if not loop.last }}{% endfor %}{% endif %}{% for t in r.not_used %}<br>Not used: <code>{{ t.id }}</code>. {{ t.why }}{% endfor %}{% for n in r.notes %}<br>{{ n }}{% endfor %}</p>{% endfor %}
+  {% for r in many.skipped %}<p class="small muted">{{ r.source }}: no Enterprise technique IDs found{% if r.groups %} (names {% for g in r.groups %}{{ g.name }}{{ ', ' if not loop.last }}{% endfor %}){% endif %}.</p>{% endfor %}
+  <label>Name of the threat<input name="name" value="{{ group_name }}" required placeholder="for example: Threats to our sector, 2024"></label>
+  <table><thead><tr><th></th><th>Technique</th><th>Reports</th><th>What the reports say there</th></tr></thead><tbody>
+  {% for t in many.rows %}<tr><td><input type="checkbox" name="technique" value="{{ t.id }}" {% if not t.check %}checked{% endif %} aria-label="{{ t.id }}"></td><td><code>{{ t.id }}</code> {{ t.name }}</td><td>{{ t.in|length }} of {{ many.reports|length }} <span class="muted small">({% for i in t.in %}{{ i + 1 }}{{ ', ' if not loop.last }}{% endfor %})</span></td><td class="small">{% for i, where in t.texts if where != t.id %}<div><span class="muted">{{ i + 1 }}:</span> {{ where|mark_ids([t.id]) }}</div>{% else %}{{ says(t) }}{% endfor %}{% for i, why in t.check %}{{ check('in report ' ~ (i + 1) ~ ', ' ~ why) }}{% endfor %}</td></tr>{% endfor %}
+  </tbody></table>
+  <div class="wizard-nav"><a class="btn secondary" href="/assess/new/report">← Back</a><button class="btn" type="submit">Next: my log sources →</button></div>
+</form>
+{% else %}
+<form method="post" action="/assess/new/report" enctype="multipart/form-data" id="wz-report" class="card">
+  <label>Files{{ g.file('.pdf,.json,.afb,.txt,.html,.htm,.md,.csv,.stix', multiple=True, required=False, mb=40) }}
+    <span class="help">One or more: a PDF, text or HTML report, an ATT&amp;CK Navigator layer (.json), a STIX bundle, an Attack Flow file (.afb) or a MISP event. With several reports, techniques named by more of them rank higher. Read as data only; nothing is run and nothing leaves this computer.</span></label>
+  <label>…or paste the text of the report<textarea name="text" rows="6" placeholder="Paste the report text, or just its table of ATT&amp;CK techniques">{{ pasted or '' }}</textarea></label>
+  <p class="small muted">Kashif reads technique IDs (like T1566.001). A report that describes an attack without IDs has to be mapped by a person: use “Build from techniques” for it.</p>
+  <div class="wizard-nav"><a class="btn secondary" href="/assess">← Back</a><button class="btn" type="submit">Find the techniques →</button></div>
+</form>
+{% endif %}
 
 {% elif how == 'build' %}
 <h2 class="q">{{ choices[how][0] }}</h2><p class="muted">{{ choices[how][1] }}</p>
 <form method="post" action="/assess/new/build" id="wz-build">
   <label>Name of the threat<input name="group_name" value="{{ group_name }}" required placeholder="e.g. Invoice phishing, March incident"></label>
-  <div class="toolbar">
-    <input type="search" id="tq" placeholder="Search an ID or name (e.g. phishing, T1059)…" aria-label="Search techniques">
-    <select id="ttac" aria-label="Tactic"><option value="">All tactics</option>{% for k, v in tactic_names.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
-    <label class="chip"><input type="checkbox" id="tonly"> only ticked</label> <span class="muted" id="sel-count"></span>
-  </div>
-  <ul class="pchips" id="sel-chips" aria-label="Ticked techniques"></ul>
-  <div class="tech-box"><table id="techs"><tbody>
-  {% for t in techniques %}<tr data-q="{{ (t.id ~ ' ' ~ t.name)|lower }}" data-tac="{{ t.tactics|join('|') }}">
-    <td><input type="checkbox" name="technique" value="{{ t.id }}" {% if t.id in selected %}checked{% endif %} aria-label="{{ t.id }} {{ t.name }}"></td>
-    <td><code>{{ t.id }}</code></td><td>{{ t.name }}</td><td class="small muted">{{ t.tactics|map('replace', '-', ' ')|join(', ') }}</td></tr>{% endfor %}
-  </tbody></table></div>
+  {{ picker(techniques, selected, tactic_names) }}
   <div class="wizard-nav"><a class="btn secondary" href="/assess">← Back</a><button class="btn" type="submit">Next: my logs →</button></div>
 </form>
 {% endif %}

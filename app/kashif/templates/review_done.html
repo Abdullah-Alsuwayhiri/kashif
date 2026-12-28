@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_review.html" as rv %}
+{% block title %}Your rules and the ways they catch{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/rules">Detection rules</a> / <a href="/rules?set={{ set_name }}">{{ set_name }}</a>{% if assessment %} / for “{{ assessment }}”{% endif %} / which ways do my rules catch?</p>
+{{ rv.messages(flash, undo, base, query, errors) }}
+{% if not total %}<h1>Nothing to answer yet</h1><p class="does">{% if q.no_ways %}MITRE lists no ways for the techniques of these rules.{% elif rules_n %}None of the rules in “{{ set_name }}” names a technique{% if assessment %} of “{{ assessment }}”{% endif %}.{% else %}There are no rules in “{{ set_name }}” yet.{% endif %}</p>
+<p><a class="btn" href="{{ back if assessment or rules_n else '/rules/upload?set=' ~ set_name }}">{{ back_text if assessment or rules_n else 'Upload my rules' }}</a></p>
+{% else %}
+<h1>All your rules {{ 'for “' ~ assessment ~ '”' if assessment else 'in “' ~ set_name ~ '”' }} are answered</h1>
+<div class="card rv-result" id="rv-result"><p class="rv-big"><b>{{ sums.covered }} of {{ sums.applicable }}</b> known ways are covered by a rule{% if sums.some %}, {{ sums.some }} more on some machines only{% endif %}.</p>
+<p class="muted">In the {{ sums.reviewed }} technique{{ 's' if sums.reviewed != 1 }} you answered for.{% if sums.not_counted %} {{ sums.not_counted }} way{{ 's are' if sums.not_counted != 1 else ' is' }} not counted: repeats, or cannot happen here.{% endif %} The detection scores did not change.</p></div>
+<p class="rv-next"><a class="btn" id="rv-next" href="/assess">Check my rules against a threat →</a> <a class="btn secondary" href="{{ back }}">{{ back_text }}</a>
+  <a href="/rules/ways?{{ query }}">See all answers in one table</a></p>{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('review.js') }}"></script>{% endblock %}

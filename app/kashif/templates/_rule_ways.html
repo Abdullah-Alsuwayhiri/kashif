@@ -1,0 +1,16 @@
+{# In the rule form, per technique: "Which ways does this rule detect?" Needs: sections (web/rules.py). #}
+{% import "_macros.html" as m %}
+{% import "_review.html" as rv %}
+{% for s in sections %}
+<fieldset class="rule-ways" id="rw-{{ s.id }}" data-tid="{{ s.id }}" data-tagged="{{ 'yes' if s.tagged else 'no' }}">
+  <legend>Which ways of <code>{{ s.id }}</code> {{ s.name }} does this rule detect?</legend>
+  <input type="hidden" name="shown" value="{{ s.id }}">
+  {% if not s.tagged %}<p class="small manual-note">This rule is not tagged with {{ s.id }}, so it does not count for its detection score.</p>{% endif %}
+  {% for w in s.ways %}<div class="rule-way"><label class="inline-l"><input type="checkbox" name="detects/{{ s.id }}" value="{{ w.way }}" {% if w.on %}checked{% endif %}> {{ w.way|hyphens }}{% if w.own %} <span class="tag">own way</span>{% endif %}</label>
+    {% if w.reason %}<div class="small muted">Not counted now: {{ w.reason }}. If you tick it, it counts again.</div>{% elif w.others %}<div class="small muted">Also detected by: {{ w.others|join(', ') }}</div>{% endif %}
+    {{ rv.steps(w) }}
+    {{ m.what_happens(w) }}</div>
+  {% endfor %}
+  {% if not s.ways %}<p class="small">MITRE lists no ways for this technique. You can describe your own.</p>{% endif %}
+  <label class="small">Another way that is not listed (optional)<input type="text" name="other/{{ s.id }}" value="{{ s.extra }}" maxlength="200" placeholder="describe it in a few words"></label>
+</fieldset>{% endfor %}

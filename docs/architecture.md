@@ -2,8 +2,8 @@
 
 Kashif is a FastAPI application with server-rendered pages (Jinja2, a little plain JavaScript, no front-end
 build). It does not re-implement the analysis: every visibility and detection calculation is done by the
-official [DeTT&CT](https://github.com/rabobank-cdc/DeTTECT) 2.0.0 command line, run unchanged as a subprocess,
-on MITRE ATT&CK® 16.1 kept on disk. Kashif's job is the workflow around it: guided input, checks, versioning,
+official [DeTT&CT](https://github.com/rabobank-cdc/DeTTECT) 2.2.0 command line, run unchanged as a subprocess,
+on MITRE ATT&CK® 18.1 kept on disk. Kashif's job is the workflow around it: guided input, checks, versioning,
 matrices, gaps and the report.
 
 ```
@@ -26,28 +26,34 @@ Rules the code keeps:
 - **Storage is the only code that writes to the data folder**, and every save is a git commit there, so any
   earlier version can be shown or restored.
 - **Reference data is read-only** and checked against a manifest of SHA-256 checksums (Settings → Reference data).
-- No module is longer than about 600 lines; `ruff` and `ruff format` run in pre-commit and CI.
+- Modules stay small, most under 400 lines; eight have 600 to 800. `ruff` and `ruff format` run in pre-commit and CI.
 
 ## Packages
 
 | Package | What it holds |
 |---|---|
 | `kashif/main.py` | Builds the app: routers, static files, error pages, start-up warm-up, redirects for renamed items |
-| `kashif/web/` | `home`, `datasources`, `rules`, `threats`, `techniques`, `assess`, `coverage`, `reports`, `runs`, `sigma`, `settings`, `items` routers; `common.py` (render, filters, stores) |
-| `kashif/services/` | `wizard` (guided threat assessment), `assessment` (threat × visibility × detection), `coverage`, `report`, `matrix` (ATT&CK-style SVG), `myrules` (your detection rules), `datasources` and `editing` (log-source files), `techfiles`, `threats`, `sigma` (read-only suggestions), `compare`, `overview`, `samples`, `suggest` |
+| `kashif/web/` | `home`, `datasources`, `rules`, `ways`, `threats`, `techniques`, `assess`, `coverage`, `reports`, `runs`, `sigma`, `settings`, `items` routers; `cti_import.py` (reading reports), `guard.py` (Host and Origin checks); `common.py` (render, filters, stores) |
+| `kashif/services/` | `wizard` (guided threat assessment), `assessment` (threat × visibility × detection), `coverage`, `report`, `matrix` (ATT&CK-style SVG), `myrules` (your detection rules), `datasources` and `editing` (log-source files), `techfiles`, `threats`, `plugins` (the plugin interface, see [PLUGINS.md](PLUGINS.md)), `rule_sources` with `sigma` and `splunk` (read-only suggestions), `compare`, `overview`, `samples`, `suggest`, `cti` (technique IDs from reports), `presets` (products to log sources), `ways` and `ways_excel` (the ways of a technique and the user's rules for them), `checklist` (reads checklists of earlier versions) |
 | `kashif/engine/` | `dettect.py` (CLI wrapper), `dettect_fast.py` (the same CLI with ATT&CK loaded once), `runs.py` (one folder per analysis, with inputs, commands and outputs), `attack.py` (tactics, techniques, groups, campaigns), `core.py` (reference data and manifest), `warm.py` |
 | `kashif/storage/` | `store.py` (versioned files), `items.py` (delete to Trash, restore, rename with redirect, duplicate), `prefs.py` |
 | `kashif/edition.py` | Detects the edition by probing which optional services answer (no dead buttons) |
 | `pdf/` | Full edition: small HTTP service that prints a report page to PDF with headless Chromium; refuses any network fetch from the document |
-| `navigator/` | Full edition: configuration of the official ATT&CK Navigator 4.9.5, offline on ATT&CK 16.1 |
+| `editor/` | Full edition: web server for the official DeTT&CT Editor files, unmodified, with their checksum list; the browser may load nothing from outside |
+| `navigator/` | Full edition: configuration of the official ATT&CK Navigator 5.3.2, offline on ATT&CK 18.1 |
 
 ## Data
 
 | Folder | Contents | Written by |
 |---|---|---|
-| reference data (`/srv/core` in the image) | ATT&CK 16.1 STIX bundles, DeTT&CT data-source lists and scoring table, SigmaHQ rules, CTID sensor mappings, `manifest.yaml` with checksums | `scripts/collect_core.py`, at image build time |
+| reference data (`/srv/core` in the image) | ATT&CK 18.1 STIX bundles, DeTT&CT data-source lists and scoring table, SigmaHQ and Splunk rules, CTID sensor mappings, CTID's technique implementations (`ways/`), `manifest.yaml` with checksums | `scripts/collect_core.py`, at image build time |
 | data folder (`/data`, a volume) | `datasources/`, `groups/` (threat scenarios), `techniques/`, `rules/`, `reports/`, `runs/`, `.trash/`, `moves.yaml`, `prefs.yaml`; a git repository | Kashif |
 | `cache/` inside the data folder | ATT&CK loaded once, DeTT&CT outputs by input checksum | Kashif; safe to delete |
+
+**Technique files and rule sets.** Detection scores live in DeTT&CT's technique file. Each pair of log sources and rule
+set has its own: `techniques/<log sources>.yaml` with the first set (`my-rules`), `techniques/<log sources>.<rule
+set>.yaml` with any other. A name typed by the user never contains a dot, so two pairs cannot share a file. The files are
+normal DeTT&CT technique files (version 1.2). Code: `services/rulesets.py`.
 
 File formats are DeTT&CT's own (data-source administration 1.1, technique administration 1.2, group
 administration), so every file Kashif writes opens in the DeTT&CT Editor and the DeTT&CT command line.
@@ -73,7 +79,7 @@ starts later is found without a restart.
 
 ## Tests
 
-- `app/tests/` – pytest (about 300 tests) in the dev image: every page, the wizard end to end through the real
+- `app/tests/` – pytest (more than 750 tests) in the dev image: every page, the wizard end to end through the real
   form fields, and **golden files**: the same sample inputs run through Kashif and through the plain DeTT&CT
   command line (`app/tests/golden/*.sh`) must give the same outputs.
 - `e2e/` – Playwright browser tests and a usability walk on a fresh, empty instance (`e2e/usability.sh`).

@@ -1,6 +1,6 @@
 #!/bin/bash
 # README images from a FRESH Lite instance with the fictional sample (e2e/test_demo_capture.py):
-#   bash e2e/demo.sh            -> docs/images/demo.gif, results-light.png, results-dark.png, detection-step.png, report.png
+#   bash e2e/demo.sh            -> docs/images/demo.gif, and the pictures of the README
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${E2E_OUT:-$PWD/e2e/out}"
@@ -24,7 +24,7 @@ for p in sorted(glob.glob('/in/frame-*.png')):
     frames.append(im.quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
     durations.append(hold * SLOT)
 frames[0].save('/img/demo.gif', save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True)
-for name in ('results-light', 'results-dark', 'detection-step', 'report'):
+for name in ('results-light', 'results-dark', 'detection-step', 'report', 'question', 'report-table'):
     im = Image.open(f'/in/{name}.png').convert('RGB')
     im.save(f'/img/{name}.png', optimize=True)
 for f in sorted(os.listdir('/img')):

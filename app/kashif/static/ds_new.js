@@ -4,6 +4,7 @@
   const items = Array.from(form.querySelectorAll('label.ds'));
   const q = document.getElementById('q');
   const count = document.getElementById('count');
+  const byName = new Map(items.map(el => [el.querySelector('input').value, el.querySelector('input')]));
 
   function chosenPlatforms() {
     const rows = Array.from(form.querySelectorAll('[data-sys]'));
@@ -31,9 +32,27 @@
       if (visible) shown++;
     });
     form.querySelectorAll('.dsgroup').forEach(g => { g.hidden = !g.querySelector('label.ds:not([hidden])'); });
+    // a product preset is offered only when it is used on a chosen platform and gives something there
+    form.querySelectorAll('input[name=preset]').forEach(p => {
+      const any = p.dataset.names.split('|').some(n => { const b = byName.get(n); return b && !b.disabled; });
+      const used = p.dataset.platforms.split('|').filter(Boolean);
+      const offer = any && (!plats || !used.length || used.some(x => plats.has(x)));
+      p.closest('label').hidden = !offer;
+      if (!offer) p.checked = false;
+    });
     const on = items.filter(el => el.querySelector('input').checked).length;
     count.textContent = `(${on} switched on, ${shown} shown)`;
   }
+  // product presets: ticking a product switches on its data sources; unticking switches off those no other ticked product gives
+  const presets = Array.from(form.querySelectorAll('input[name=preset]'));
+  presets.forEach(p => p.addEventListener('change', () => {
+    const keep = new Set();
+    presets.filter(x => x.checked).forEach(x => x.dataset.names.split('|').forEach(n => keep.add(n)));
+    p.dataset.names.split('|').forEach(n => {
+      const box = byName.get(n);
+      if (box && !box.disabled) box.checked = p.checked ? true : keep.has(n);
+    });
+  }));
   form.addEventListener('change', update);
   q.addEventListener('input', update);
   document.getElementById('all-on').addEventListener('click', () => {

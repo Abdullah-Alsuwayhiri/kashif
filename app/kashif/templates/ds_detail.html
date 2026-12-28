@@ -3,15 +3,17 @@
 {% block title %}{{ name }}{% endblock %}
 {% block body %}
 {% import "_guide.html" as g %}
-{{ g.head(name, 'Your log sources: which logs you collect, for which groups of machines, and how good each one is (0–5). Every save is a new version.', [('Log sources', '/datasources')]) }}
-{% if created %}<div class="box ok">✓ Created and checked. Now fill the details and data quality below.</div>{% endif %}
+{{ g.head(name, 'Your log sources: which logs you collect, on which machine groups, and a quality score (0–5) that says how far you can trust each one. Every save is a new version.', [('Log sources', '/datasources')], help='logs', asked=True) }}
+{% if created %}<div class="box ok">✓ Created and checked. Every log source starts switched on, with your starting quality. Review them below: each one says “not reviewed” until you change its scores (if you agree with them, clear its comment).</div>{% endif %}
 {% if saved %}<div class="box ok" id="saved-box">
   {% if saved == 'same' %}No change: the file was not saved again.
   {% else %}✓ {% if restored %}Version <code>{{ restored }}</code> restored as a new version{% elif imported %}Imported and saved as version{% else %}Saved as new version{% endif %} <code>{{ saved }}</code>. Checks passed.
-    {% if last_changes %}<ul>{% for c in last_changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+    {% if last_changes|length > 12 %}<details><summary>{{ last_changes|length }} values changed</summary><ul>{% for c in last_changes %}<li>{{ c }}</li>{% endfor %}</ul></details>
+    {% elif last_changes %}<ul>{% for c in last_changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
   {% endif %}</div>{% endif %}
 {% if errors %}<div class="box error"><strong>This file has problems:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-{% if warnings %}<div class="box warn" id="warnings"><strong>Check:</strong><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+{% if warnings %}<div class="box warn" id="warnings">{% if warnings|length > 12 %}<details><summary><strong>{{ warnings|length }} things to check</strong> (nothing is blocked)</summary><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></details>
+{% else %}<strong>Check:</strong><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
 
 <p class="item-actions" id="item-actions"><a href="/items/datasources/{{ name }}/rename">Rename</a>
   <form class="inline" method="post" action="/items/datasources/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>
@@ -20,7 +22,7 @@
 
 {# ------------------------------------------------------------ systems #}
 <form method="post" action="/datasources/{{ name }}/systems" class="card" id="systems-form">
-  <h2 style="margin-top:0">Groups of machines</h2>
+  <h2 style="margin-top:0">Machine groups</h2>
   <span class="help">Renaming a group also renames it in every entry.
   A group that entries still use cannot be removed.</span>
   {% if sys_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in sys_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
@@ -30,20 +32,40 @@
   </div>
   <template id="sys-template">{{ system_row('__I__', {'name': '', 'orig': '', 'platforms': [], 'remove': False}, cat.platforms, edit=True) }}</template>
   <p class="suggest">Suggestions: {% for n, ps in suggested_systems %}<button type="button" class="chip-btn" data-suggest-name="{{ n }}" data-suggest-platforms="{{ ps|join('|') }}">{{ n }} <span class="muted">({{ ps|join(', ') }})</span></button>{% endfor %}</p>
-  <p><button type="button" class="btn secondary small" id="add-system">+ Add system</button>
-     <button class="btn" type="submit">Save systems</button></p>
+  <p><button type="button" class="btn secondary small" id="add-system">+ Add machine group</button>
+     <button class="btn" type="submit">Save machine groups</button></p>
 </form>
+
+{# ------------------------------------------------------------ fill by product #}
+{% if fill_products %}
+<details class="tech" id="fill-product" {% if fill_open %}open{% endif %}>
+  <summary>Change the quality of one product’s log sources at once</summary>
+  {% if fill_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in fill_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post" action="/datasources/{{ name }}/fill-product">
+    <input type="hidden" name="base" value="{{ base }}">
+    <p class="help">A shortcut, not a second list to fill in: the logs of one product usually come from the same machines, with the same delay and the same retention. Pick a product, change its scores, and all its log sources below get them. Log sources fed by several products are their own group, “(several products)”: score them for the mix.</p>
+    <label>Product <select name="product">{% for p in fill_products %}<option value="{{ p.product }}" {% if p is sameas fill %}selected{% endif %}>{{ p.product }} – {{ p.entries }} log source{{ 's' if p.entries != 1 }}{% if p.unscored - p.empty %}, {{ p.unscored - p.empty }} not reviewed{% endif %}{% if p.empty %}, {{ p.empty }} without any score{% endif %}</option>{% endfor %}</select></label>
+    <noscript><button class="btn small secondary" type="submit" formmethod="get" formaction="/datasources/{{ name }}#fill-product">Show the scores of this product</button></noscript>
+    <p class="help">The boxes start on the scores these log sources have now.</p>
+    <div class="dq-row">{% for d in dims %}<label>{{ d.replace('_', ' ')|capitalize }} <select name="dq_{{ d }}" title="{{ qt[d].description }} {{ qt[d].questions }}"><option value="" data-differ {% if fill.dq[d] is none %}selected{% else %}hidden disabled{% endif %}>they differ – leave them</option>{% for sc in qt[d].scores %}<option value="{{ sc.value }}" title="{{ sc.text }}" {% if fill.dq[d] is not none and fill.dq[d]|string == sc.value|string %}selected{% endif %}>{{ sc.value }} – {{ sc.name }}</option>{% endfor %}</select></label> {% endfor %}
+      <label>Available for analytics <select name="analytics"><option value="" data-differ {% if fill.analytics is none %}selected{% else %}hidden disabled{% endif %}>they differ – leave them</option><option value="yes" {% if fill.analytics %}selected{% endif %}>Yes</option><option value="no" {% if fill.analytics is false %}selected{% endif %}>No</option></select></label></div>
+    <label class="chip"><input type="checkbox" name="only_unscored" value="yes" {% if fill.unscored %}checked{% endif %}> Only the log sources nobody reviewed yet</label>
+    <p><button class="btn" type="submit">Change these log sources</button></p>
+  </form>
+  <script type="application/json" id="fill-data">{{ fill_products|tojson }}</script>
+</details>
+{% endif %}
 
 {# ------------------------------------------------------------ entries #}
 <form method="post" action="/datasources/{{ name }}/entries" class="card" id="entries-form">
   {% set n_ds = entries|map(attribute='ds')|unique|list|length %}
   <h2 style="margin-top:0" id="entries-count">{{ n_ds }} log source{{ 's' if n_ds != 1 }}, {{ entries|length }} entr{{ 'ies' if entries|length != 1 else 'y' }}</h2>
-  <p class="help">Each log source has one entry per group of machines it covers. Press <b>Edit quality</b> to score it. <b>Enabled</b> = some quality score above 0 (switching it off sets the five scores to 0, on sets them to 1). <b>Products</b>: the product that generates the log (e.g. Sysmon, an email gateway), not the SIEM that stores it. <b>Available for analytics</b> = analysts can search and build rules on this data (e.g. it is in the SIEM); it does not change the scores.</p>
+  <p class="help">Each log source has one entry per machine group it covers. Press <b>Edit quality</b> to score it. <b>Enabled</b> = some quality score above 0 (switching it off sets the five scores to 0, on sets them to 1). <b>Products</b>: the product that generates the log (e.g. Sysmon, an email gateway), not the SIEM that stores it. <b>Available for analytics</b> = analysts can search and build rules on this data (e.g. it is in the SIEM); it does not change the scores.</p>
   <datalist id="known-products">{% for p in known_products %}<option value="{{ p }}">{% endfor %}</datalist>
   <details class="tech" id="dq-help"><summary>About the quality scores</summary>
   Five dimensions, each scored 0–5 with the official scoring table (hover a field for its description and question).
   <b>0 = None: “do not know / not documented / not applicable”</b> – it does not mean bad; an entry with all five at 0 counts as not available.
-  For Timeliness and Consistency the official table has text only for 1, 3 and 5. A log source can have several entries, one per group of machines; “all” = every machine and cannot be combined.</details>
+  For Timeliness and Consistency the official table has text only for 1, 3 and 5. A log source can have several entries, one per machine group; “all” = every machine and cannot be combined.</details>
   {% if entry_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in entry_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
   <input type="hidden" name="base" value="{{ base }}">
   <div class="entries-wrap">
@@ -78,7 +100,7 @@
 
 <details class="tech"><summary>Details for power users</summary>
 <p class="small">DeTT&amp;CT data-source-administration 1.1 · domain {{ doc.domain }} · name inside the file: <code>{{ doc.name }}</code> · <a href="/files/datasources/{{ name }}">View the YAML</a>.
-  Saving runs the DeTT&amp;CT health check. “Groups of machines” are DeTT&amp;CT systems (<code>applicable_to</code>).</p>
+  Saving runs the DeTT&amp;CT health check. “Machine groups” are DeTT&amp;CT’s “systems” (<code>applicable_to</code>).</p>
 {% if edition.features.editor %}<p class="small"><a href="/datasources/{{ name }}/fill">Edit in the DeTT&amp;CT Editor and import</a></p>{% endif %}</details>
 
 {# ------------------------------------------------------------ versions #}

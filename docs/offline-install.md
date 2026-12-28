@@ -1,6 +1,6 @@
 # Offline install (isolated networks)
 
-Kashif needs no internet while it runs: ATT&CK 16.1 and the other reference data are built into the images.
+Kashif needs no internet while it runs: ATT&CK 18.1 and the other reference data are built into the images.
 For a machine with no internet access at all, make an **offline bundle** on a connected machine and copy it over.
 
 ## 1. Make the bundle (connected machine)
@@ -43,12 +43,12 @@ Needs Docker with Compose v2 on the isolated machine.
 ./install.sh        # checks the files, loads the images, starts Kashif
 ```
 
-Open http://127.0.0.1:8000/. Settings → Reference data shows ATT&CK 16.1 and every checksum as verified.
+Open http://127.0.0.1:8000/. Settings → Reference data shows ATT&CK 18.1 and every checksum as verified.
 
 Configuration is the same as for a normal install: edit `.env` (for example `KASHIF_BIND` to reach Kashif from
 other machines, or `KASHIF_DATA` to keep the data in a folder) and run `docker compose up -d` again.
 
 ## Upgrade
 
-Make a bundle of the new version, copy it, run its `install.sh`. The data volume (`kashif-data`) or your
-`KASHIF_DATA` folder is kept; back it up first (see the [FAQ](faq.md)).
+Make a bundle of the new version, copy it, run its `install.sh`. The Docker volume with your data, or your
+`KASHIF_DATA` folder is kept; back it up first (see the [FAQ](faq.md#backup)).

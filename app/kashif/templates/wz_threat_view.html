@@ -13,7 +13,7 @@
 <p class="muted small">To assess another threat, start a <a href="/assess">new threat assessment</a>; this one stays as it is.</p>
 <div class="wizard-nav"><a class="btn secondary" href="/assess">← All assessments</a><a class="btn" href="{{ wbase }}/logs">Next: my logs →</a></div>
 <details class="tech"><summary>Details for power users</summary>
-<p class="small">Threat: {% if doc.threat.kind == 'attack' %}ATT&amp;CK 16.1 IDs {{ (doc.threat.groups + doc.threat.campaigns)|join(', ') }}, run as <code>g -g/-c</code>; saved copy{% else %}saved scenario{% endif %}
+<p class="small">Threat: {% if doc.threat.kind == 'attack' %}ATT&amp;CK 18.1 IDs {{ (doc.threat.groups + doc.threat.campaigns)|join(', ') }}, run as <code>g -g/-c</code>; saved copy{% else %}saved scenario{% endif %}
 <a href="/threats/{{ doc.threat.scenario }}">{{ doc.threat.scenario }}</a> (DeTT&amp;CT group-administration file). Assessment file: <code>assessments/{{ aid }}.yaml</code>.</p>
 </details>
 {% endblock %}

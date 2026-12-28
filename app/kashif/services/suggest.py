@@ -19,7 +19,7 @@ HERE = os.path.dirname(__file__)
 SYSTEMS = [
     ('workstations', ['Windows']),
     ('servers', ['Windows', 'Linux']),
-    ('network', ['Network']),
+    ('network', ['Network Devices']),
     ('m365', ['Office Suite', 'SaaS']),
     ('identity', ['Identity Provider']),
 ]
@@ -101,7 +101,7 @@ def grouped_datasources(
     cat: 'Catalogue', system_platforms: Iterable[list[str] | None], exclude: Container[str]
 ) -> tuple[list[tuple[str, list[str]]], list[tuple[str, list[str]]]]:
     """Data-source picker: [(group label, [names])], names on the file's platforms first,
-    the rest under 'Other platforms: <group>'. Groups = ATT&CK data source (STIX 16.1)."""
+    the rest under 'Other platforms: <group>'. Groups = ATT&CK data source (STIX 18.1)."""
     plats = set()
     allp = False
     for ps in system_platforms:

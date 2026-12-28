@@ -1,6 +1,6 @@
 """Data-source administration files (DeTT&CT format 1.1): create, validate and compare.
 
-The default object for one data source is copied from the official DeTT&CT Editor v2.0.0
+The default object for one data source is copied from the official DeTT&CT Editor v2.2.0
 (editor/src/constants.js, YAML_OBJ_DATA_SOURCES), except date_registered = the day the file is created.
 """
 
@@ -8,13 +8,15 @@ import datetime as dt
 import difflib
 import io
 import re
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from ruamel.yaml import YAML
-from ruamel.yaml.error import MarkedYAMLError, YAMLError
+from ruamel.yaml.error import YAMLError
 
 from ..config import Settings
 from ..storage.store import Store
+from . import yamltext
 
 if TYPE_CHECKING:
     from ..engine.core import Catalogue
@@ -33,6 +35,9 @@ DETAIL_KEYS = [
     'comment',
     'data_quality',
 ]
+STARTING = (1, 2, 3, 4, 5)  # qualities a new file can start with, on DeTT&CT's scale
+START_NOTE = 'Starting quality {}, not reviewed yet.'
+START_RE = re.compile(r'Starting quality ([1-5]), not reviewed yet\.')
 NAME_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{1,62}$')
 
 
@@ -59,9 +64,19 @@ def check_file_name(name: str) -> str | None:
     return None
 
 
-def build(name: str, selected: list[str], systems: list[dict], today: dt.date | None = None) -> dict:
+def build(
+    name: str,
+    selected: list[str],
+    systems: list[dict],
+    today: dt.date | None = None,
+    quality: int = 0,
+    products: dict[str, list[str]] | None = None,
+    applies: dict[str, list[str]] | None = None,
+) -> dict:
     """Return the data-source file (dict, insertion-ordered) for the selected official names.
-    systems: [{'name': applicable_to, 'platforms': [...]}]; no platform = 'all'."""
+    systems: [{'name': applicable_to, 'platforms': [...]}]; no platform = 'all'.
+    quality = the starting score of every dimension; above 0 the comment says that nobody reviewed it yet.
+    products / applies = per name the products that give it and the systems it starts on (default: none / 'all')."""
     today = today or dt.date.today()
     data_sources = []
     for n in selected:
@@ -70,13 +85,13 @@ def build(name: str, selected: list[str], systems: list[dict], today: dt.date | 
                 'data_source_name': n,
                 'data_source': [
                     {
-                        'applicable_to': ['all'],
+                        'applicable_to': list((applies or {}).get(n) or ['all']),
                         'date_registered': today,
                         'date_connected': None,
-                        'products': [],
+                        'products': list((products or {}).get(n) or []),
                         'available_for_data_analytics': False,
-                        'comment': '',
-                        'data_quality': {d: 0 for d in DQ_DIMENSIONS},
+                        'comment': START_NOTE.format(quality) if quality else '',
+                        'data_quality': {d: quality for d in DQ_DIMENSIONS},
                     }
                 ],
             }
@@ -100,7 +115,7 @@ def dump(doc: dict) -> str:
 
 def load(text: str) -> Any:
     """Parsed YAML of a data-source file."""
-    return YAML(typ='safe').load(text)
+    return yamltext.load(text)
 
 
 def allowed_names(systems: list[dict], catalogue: 'Catalogue') -> set[str]:
@@ -126,7 +141,9 @@ def validate_create(
             'the existing file is not changed.'
         )
     if not systems:
-        errors.append('Add at least one system (a name for a group of systems, e.g. office-workstations).')
+        errors.append(
+            'Add at least one machine group (a name for machines with the same logs, e.g. office-workstations).'
+        )
     else:
         errors += check_systems(systems, catalogue)
     if not selected:
@@ -138,7 +155,7 @@ def validate_create(
         allowed = allowed_names(systems, catalogue)
         off = [n for n in selected if catalogue.is_official(n) and n not in allowed]
         if off:
-            errors.append("Not available on any system's platform(s): " + ', '.join(off))
+            errors.append('Not available on the platform(s) of any machine group: ' + ', '.join(off))
     if len(set(selected)) != len(selected):
         errors.append('The same data source was selected twice.')
     return errors
@@ -175,6 +192,27 @@ def normalise(doc: dict) -> dict[str, list[dict]]:
     return out
 
 
+def is_start(comment: str, dq: Mapping[str, object]) -> bool:
+    """Does this entry still have the quality it was created with? (Its comment says so, and all five scores agree.)"""
+    m = START_RE.search(comment or '')
+    return bool(m) and all(dq.get(k) == int(m.group(1)) for k in DQ_DIMENSIONS)
+
+
+def clean_name(name: str) -> str:
+    """A log-source name without DeTT&CT's suffix."""
+    return name.replace(' (DeTT&CT)', '').replace(' [DeTT&CT data source]', '')
+
+
+def review_state(text: str, used: Iterable[str] | None = None) -> tuple[int, int, int]:
+    """(log sources a visibility rests on, how many of them nobody reviewed: they still have their starting quality in at least
+    one entry, all log sources of the file that have a quality). used = the log sources that see the techniques in question;
+    None = all of the file."""
+    rows = [{**r, 'name': clean_name(str(r['name']))} for r in summary(load(text) or {})]
+    every = {r['name'] for r in rows if not r['empty']}
+    names = every if used is None else {clean_name(x) for x in used}
+    return len(names), len({r['name'] for r in rows if r['start'] and r['name'] in names}), len(every | names)
+
+
 def header(doc: dict) -> dict:
     """The header fields of a data-source file."""
     return {k: doc.get(k) for k in ('version', 'file_type', 'name', 'domain', 'systems')}
@@ -187,11 +225,8 @@ def validate_import(text: str, catalogue: 'Catalogue') -> tuple[dict | None, lis
         return None, ['The file is empty.'], []
     try:
         doc = load(text)
-    except MarkedYAMLError as e:
-        line = e.problem_mark.line + 1 if e.problem_mark else '?'
-        return None, [f'The file is not valid YAML (line {line}: {e.problem}).'], []
     except YAMLError as e:
-        return None, [f'The file is not valid YAML ({e}).'], []
+        return None, [yamltext.said(e)], []
     if not isinstance(doc, dict):
         return None, ['The file does not look like a DeTT&CT file (no key: value fields at the top).'], []
     ft = doc.get('file_type')
@@ -208,8 +243,8 @@ def validate_import(text: str, catalogue: 'Catalogue') -> tuple[dict | None, lis
         return (
             None,
             [
-                f"File format version is {doc.get('version')!r}; Kashif needs 1.1 (DeTT&CT 2.0.0). "
-                'Open and save the file in the DeTT&CT Editor 2.0.0 to upgrade it.'
+                f"File format version is {doc.get('version')!r}; Kashif needs 1.1 (DeTT&CT 2.2.0). "
+                'Open and save the file in the DeTT&CT Editor 2.2.0 to upgrade it.'
             ],
             [],
         )
@@ -228,11 +263,11 @@ def validate_import(text: str, catalogue: 'Catalogue') -> tuple[dict | None, lis
         if not catalogue.is_official(n):
             hint = difflib.get_close_matches(str(n), catalogue.names, n=1, cutoff=0.6)
             errors.append(
-                f"'{n}' is not an official data-source name (DeTT&CT 2.0.0 / ATT&CK 16.1)."
+                f"'{n}' is not an official data-source name (DeTT&CT 2.2.0 / ATT&CK 18.1)."
                 + (f" Did you mean '{hint[0]}'?" if hint else '')
             )
         if n in seen:
-            errors.append(f"'{n}' appears twice. Keep one entry and put several systems inside it.")
+            errors.append(f"'{n}' appears twice. Keep one entry and put several machine groups inside it.")
         seen.add(n)
         details = ds.get('data_source')
         if isinstance(details, dict):
@@ -301,6 +336,7 @@ def summary(doc: dict) -> list[dict]:
                     'date_connected': d.get('date_connected'),
                     'dq': [dq.get(k) for k in DQ_DIMENSIONS],
                     'empty': all(dq.get(k) == 0 for k in DQ_DIMENSIONS),
+                    'start': is_start(d.get('comment') or '', dq),
                 }
             )
     return rows
@@ -315,7 +351,7 @@ def health(settings: Settings, text: str) -> 'HealthResult':
 
 def file_rows(st: Store, sample_name: str | None = None, history: bool = True) -> list[dict]:
     """One row per log-source file: name, number of log sources and entries, how many entries have quality
-    scores ('filled'), systems, last change and whether it is the loaded sample."""
+    scores ('filled'), how many the user reviewed, systems, last change and whether it is the loaded sample."""
     out = []
     for n in st.list():
         doc = load(st.read(n))
@@ -325,6 +361,8 @@ def file_rows(st: Store, sample_name: str | None = None, history: bool = True) -
             'count': len({r['name'] for r in rows}),
             'entries': len(rows),
             'filled': sum(1 for r in rows if not r['empty']),
+            'starting': sum(1 for r in rows if r['start']),  # filled, but with the quality the file was created with
+            'reviewed': sum(1 for r in rows if not r['empty'] and not r['start']),
             'systems': [str(x.get('applicable_to')) for x in doc.get('systems') or []],
             'sample': n == sample_name,
         }

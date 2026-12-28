@@ -1,5 +1,5 @@
 """Sigma suggestions per technique (read-only). Oracle: oracles/sig_scan.py (the manual step) on the
-same SigmaHQ 698f091 folder."""
+same SigmaHQ 0e3b749 folder."""
 
 import html
 import json

@@ -32,18 +32,25 @@
 
 <div class="card" id="data-card"><h3>Reference data</h3>
   <p>MITRE ATT&amp;CK® Enterprise <b>{{ attack_version }}</b>, kept locally – no internet needed.</p>
-  {% if problems %}<div class="box error"><strong>Reference data check failed</strong><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+  {% if problems %}{% include "_core_problems.html" %}
   {% else %}<p class="ok">✓ All reference files match their recorded checksums.</p>{% endif %}</div>
+
+<div class="card" id="plugins-card"><h3>Rule sources and plugins</h3>
+  <ul class="small">{% for s in sources %}<li><b>{{ s.name }}</b> – {{ s.licence }}, version <code>{{ s.commit[:7] }}</code></li>{% endfor %}</ul>
+  <p class="small muted">Plugins are installed by the administrator on the machine Kashif runs on. They cannot be uploaded here.</p>
+  {% include "_plugin_problems.html" %}</div>
 
 <section class="card" id="about"><h3>About &amp; credits</h3>
   <p><b>Kashif {{ edition.version }}</b> ({{ edition.name }} edition) – detection coverage assessment. Built by Abdullah Alsuwayhiri. Free software under the GNU General Public License v3.0 (see LICENSE and NOTICE in the source).</p>
   <p>Kashif guides the workflow of these open projects and runs them unchanged:</p>
   <ul class="small">
-    <li><b>DeTT&amp;CT</b> 2.0.0 – analysis engine (rabobank-cdc/DeTTECT, GPL-3.0).</li>
+    <li><b>DeTT&amp;CT</b> 2.2.0 – analysis engine (rabobank-cdc/DeTTECT, GPL-3.0).</li>
     <li><b>MITRE ATT&amp;CK®</b> {{ attack_version }} – techniques, groups and data sources. © The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation. ATT&amp;CK® is a registered trademark of The MITRE Corporation. MITRE does not endorse Kashif.</li>
-    <li><b>ATT&amp;CK Navigator</b> 4.9.5 – layer format; bundled in the Full edition (Apache-2.0).</li>
-    <li><b>SigmaHQ</b> rules, commit 698f091 – rule suggestions (Detection Rule License 1.1); the Sigma specification (sigma-specification).</li>
+    <li><b>ATT&amp;CK Navigator</b> 5.3.2 – layer format; bundled in the Full edition (Apache-2.0).</li>
+    <li><b>SigmaHQ</b> rules, commit 0e3b749 – rule suggestions (Detection Rule License 1.1); the Sigma specification (sigma-specification).</li>
+    <li><b>Splunk</b> security content 5.26.0 – detection rules (Apache-2.0, © Splunk Inc.).</li>
     <li><b>Center for Threat-Informed Defense</b> Security Stack Mappings – log-source references (Apache-2.0).</li>
+    <li><b>Summiting the Pyramid</b> (Center for Threat-Informed Defense), commit 9110b92 – the ways of each technique (Apache-2.0, © MITRE).</li>
     <li><b>IBM Plex</b> typeface (SIL Open Font License 1.1).</li>
   </ul>
   {% if manifest %}<table class="small"><thead><tr><th>Source</th><th>Version</th><th>Commit</th><th>Licence</th></tr></thead><tbody>

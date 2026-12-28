@@ -49,7 +49,7 @@ def upload_sample_rules(client):
         '/rules/upload',
         files={'file': ('rules.csv', open(os.path.join(SAMPLES, 'sample-rules-email.csv'), 'rb').read())},
     )
-    token = re.search(r'action="/rules/upload/([0-9a-f]{16})"', r.text).group(1)
+    token = re.search(r'action="/rules/upload/([0-9a-f]{16})\?set=my-rules"', r.text).group(1)
     assert client.post(f'/rules/upload/{token}', follow_redirects=False).status_code == 303
 
 
@@ -144,8 +144,14 @@ def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
             assert scores(mine) == scores(gold), n
     # plain summary + next panel from the results
     res = json.load(open(os.path.join(run.dir, 'output', 'assessment.json')))
-    nd = res['totals']['no_detection']
-    assert re.search(rf'{nd} of 10(</b>)? techniques? (have|has) no rule that alerts', t), t[t.find('of 10') :][:300]
+    cards = re.findall(r'<div class="kpi"[^>]*><span class="kpi-n">([^<]+)</span>', t)
+    totals = res['totals']
+    assert cards == [
+        f'{totals["visibility_pct"]}%',
+        f'{totals["detection_pct"]}%',
+        '10',
+        str(totals['visible_not_detected']),
+    ]
     # create report -> report editor with this run
     r = client.post(f'/assess/{aid}/report', follow_redirects=False)
     assert r.status_code == 303 and r.headers['location'].startswith('/reports/report-')
@@ -291,3 +297,35 @@ def test_threat_choice_screens_and_errors(client):
     r = client.post('/assess/new/build', data={'group_name': ''})
     assert 'Tick at least one technique' in text(r) and 'Give the threat a short name' in text(r)
     assert client.get('/assess/a-20990101-000000').status_code == 404
+
+
+def test_threat_cards_say_what_the_user_holds_and_the_common_ones_come_first(client):
+    """The report card first, less common ways under "Other ways", and no way to a list that is empty."""
+    t = text(client.get('/assess'))
+    order = [t.index(x) for x in ('how-report', 'how-attack', 'how-saved', 'Other ways', 'how-upload', 'how-build')]
+    assert order == sorted(order)
+    assert 'Read a threat report (PDF, text, Navigator layer, STIX)' in t and 'Upload a DeTT&CT threat file (YAML)' in t
+    assert 'Nothing is saved yet' in t and 'href="/assess/new/saved"' not in t
+    client.post('/assess/new/build', data={'group_name': 'Mine', 'technique': ['T1566.001']})
+    t = text(client.get('/assess'))
+    assert 'href="/assess/new/saved"' in t and '1 saved' in t and 'Nothing is saved yet' not in t
+
+
+def test_my_assessments_lists_finished_ones_first_with_results_and_report(client, monkeypatch):
+    """Results are easy to find again; "Delete" ends the row."""
+    from kashif.services import overview
+
+    assert 'No assessments yet' in text(client.get('/assessments'))
+    for name in ('First', 'Second'):
+        client.post('/assess/new/build', data={'group_name': name, 'technique': ['T1566.001']})
+    start = text(client.get('/assess'))
+    assert 'Or continue an assessment' in start and 'href="/assessments"' in start
+    monkeypatch.setattr(overview, 'assessment_state', lambda s, d: 'done' if d['title'] == 'First' else 'draft')
+    assert 'Your assessments</h2>' in text(client.get('/assess'))
+    page = text(client.get('/assessments'))
+    rows = page.split('<tbody>')[1].split('</tr>')
+    assert 'First' in rows[0] and '>Results</a>' in rows[0] and '>Report</button>' in rows[0]
+    assert 'Second' in rows[1] and '>Continue</a>' in rows[1] and '>Results</a>' not in rows[1]
+    assert all(r.rstrip().endswith('>Delete</a></span></td>') for r in rows[:2])
+    analyze, results = page.split('id="nav-analyze"')[1].split('id="nav-results"')
+    assert 'aria-current' not in analyze and 'aria-current' in results.split('</summary>')[0]

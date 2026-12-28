@@ -1,0 +1,34 @@
+{
+ "type": "bundle",
+ "id": "bundle--1",
+ "objects": [
+  {
+   "type": "attack-pattern",
+   "id": "attack-pattern--1",
+   "name": "Spearphishing Attachment",
+   "external_references": [
+    {
+     "source_name": "mitre-attack",
+     "external_id": "T1566.001"
+    }
+   ]
+  },
+  {
+   "type": "attack-action",
+   "id": "attack-action--1",
+   "name": "Run PowerShell",
+   "technique_id": "T1059.001"
+  },
+  {
+   "type": "attack-pattern",
+   "id": "attack-pattern--2",
+   "name": "Screen Capture (mobile)",
+   "external_references": [
+    {
+     "source_name": "mitre-attack",
+     "external_id": "T1513"
+    }
+   ]
+  }
+ ]
+}

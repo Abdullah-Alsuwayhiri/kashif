@@ -8,10 +8,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from ..engine.attack import attack
 from ..services import datasources as dsf
 from ..services import threats as thr
-from ..storage.store import StoreError
-from .common import MAX_UPLOAD, S, attack_actors, check_ds_name, render, slug_name, tstore
+from ..storage.store import TakenError
+from .common import S, attack_actors, check_ds_name, render, slug_name, tstore
+from .forms import MAX_UPLOAD, PageForm, PageRoute
 
-router = APIRouter()
+router = APIRouter(route_class=PageRoute)
 
 
 @router.get('/threats', response_class=HTMLResponse)
@@ -64,14 +65,13 @@ def threat_new(request: Request, groups: str = '') -> Response:
         request,
         selected=sel,
         group_name=' + '.join(names),
-        campaign=('ATT&CK 16.1: ' + ', '.join(seed)) if seed else '',
+        campaign=('ATT&CK 18.1: ' + ', '.join(seed)) if seed else '',
     )
 
 
 @router.post('/threats/save', response_class=HTMLResponse)
-async def threat_save(request: Request) -> Response:
+def threat_save(request: Request, form: PageForm) -> Response:
     """Save a scenario from the builder (new, or a new version)."""
-    form = await request.form()
     att = attack(S().core)
     name = slug_name(form.get('name'))
     group_name = (form.get('group_name') or '').strip()
@@ -81,6 +81,7 @@ async def threat_save(request: Request) -> Response:
     errors = []
     if dsf.check_file_name(name):
         errors.append(dsf.check_file_name(name).replace('File name', 'Scenario name'))
+    errors += [thr.brace(label) for label, v in (('The name', group_name), ('The campaign', campaign)) if '}' in v]
     if not group_name:
         errors.append('Give the scenario a group name (what the threat is called in the matrices).')
     if not selected:
@@ -91,18 +92,16 @@ async def threat_save(request: Request) -> Response:
     ts = tstore()
     if not errors:
         if editing_:
-            if form.get('base') != ts.head(name):
-                errors.append(
-                    'The scenario changed since you opened this page. Nothing was saved; reload and try again.'
-                )
-            else:
-                rev = ts.save_version(name, text, f'Scenario builder: {group_name} ({len(selected)} techniques)')
-                return RedirectResponse(f'/threats/{name}?saved={rev or "same"}', status_code=303)
+            with ts.lock():
+                if form.get('base') == ts.head(name):
+                    rev = ts.save_version(name, text, f'Scenario builder: {group_name} ({len(selected)} techniques)')
+                    return RedirectResponse(f'/threats/{name}?saved={rev or "same"}', status_code=303)
+            errors.append('The scenario changed since you opened this page. Nothing was saved; reload and try again.')
         else:
             try:
                 ts.create(name, text, f'Scenario builder: {group_name} ({len(selected)} techniques)')
                 return RedirectResponse(f'/threats/{name}?saved=new', status_code=303)
-            except StoreError:
+            except TakenError:
                 errors.append(f"A scenario named '{name}' already exists. Choose another name.")
     return _builder(
         request,
@@ -118,9 +117,9 @@ async def threat_save(request: Request) -> Response:
 
 
 @router.post('/threats/import', response_class=HTMLResponse)
-async def threat_import(request: Request, file: UploadFile, name: str = Form('')) -> Response:
+def threat_import(request: Request, file: UploadFile, name: str = Form('')) -> Response:
     """Import a DeTT&CT group file as a threat scenario."""
-    raw = await file.read(MAX_UPLOAD + 1)
+    raw = file.file.read(MAX_UPLOAD + 1)
     att = attack(S().core)
     name = slug_name(name or os.path.splitext(file.filename or '')[0])
     errors, warnings = [], []
@@ -137,7 +136,7 @@ async def threat_import(request: Request, file: UploadFile, name: str = Form('')
     if not errors:
         try:
             tstore().create(name, text, f'Import group file {file.filename}')
-        except StoreError:
+        except TakenError:
             errors.append(f"A scenario named '{name}' already exists. Choose another name.")
     if errors:
         return render(

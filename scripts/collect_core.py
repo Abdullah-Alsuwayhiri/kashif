@@ -6,9 +6,10 @@ Stdlib only (runs on the host without pip). Re-runnable: it rebuilds core/ from 
     python3 scripts/collect_core.py [--data DIR] [--vendor DIR]
 
 Sources (all pinned; see PINS below):
-  attack/    MITRE ATT&CK STIX 2.1, v16.1, laid out the way DeTT&CT --local-stix-path expects
-  dettect/   DeTT&CT v2.0.0 data-source lists (official names and platforms)
-  sigma/     SigmaHQ rules at commit 698f091 (rules, threat hunting, emerging threats, ...)
+  attack/    MITRE ATT&CK STIX 2.1, v18.1, laid out the way DeTT&CT --local-stix-path expects
+  dettect/   DeTT&CT v2.2.0 data-source lists (official names and platforms)
+  sigma/     SigmaHQ rules, release r2026-04-01 = commit 0e3b749: the last release whose tags fit ATT&CK 18.1
+             (later releases tag with technique IDs that 18.1 does not have, so their rules would not be found)
   mappings/  CTID Sensor Mappings to ATT&CK (SMAP) + Sigma taxonomy appendix (for log-source matching, planned)
 After collection core/ is made read-only.
 """
@@ -28,23 +29,31 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-ATTACK_COMMIT = '7eb3ca57f218e1d4f01afdb3e0cdc3b526556173'  # tag v16.1 of mitre-attack/attack-stix-data
+ATTACK_COMMIT = '7ad8a86f41edc91dd37de0487b0c2f44ae3a3af7'  # tag v18.1 of mitre-attack/attack-stix-data
 ATTACK_RAW = f'https://raw.githubusercontent.com/mitre-attack/attack-stix-data/{ATTACK_COMMIT}/'
+
 
 PINS = {
     'dettect': {
         'repo': 'https://github.com/rabobank-cdc/DeTTECT',
-        'ref': 'v2.0.0',
-        'commit': '07b3d3b1388cb46ea6f32f08383141b93df4eba5',
+        'ref': 'v2.2.0',
+        'commit': 'ada07a5f04d3a52f7dddf89867a15da73aed98a3',
         'licence': 'GPL-3.0',
         'vendor': 'DeTTECT',
     },
     'sigma': {
         'repo': 'https://github.com/SigmaHQ/sigma',
-        'ref': '698f091',
-        'commit': '698f0912f571d5fac3bf8c51f5421139834a011c',
+        'ref': '0e3b749',
+        'commit': '0e3b749e0d85cd943706ed610a1447f0d54e8388',
         'licence': 'Detection Rule License (DRL) 1.1 (rules)',
         'vendor': 'sigma',
+    },
+    'splunk': {
+        'repo': 'https://github.com/splunk/security_content',
+        'ref': 'v5.26.0',
+        'commit': '8c50bcae820ab961c017fd9c65e0d037d0e050ab',
+        'licence': 'Apache-2.0',
+        'vendor': 'splunk',
     },
     'smap': {
         'repo': 'https://github.com/center-for-threat-informed-defense/sensor-mappings-to-attack',
@@ -60,6 +69,19 @@ PINS = {
         'licence': 'Public domain (specification)',
         'vendor': 'sigma-spec',
     },
+    'ways': {
+        'repo': 'https://github.com/center-for-threat-informed-defense/summiting-the-pyramid',
+        'ref': '9110b92',
+        'commit': '9110b92961af6686955b666db4a8b720150ab4e4',
+        'licence': 'Apache-2.0',
+        'vendor': 'stp',
+    },
+}
+
+# single files, not a clone: fetch_vendor.sh checks the same checksums
+WAYS_FILES = {
+    'DCC/implementation_catalog_with_attack_components.xlsx': 'ce48b90be8f898ad7e223afbfca99afd681bceb536e201794beb06310b52231d',
+    'LICENSE': 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
 }
 
 SIGMA_DIRS = [
@@ -73,6 +95,8 @@ SIGMA_DIRS = [
     'LICENSE',
     'README.md',
 ]
+
+SPLUNK_DIRS = ['detections', 'LICENSE', 'README.md']
 
 
 def sha256(path):
@@ -165,28 +189,28 @@ def to_yaml(obj, indent=0):
 
 
 def collect_attack(core, sources):
-    base = 'attack/stix-16.1'
+    base = 'attack/stix-18.1'
     files = []
     layout = [('index.json', 'index.json'), ('LICENSE.txt', 'LICENSE.txt')]
     for dom in ['enterprise', 'mobile', 'ics']:
-        layout.append((f'{dom}-attack/{dom}-attack.json', f'{dom}-attack/{dom}-attack-16.1.json'))
+        layout.append((f'{dom}-attack/{dom}-attack.json', f'{dom}-attack/{dom}-attack-18.1.json'))
     for rel, up in layout:
         download(ATTACK_RAW + up, os.path.join(core, base, rel))
         files.append(file_entry(core, f'{base}/{rel}', up))
-    # verify the bundle really is 16.1
+    # verify the bundle really is 18.1
     with open(os.path.join(core, base, 'enterprise-attack/enterprise-attack.json')) as f:
         bundle = json.load(f)
     coll = [o for o in bundle['objects'] if o['type'] == 'x-mitre-collection']
     ver = coll[0].get('x_mitre_version') if coll else None
-    if ver != '16.1':
-        sys.exit(f'[FAIL] enterprise bundle version is {ver}, expected 16.1')
+    if ver != '18.1':
+        sys.exit(f'[FAIL] enterprise bundle version is {ver}, expected 18.1')
     sources.append(
         {
             'id': 'attack-stix',
             'name': 'MITRE ATT&CK STIX 2.1 data',
-            'version': '16.1',
+            'version': '18.1',
             'repo': 'https://github.com/mitre-attack/attack-stix-data',
-            'ref': 'v16.1',
+            'ref': 'v18.1',
             'commit': ATTACK_COMMIT,
             'licence': 'MITRE ATT&CK terms of use (LICENSE.txt)',
             'note': 'Laid out for DeTT&CT --local-stix-path: <dir>/{enterprise,mobile,ics}-attack/<domain>.json + index.json',
@@ -215,7 +239,7 @@ def collect_dettect(core, vendor, sources):
         {
             'id': 'dettect',
             'name': 'DeTT&CT data-source lists and scoring table',
-            'version': '2.0.0',
+            'version': '2.2.0',
             'repo': pin['repo'],
             'ref': pin['ref'],
             'commit': pin['commit'],
@@ -225,14 +249,15 @@ def collect_dettect(core, vendor, sources):
     )
 
 
-def collect_sigma(core, vendor, sources):
-    pin = PINS['sigma']
+def collect_rules(core, vendor, sources, name, title, dirs):
+    """The rule files of one public source, straight from its pinned commit, with a sha256 list of every file."""
+    pin = PINS[name]
     vd = os.path.join(vendor, pin['vendor'])
     verify_vendor(vd, pin['commit'])
     tar = subprocess.run(
-        ['git', '-C', vd, 'archive', '--format=tar', pin['commit']] + SIGMA_DIRS, check=True, capture_output=True
+        ['git', '-C', vd, 'archive', '--format=tar', pin['commit']] + dirs, check=True, capture_output=True
     ).stdout
-    dest = os.path.join(core, 'sigma')
+    dest = os.path.join(core, name)
     os.makedirs(dest, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(dest, filter='data')
@@ -252,18 +277,44 @@ def collect_sigma(core, vendor, sources):
     ).stdout.strip()
     sources.append(
         {
-            'id': 'sigma',
-            'name': 'SigmaHQ rules',
+            'id': name,
+            'name': title,
             'version': pin['ref'],
             'repo': pin['repo'],
             'ref': pin['ref'],
             'commit': pin['commit'],
             'git_tree': tree,
             'licence': pin['licence'],
-            'included': SIGMA_DIRS,
+            'included': dirs,
             'file_count': count,
             'rule_files': rules,
-            'files': [file_entry(core, 'sigma/FILES.sha256', '(generated list: sha256 of every file)')],
+            'files': [file_entry(core, f'{name}/FILES.sha256', '(generated list: sha256 of every file)')],
+        }
+    )
+
+
+def collect_ways(core, vendor, sources):
+    """The ways of each technique: MITRE's implementation catalogue, unmodified."""
+    pin, files = PINS['ways'], []
+    for up, want in WAYS_FILES.items():
+        rel = 'ways/' + os.path.basename(up)
+        src = os.path.join(vendor, pin['vendor'], up)
+        if sha256(src) != want:
+            sys.exit(f'[FAIL] {src}: wrong checksum; run scripts/fetch_vendor.sh')
+        os.makedirs(os.path.join(core, 'ways'), exist_ok=True)
+        shutil.copyfile(src, os.path.join(core, rel))
+        files.append(file_entry(core, rel, up))
+    sources.append(
+        {
+            'id': 'ways',
+            'name': 'CTID Summiting the Pyramid: technique implementation catalogue',
+            'version': 'main@9110b92',
+            'repo': pin['repo'],
+            'ref': pin['ref'],
+            'commit': pin['commit'],
+            'licence': pin['licence'],
+            'note': 'Written with the help of a language model, as the README beside it describes. A guide, not a measurement.',
+            'files': files,
         }
     )
 
@@ -332,14 +383,23 @@ def main():
     sources = []
     collect_attack(core, sources)
     collect_dettect(core, a.vendor, sources)
-    collect_sigma(core, a.vendor, sources)
+    collect_rules(core, a.vendor, sources, 'sigma', 'SigmaHQ rules', SIGMA_DIRS)
+    collect_rules(core, a.vendor, sources, 'splunk', 'Splunk security content (detections)', SPLUNK_DIRS)
     collect_mappings(core, a.vendor, sources)
+    collect_ways(core, a.vendor, sources)
     manifest = {
         'manifest_version': 1,
         'description': 'Kashif CORE data. Read-only. Every file comes from a pinned official source.',
         'collected_at': dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat(),
         'collected_by': 'scripts/collect_core.py',
-        'pinned': {'dettect': '2.0.0', 'attack': '16.1', 'sigma_commit': '698f091', 'navigator': '4.9.5'},
+        'pinned': {
+            'dettect': '2.2.0',
+            'attack': '18.1',
+            'sigma_commit': '0e3b749',
+            'splunk': '5.26.0',
+            'navigator': '5.3.2',
+            'ways_commit': '9110b92',
+        },
         'sources': sources,
     }
     with open(os.path.join(core, 'manifest.yaml'), 'w') as f:

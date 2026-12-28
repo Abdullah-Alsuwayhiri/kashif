@@ -1,4 +1,4 @@
-"""D2: technique files – generate (ds -y), import, editor (visibility override with reason, detection)."""
+"""Technique files – generate (ds -y), import, editor (visibility override with reason, detection)."""
 
 import html
 import json
@@ -18,7 +18,7 @@ from tests.conftest import CORE, DETTECT, SAMPLES
 from tests.formparse import as_dict, form_fields, set_field
 from tests.test_coverage import install
 
-STIX = f'{CORE}/attack/stix-16.1'
+STIX = f'{CORE}/attack/stix-18.1'
 NINE = [
     'T1566.001',
     'T1566.002',
@@ -110,7 +110,8 @@ def test_editor_scenario_rows_auto_and_override_with_reason(client, data_dir, sy
     assert log[0]['score'] == 2 and log[0]['auto_generated'] is False and log[0]['comment'] == 'gateway data incomplete'
     assert log[1]['score'] == 3 and log[1]['auto_generated'] is True  # history kept
     row = tf.technique_rows(doc, attack(CORE), only=['T1566.001'])[0]
-    assert row['auto_max'] == 3 and row['vis_max'] == 2
+    # automatic: workstations 3, servers 2; DeTT&CT rounds the average of 2.5 to 2 (not the highest)
+    assert [v['auto'] for v in row['visibility']] == [3, 2] and row['auto'] == 2 and row['vis'] == 2
     # DeTT&CT itself takes the override as the current score
     w = str(tmp_path)
     open(f'{w}/t.yaml', 'w').write((data_dir / 'techniques' / 'email-tech.yaml').read_text())
@@ -168,9 +169,18 @@ def test_editor_detection_equals_fill_detection_script(client, data_dir, sync_ru
 
 def test_technique_not_in_file_is_added_when_scored(client, data_dir, sync_runs):
     generate(client, data_dir)
+    # a technique the sample log sources give no visibility on, so `ds -y` left it out of the file
+    have = {
+        x['technique_id']
+        for x in YAML(typ='safe').load((data_dir / 'techniques' / 'email-tech.yaml').read_text())['techniques']
+    }
+    att = attack(CORE)
+    tid = next(
+        t for t in sorted(att.techniques) if t not in have and 'PRE' not in att.techniques[t].get('platforms', [])
+    )
     r = client.post(
         '/threats/save',
-        data={'name': 'defacement', 'group_name': 'X', 'technique': ['T1014'], 'editing': '0'},
+        data={'name': 'defacement', 'group_name': 'X', 'technique': [tid], 'editing': '0'},
         follow_redirects=False,
     )
     assert r.status_code == 303
@@ -180,8 +190,10 @@ def test_technique_not_in_file_is_added_when_scored(client, data_dir, sync_runs)
     r = client.post('/techniques/email-tech', data=as_dict(f), follow_redirects=False)
     assert r.status_code == 303, t(r)[-1500:]
     doc = YAML(typ='safe').load((data_dir / 'techniques' / 'email-tech.yaml').read_text())
-    x = next(x for x in doc['techniques'] if x['technique_id'] == 'T1014')
-    assert x['technique_name'] == 'Rootkit' and latest(x['detection'][0]['score_logbook'])['score'] == 1
+    x = next(x for x in doc['techniques'] if x['technique_id'] == tid)
+    assert (
+        x['technique_name'] == att.techniques[tid]['name'] and latest(x['detection'][0]['score_logbook'])['score'] == 1
+    )
 
 
 def test_no_edit_save_changes_nothing_and_stale_refused(client, data_dir, sync_runs):

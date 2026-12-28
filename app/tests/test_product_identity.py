@@ -10,7 +10,7 @@ from kashif.engine import runs as runsmod
 from kashif.web import common
 
 FORBIDDEN = re.compile(r'DeTT&CT|DeTTECT|Navigator|\bYAML\b|\blayers?\b|group files?|technique files?|dettect', re.I)
-ALLOWED = ['Export layer (JSON)', 'Open in Navigator']  # Expert tools menu items asked for by name
+ALLOWED = ['Export layer (JSON)', 'Open in Navigator', 'DeTT&CT threat file (YAML)']  # the short names of these buttons
 EMOJI = re.compile('[\U0001f300-\U0001faff☀-⛿⭐▶✀-✒✔-➿]')
 
 
@@ -72,7 +72,7 @@ def crawl(client):
     ]
     from kashif.services import samples as smp
 
-    pages += [f'/datasources/{smp.DS}', f'/threats/{smp.THREAT}', f'/techniques/{smp.DS}']
+    pages += [f'/datasources/{smp.DS}', f'/threats/{smp.THREAT}', f'/techniques/{smp.DS}.{smp.RULES}']
     return aid, pages
 
 
@@ -110,7 +110,7 @@ def test_a1_footer_is_version_and_edition_only(client):
     t = client.get('/').text
     foot = t[t.index('<footer') : t.index('</footer>')]
     assert re.search(
-        r'Kashif \d+\.\d+\.\d+ · (Lite|Full) edition · Built by Abdullah Alsuwayhiri',
+        r'Kashif \d+\.\d+\.\d+(-\w+)? · (Lite|Full) edition · Built by Abdullah Alsuwayhiri',
         re.sub(r'<[^>]+>', '', html.unescape(foot)),
     )
     assert not FORBIDDEN.search(foot) and 'ATT&amp;CK' not in foot

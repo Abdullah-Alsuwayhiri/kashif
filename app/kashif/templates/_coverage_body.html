@@ -1,3 +1,4 @@
+{% import "_macros.html" as m %}
 {% set t = res.totals %}
 <div class="kpis">
   <div class="kpi"><span class="kpi-n">{{ t.pct }}%</span><span class="kpi-l">of techniques have some visibility<br>({{ t.visible }} of {{ t.techniques }})</span></div>
@@ -5,6 +6,7 @@
   <div class="kpi"><span class="kpi-n">{{ t.avg_visibility_pct }}%</span><span class="kpi-l">average visibility score<br>(of the maximum 4)</span></div>
   <div class="kpi"><span class="kpi-n">{{ t.gaps }}</span><span class="kpi-l">blind techniques that a log<br>source could fix</span></div>
 </div>
+{{ m.starting(logs_state(run)) }}
 <p class="actions small" id="cov-exports"><a href="/runs/{{ run.id }}/download/output/navigator/visibility-layer.json" download>Export (JSON)</a>
   {% if edition.features.navigator %} · <a href="{{ nav['visibility-layer'] }}" target="_blank" rel="noopener" id="open-nav-vis">Open in Navigator ↗</a>{% endif %}</p>
 <details class="tech"><summary>Details for power users</summary><p class="small">
@@ -12,10 +14,10 @@
   <a href="/runs/{{ run.id }}/download/output/navigator/datasources-layer.json">data-source layer (JSON)</a> ·
   <a href="/runs/{{ run.id }}/download/output/techniques.yaml">technique file (YAML)</a>
   {% if edition.features.navigator %} · <a href="{{ nav['datasources-layer'] }}" target="_blank" rel="noopener" id="open-nav-ds">data-source layer in ATT&amp;CK Navigator ↗</a>{% endif %}.
-  Visibility is worked out by DeTT&amp;CT 2.0.0 (<code>ds -l</code>, <code>v -l</code>) from ATT&amp;CK 16.1.</p></details>
+  Visibility is worked out by DeTT&amp;CT 2.2.0 (<code>ds -l</code>, <code>v -l</code>) from ATT&amp;CK 18.1.</p></details>
 
 <h2>What you can see, per attack technique</h2>
-<p class="muted small">Colour = visibility score (legend above the matrix), worked out from the log sources you have. Hover a cell for its sub-techniques. Only techniques of {{ 'the system' if meta.params.system else 'the file' }}'s platforms are shown.</p>
+<p class="muted small">Colour = visibility score (legend above the matrix), worked out from the log sources you have. {{ NO_QUALITY }} Hover a cell for its sub-techniques. Only techniques of {{ 'the machine group' if meta.params.system else 'the file' }}'s platforms are shown.</p>
 {% if res.per_tactic|rejectattr('techniques')|list %}<p class="small muted" id="hidden-tactics">Not shown: {{ res.per_tactic|rejectattr('techniques')|map(attribute='tactic')|join(', ') }} – no techniques of these tactics apply to the platforms of these log sources (PRE techniques are not in scope).</p>{% endif %}
 <div class="mx-wrap">
   <div class="mx-legend" aria-label="Legend">
@@ -39,12 +41,12 @@
 <h2>Per attacker goal (tactic)</h2>
 <table class="bars"><thead><tr><th>Tactic</th><th class="num">With visibility</th><th></th></tr></thead><tbody>
 {% for p in res.per_tactic if p.techniques %}<tr><td>{{ p.tactic }}</td><td class="num">{{ p.visible }} / {{ p.techniques }}</td>
-<td style="width:40%"><span class="bar"><span style="width: {{ (100 * p.visible / p.techniques)|round|int }}%"></span></span></td></tr>{% endfor %}
+<td style="width:40%"><span class="bar"><span style="width: {{ share(p.visible, p.techniques) or 0 }}%"></span></span></td></tr>{% endfor %}
 </tbody></table>
 </section>
 <section>
 <h2>Log sources that would add most</h2>
-<p class="muted small">How many blind techniques each log source would help you see (from ATT&amp;CK 16.1).</p>
+<p class="muted small">How many blind techniques each log source would help you see (from ATT&amp;CK 18.1).</p>
 <table><thead><tr><th>Log source</th><th class="num">Techniques</th><th>Examples</th></tr></thead><tbody>
 {% for a in res.add_most %}<tr><td>{{ a.name|ds }}{% if a.in_file %} <span class="muted small">(in file, quality 0)</span>{% endif %}</td><td class="num">{{ a.techniques }}</td><td class="small">{{ a.examples|join(', ') }}</td></tr>{% endfor %}
 </tbody></table>

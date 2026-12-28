@@ -12,7 +12,11 @@
 })();
 // menus: one open at a time; close when clicking elsewhere
 document.addEventListener('click', function (e) {
-  document.querySelectorAll('details.nav-more[open]').forEach(function (m) { if (!m.contains(e.target)) m.open = false; });
+  document.querySelectorAll('details.nav-more[open], details.row-menu[open]').forEach(function (m) { if (!m.contains(e.target)) m.open = false; });
+});
+document.addEventListener('keydown', function (e) {  // Esc closes the menu and goes back to its button
+  const m = e.key === 'Escape' && document.querySelector('details.nav-more[open], details.row-menu[open]');
+  if (m) { m.open = false; m.querySelector('summary').focus(); }
 });
 // Settings page: theme radio buttons
 document.querySelectorAll('input[name=theme-choice]').forEach(function (r) {
@@ -29,3 +33,10 @@ document.querySelectorAll('input[name=theme-choice]').forEach(function (r) {
   function check() { pairs.forEach(function (p) { if (p[1]) p[0].classList.toggle('overflowing', p[1].scrollWidth > p[1].clientWidth + 1); }); }
   window.addEventListener('resize', check); check();
 })();
+document.addEventListener('submit', function (e) {  // a save that takes a moment says so at once
+  const b = e.submitter;
+  if (b && b.dataset.busy && !e.defaultPrevented) { b.dataset.was = b.textContent; b.textContent = b.dataset.busy; b.setAttribute('aria-busy', 'true'); }
+});
+window.addEventListener('pageshow', function () {  // back in the browser: the button is itself again
+  document.querySelectorAll('[data-was]').forEach(function (b) { b.textContent = b.dataset.was; b.removeAttribute('aria-busy'); b.removeAttribute('data-was'); });
+});

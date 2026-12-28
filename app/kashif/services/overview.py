@@ -24,6 +24,18 @@ def assessment_state(settings: Settings, doc: dict) -> str:
     return 'draft'
 
 
+def my_assessments(settings: Settings) -> list[dict]:
+    """Every assessment with its state and the report of its run ('' = none), finished ones first, then newest first."""
+    rs, reports = Store(settings, 'reports'), {}
+    for n in rs.list():
+        reports.setdefault(rpt.load(rs.read(n)).get('run'), n)
+    out = []
+    for a in wz.listing(settings):
+        run = a['doc'].get('run')
+        out.append(dict(a, state=assessment_state(settings, a['doc']), report=reports.get(run, '') if run else ''))
+    return sorted(out, key=lambda a: a['state'] != 'done')
+
+
 def recent_work(settings: Settings, limit: int = 8) -> list[dict]:
     """Last assessments, coverage results and reports, newest first, each with a one-click link."""
     items = []

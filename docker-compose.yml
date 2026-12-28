@@ -3,43 +3,45 @@
 #   Full:            docker compose --profile full up -d        (adds server PDF, ATT&CK Navigator, DeTT&CT Editor)
 # Open http://127.0.0.1:8000/
 # Every port listens on 127.0.0.1 only, unless KASHIF_BIND is set (see README "Configuration").
-# Your data lives in the Docker volume "kashif-data", or in the folder KASHIF_DATA points to.
+# Your data lives in a Docker volume (normally "kashif_kashif-data"), or in the folder KASHIF_DATA points to.
 # To build the images from source instead: docker-compose.build.yml (see docs/CONTRIBUTING.md).
 name: kashif
 
 services:
   kashif:
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:${KASHIF_VERSION:-1.0.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:${KASHIF_VERSION:-1.1.0}
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       DETTECT_EDITOR_PORT: ${DETTECT_EDITOR_PORT:-8080}
       NAVIGATOR_PORT: ${NAVIGATOR_PORT:-4200}
+      KASHIF_ALLOWED_HOSTS: ${KASHIF_ALLOWED_HOSTS:-}
     ports:
       - "${KASHIF_BIND:-127.0.0.1}:${KASHIF_PORT:-8000}:8000"
     volumes:
       - ${KASHIF_DATA:-kashif-data}:/data
+    # Only the containers of this file have a name for Kashif: a name Docker does not know is not asked for outside this machine.
+    dns: 127.0.0.1
     restart: unless-stopped
 
   # ---------------------------------------------------------------- Full edition only
   pdf:
     # Server-side PDF of reports (headless Chromium). Internal network only, no published port.
     profiles: [full]
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:pdf-${KASHIF_VERSION:-1.0.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:pdf-${KASHIF_VERSION:-1.1.0}
     restart: unless-stopped
 
   navigator:
-    # Official ATT&CK Navigator 4.9.5 (unmodified), offline on ATT&CK 16.1.
+    # Official ATT&CK Navigator 5.3.2 (unmodified), offline on ATT&CK 18.1.
     profiles: [full]
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:navigator-${KASHIF_VERSION:-1.0.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:navigator-${KASHIF_VERSION:-1.1.0}
     ports:
       - "${KASHIF_BIND:-127.0.0.1}:${NAVIGATOR_PORT:-4200}:4200"
     restart: unless-stopped
 
   dettect:
-    # Official DeTT&CT 2.0.0 Editor (unmodified).
+    # Official DeTT&CT 2.2.0 Editor (unmodified files, served offline).
     profiles: [full]
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:dettect-${KASHIF_VERSION:-1.0.0}
-    command: ["python", "dettect.py", "editor"]
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:dettect-${KASHIF_VERSION:-1.1.0}
     ports:
       - "${KASHIF_BIND:-127.0.0.1}:${DETTECT_EDITOR_PORT:-8080}:8080"
     restart: unless-stopped

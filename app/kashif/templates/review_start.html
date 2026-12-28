@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}How do you want to work?{% endblock %}
+{% block body %}
+{{ g.head('How do you want to work?', 'Kashif asks which attacks your rules really catch. Every answer is saved, and you can stop at any time.', [('Detection rules', '/rules'), (set_name, '/rules?set=' ~ set_name)]) }}
+<section class="card start-way" id="start-threat"><h2>Start with one threat <span class="badge st-done">recommended</span></h2>
+  <p>Only the rules for that threat. You see a result much sooner.</p>
+  {% if threats %}<ul class="start-list">{% for t in threats[:6] %}<li><a href="/rules/review?set={{ set_name|urlencode }}&amp;threat={{ t.threat|urlencode }}">{{ t.title }}</a> <span class="muted small">{{ t.n }} technique{{ 's' if t.n != 1 }} to answer{% if t.back %}, then back to {{ t.back }}{% endif %}</span></li>{% endfor %}</ul>
+  {% if threats|length > 6 %}<details class="small"><summary>{{ threats|length - 6 }} more</summary><ul class="start-list">{% for t in threats[6:] %}<li><a href="/rules/review?set={{ set_name|urlencode }}&amp;threat={{ t.threat|urlencode }}">{{ t.title }}</a> <span class="muted small">{{ t.n }} to answer</span></li>{% endfor %}</ul></details>{% endif %}
+  <p><a class="btn secondary" href="/assess" id="start-new">Another threat: start an assessment</a></p>
+  {% else %}<p><a class="btn" href="/assess" id="start-new">Choose a threat →</a></p>
+  <p class="small muted">In step 3 of the assessment, <i>Answer now</i> asks about these rules.</p>{% endif %}</section>
+<section class="card start-way" id="start-all"><h2>Go through all my rules</h2>
+  <p>{{ n }} technique{{ 's' if n != 1 }} to answer{% if answered %}, {{ answered }} answered already{% endif %}.</p>
+  <p><a class="btn{{ ' secondary' }}" href="/rules/review?set={{ set_name|urlencode }}" id="start-all-go">Continue with all rules</a></p></section>
+{% endblock %}

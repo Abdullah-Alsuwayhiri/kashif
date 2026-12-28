@@ -23,7 +23,7 @@ def save(client, f, name='b1'):
     return client.post(f'/datasources/{name}/entries', data=as_dict(f), follow_redirects=False)
 
 
-# B1 (verify): covered by test_scores.py::test_out_of_range_rejected_by_server and
+# Covered by test_scores.py::test_out_of_range_rejected_by_server and
 #              test_inapp_edit.py::test_versions_show_riyadh_time – re-checked here in one line each
 def test_b1_scores_and_riyadh_time(client, data_dir):
     create(client)
@@ -83,7 +83,7 @@ def test_b4_entry_needs_a_system(client):
     create(client)
     f = [(k, v) for k, v in form_fields(page(client), 'entries-form') if k != 'e-0-applicable_to']
     r = save(client, f)
-    assert r.status_code == 422 and 'an entry applies to no system' in html.unescape(r.text)
+    assert r.status_code == 422 and 'an entry has no machine group' in html.unescape(r.text)
 
 
 def test_b4_group_header_has_message_slot(client):
@@ -101,8 +101,8 @@ def test_b5_add_datasource_grouped_platform_first(client):
     assert all(g.startswith('Other platforms: ') for g in groups[first_other:])
     win = re.search(r'<optgroup label="Windows Registry">(.*?)</optgroup>', sel, re.S).group(1)
     assert 'Windows Registry Key Creation' in win
-    other = re.search(r'<optgroup label="Other platforms: Domain Name">(.*?)</optgroup>', sel, re.S).group(1)
-    assert 'Active DNS' in other
+    other = re.search(r'<optgroup label="Other platforms: Certificate">(.*?)</optgroup>', sel, re.S).group(1)
+    assert 'Certificate Registration' in other
     assert '>Process Creation<' not in sel  # already in the file
     assert 'id="add-ds-q"' in t
 

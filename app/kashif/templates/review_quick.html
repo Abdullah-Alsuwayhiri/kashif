@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_review.html" as rv %}
+{% import "_tour.html" as tour %}
+{% set attack_ids = True %}
+{% block title %}Quick questions: do my rules catch this?{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/rules">Detection rules</a> / <a href="/rules?set={{ set_name }}">{{ set_name }}</a>{% if assessment %} / for “{{ assessment }}”{% endif %} / which ways do my rules catch?</p>
+{{ rv.strip(q, left, total, sums, set_name, assessment) }}
+{{ rv.messages(flash, undo, base, query, errors) }}
+<h1>Does your rule catch this attack? {{ tour.button('yesno') }}</h1>
+{{ tour.window('yesno') }}
+<p class="does">These attacks have one known way each, so a yes or no is enough.{% if q.quick|length > cards|length %} {{ cards|length }} of {{ q.quick|length }} are shown.{% endif %} Say yes if the rule would raise an alert on one of the steps. Not sure? Say no: it then shows as a gap, never as covered. <button type="button" class="link js-only" data-open-all aria-pressed="false">Show the steps of every way</button></p>
+<form method="post" action="/rules/review?{{ query }}" id="rv-quick" data-rules="{{ (cards|map(attribute='reach')|sum(start=[]))|tojson|forceescape }}">
+<input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="kind" value="quick">
+{% for c in cards %}{% set w = c.rows[0] %}
+<section class="card rv-quick" id="q-{{ c.id }}">
+  <input type="hidden" name="t" value="{{ c.id }}">
+  <div>
+  {% for x in c.asks %}{% set key = c.id ~ '/' ~ x.id %}{% set ans = (typed.get('ans/' ~ key) or [''])[0] %}
+  <div class="rv-one" data-ask><input type="hidden" name="ask/{{ c.id }}" value="{{ x.id }}">{% for label in x.rules %}<input type="hidden" name="rule/{{ key }}" value="{{ label }}">{% endfor %}
+    <p class="rv-mine"><span class="rv-of">Your rule</span> <strong>{{ x.rules|join(' · ') }}</strong></p>{{ rv.looks(x.mine, true) }}
+    {% if loop.first %}<p class="rv-way1">Does it catch <b>{{ w.way|hyphens }}</b>? <span class="small muted"><code>{{ c.id }}</code> {{ c.name }}</span></p>{% else %}<p class="rv-way1 small muted">Does this one catch it too?</p>{% endif %}
+    {% if w.rules %}<p class="small muted">Already caught by {{ w.rules|join(', ') }}.</p>{% endif %}
+    {{ rv.again(q.open[c.id][x.rules[0]] if c.reviewed else '', x) }}
+    <fieldset class="rv-yn"><legend class="sr">Does {{ x.rules|join(' · ') }} catch {{ w.way }}?</legend>
+      <label><input type="radio" name="ans/{{ key }}" value="yes" {% if ans == 'yes' %}checked{% endif %}> Yes</label>
+      <label><input type="radio" name="ans/{{ key }}" value="no" {% if ans == 'no' %}checked{% endif %}> No</label>
+      {% if loop.first %}<label class="rv-na"><input type="radio" name="ans/{{ key }}" value="na" {% if ans == 'na' %}checked{% endif %}> Cannot happen here</label>{% endif %}</fieldset></div>{% endfor %}
+  </div><div>{{ rv.steps(w) }}
+    {% if w.elsewhere %}<p class="rv-hint">Its name says “{{ w.elsewhere }}”, and none of your machine groups is one. If so, it cannot happen here.</p>{% endif %}</div>
+  <details class="rv-d rv-wide"><summary aria-label="Details of {{ w.way }}">Details</summary>{{ rv.more(w, c.id, set_name, c.asks[0].id if c.asks|length == 1 else '') }}</details>
+</section>{% endfor %}
+<div class="sticky-save rv-foot"><button class="btn" type="submit" id="rv-save">Save and go on</button><span class="small" id="rv-will" aria-live="polite">Questions without an answer stay open.</span>
+  <a class="rv-stop" href="{{ back }}">{{ back_text }}</a></div>
+</form>
+<p class="small muted rv-end"><span class="js-only">Keys: Y yes, N no, Enter saves, U takes the last answers back. </span><a href="/rules/ways?{{ query }}">All techniques in one table</a>, also as Excel.</p>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('review.js') }}"></script>{% endblock %}

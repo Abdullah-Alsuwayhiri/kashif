@@ -43,7 +43,7 @@ def test_outside_enterprise_lookup_uses_official_bundles():
     assert att.outside('T0895') == {'id': 'T0895', 'name': 'Autorun Image', 'domain': 'ICS'}
     assert att.outside('T1566') is None
     assert att.name('T0895') == 'Autorun Image (ICS, outside Enterprise)'
-    assert att.name('T9999') == 'not in ATT&CK 16.1'
+    assert att.name('T9999') == 'not in ATT&CK 18.1'
     assert att.name('T1566') == 'Phishing'
 
 

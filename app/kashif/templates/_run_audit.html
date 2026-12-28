@@ -1,5 +1,5 @@
 <details class="audit" id="commands"><summary>Commands executed ({{ commands|length }} steps) – exactly as run</summary>
-  <p class="muted small">Working directory: the run folder. Environment: PYTHONHASHSEED=0, DeTTECT_DOCKER_CONTAINER=1. Replay: <a href="/runs/{{ run.id }}/download/commands.sh">commands.sh</a>.</p>
+  <p class="muted small">Working directory: the run folder. Environment: PYTHONHASHSEED=0, DeTTECT_DOCKER_CONTAINER=1. Repeat by hand: <a href="/runs/{{ run.id }}/download/commands.sh">commands.sh</a> in the run folder, with <code>DETTECT_HOME</code> set to a DeTT&amp;CT 2.2.0 folder.</p>
   <ol class="cmds">{% for c in commands %}<li><b>{{ c.label }}</b>
     {% if c.type == 'dettect' %}<pre class="cmd">$ {{ c.command }}</pre>
       <span class="muted small">exit {{ c.returncode }} · {{ c.seconds }} s</span>

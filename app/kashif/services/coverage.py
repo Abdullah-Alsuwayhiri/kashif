@@ -1,14 +1,15 @@
-"""Coverage of one data-source file against all of ATT&CK 16.1.
+"""Coverage of one data-source file against all of ATT&CK 18.1.
 
 Commands (with -ya so every technique of the file's platforms is listed):
   ds -fd <file> --health
-  ds -fd <file> [-a <system>] -l  --local-stix-path <16.1> -of datasources-layer
-  ds -fd <file> [-a <system>] -y -ya --local-stix-path <16.1> -of techniques
-  v  -ft output/techniques.yaml -l --local-stix-path <16.1> -of visibility-layer
-  + Navigator copies with versions.attack = '16'
+  ds -fd <file> [-a <system>] -l  --local-stix-path <18.1> -of datasources-layer
+  ds -fd <file> [-a <system>] -y -ya --local-stix-path <18.1> -of techniques
+  v  -ft output/techniques.yaml -l --local-stix-path <18.1> -of visibility-layer
+  + Navigator copies with versions.attack = '18'
 Everything shown on the page is read from these DeTT&CT outputs; Kashif only counts and sorts.
 """
 
+import datetime as dt
 import json
 import os
 from collections import Counter
@@ -17,37 +18,48 @@ from typing import TYPE_CHECKING
 
 from ruamel.yaml import YAML
 
+from ..engine import dettect
 from ..engine.attack import attack
 from ..engine.core import score_scale
 from . import datasources as dsf
+from .numbers import average, share
 
 if TYPE_CHECKING:
-    import datetime as dt
-
     from ..config import Settings
     from ..engine.runs import Run
 
 DETTECT_SUFFIX = ' [DeTT&CT data source]'
 
 
+NOTHING_SEEN = (
+    'These log sources do not let you see any attack technique, so there is nothing to show. '
+    'Add log sources, or switch on data sources in the set you have, and try again.'
+)
+
+
+def no_techniques(text: str) -> bool:
+    """True for a technique file without a single technique. DeTT&CT cannot work with it (technique_mapping.py:224:
+    "v -l" stops with a Python error; without the list the health check does too), so it is never given one."""
+    doc = YAML(typ='safe').load(text)
+    return not (isinstance(doc, dict) and doc.get('techniques'))
+
+
 def latest(score_logbook: list[dict] | None) -> dict | None:
-    """DeTT&CT generic.get_latest_score_obj: newest date wins; on equal dates the first one."""
-    best, best_date = None, None
+    """DeTT&CT generic.get_latest_score_obj: the newest DAY wins; of several entries of that day the first in the file.
+    DeTT&CT drops the time of every date when it loads the file (generic.py:905-925), so a time never decides."""
+    best, best_day = None, None
     for o in score_logbook or []:
-        d = o.get('date')
-        if best is None or (d is not None and best_date is not None and _key(d) > _key(best_date)):
-            best, best_date = o, d
+        d = day(o.get('date'))
+        if best is None or (d is not None and best_day is not None and d > best_day):
+            best, best_day = o, d
     return best
 
 
-def _key(d: object) -> 'dt.datetime':
-    import datetime as dt
-
+def day(d: object) -> dt.date | None:
+    """The day of a date in a DeTT&CT file, as DeTT&CT reads it."""
     if isinstance(d, dt.datetime):
-        return d.replace(tzinfo=None)
-    if isinstance(d, dt.date):
-        return dt.datetime(d.year, d.month, d.day)
-    return dt.datetime.min
+        return dt.date(d.year, d.month, d.day)
+    return d if isinstance(d, dt.date) else None
 
 
 def objects_for(objs: list[dict] | None, system: str | None) -> list[dict]:
@@ -70,14 +82,14 @@ def run_work(
     settings: 'Settings', ds_name: str, ds_text: str, ds_rev: str, system: str | None
 ) -> Callable[['Run'], dict]:
     """Run work for a coverage run of one log-source file (optionally one system)."""
-    stix = os.path.join(settings.core, 'attack', 'stix-16.1')
+    stix = os.path.join(settings.core, 'attack', 'stix-18.1')
 
     def work(run: 'Run') -> dict:
         run.update(plan=PLAN)
         fd = run.add_input(f'{ds_name}.yaml', ds_text, f'datasources/{ds_name}.yaml', ds_rev)
         a = ['-a', system] if system else []
         rc, out = run.dettect('Health check of the data-source file', ['ds', '-fd', fd, '--health'])
-        if rc != 0 or '[!]' in out:
+        if dettect.failed(rc, out):
             raise RuntimeError('DeTT&CT health check failed: ' + out.strip()[-1500:])
         par = [
             ('Data-source layer', ['ds', '-fd', fd, *a, '-l', '--local-stix-path', stix, '-of', 'datasources-layer']),
@@ -89,6 +101,9 @@ def run_work(
         for (label, _), (rc, out) in zip(par, run.dettect_parallel(par), strict=False):
             if rc != 0 or 'Traceback' in out:
                 raise RuntimeError(f'{label} failed: ' + out.strip()[-1500:])
+        with open(os.path.join(run.dir, 'output', 'techniques.yaml')) as f:
+            if no_techniques(f.read()):  # DeTT&CT's visibility layer stops with a Python error on it
+                raise RuntimeError(NOTHING_SEEN)
         label = 'Visibility layer'
         rc, out = run.dettect(
             label, ['v', '-ft', 'output/techniques.yaml', '-l', '--local-stix-path', stix, '-of', 'visibility-layer']
@@ -110,10 +125,17 @@ def run_work(
     return work
 
 
+def layer_scores(layer_path: str) -> dict[str, int]:
+    """techniqueID -> the score DeTT&CT gives it in a layer; a technique without a score (visibility 0, detection -1) is not in it."""
+    with open(layer_path) as f:
+        layer = json.load(f, strict=False)
+    return {t['techniqueID']: t['score'] for t in layer['techniques'] if isinstance(t.get('score'), int)}
+
+
 def layer_sources(layer_path: str) -> dict[str, tuple[set[str], set[str]]]:
     """techniqueID -> (needed data sources, available data sources) from the DeTT&CT data-source layer."""
     with open(layer_path) as f:
-        layer = json.load(f)
+        layer = json.load(f, strict=False)
     out = {}
     for t in layer['techniques']:
         need, have = set(), set()
@@ -141,6 +163,7 @@ def compute(run_dir: str, core: str, ds_text: str, system: str | None) -> dict:
         if system and str(s.get('applicable_to')).lower() == system.lower():
             p = s.get('platform') or []
             sys_plats = None if not p or 'all' in [x.lower() for x in p] else {x.lower() for x in p}
+    scores = layer_scores(os.path.join(run_dir, 'output', 'visibility-layer.json'))
     vis = {}
     for t in tdoc.get('techniques') or []:
         tid = t['technique_id']
@@ -149,12 +172,7 @@ def compute(run_dir: str, core: str, ds_text: str, system: str | None) -> dict:
             continue
         if sys_plats is not None and not ({p.lower() for p in info['platforms']} & sys_plats):
             continue
-        scores = [
-            latest(o.get('score_logbook')).get('score')
-            for o in objects_for(t.get('visibility'), system)
-            if latest(o.get('score_logbook'))
-        ]
-        vis[tid] = max([s for s in scores if isinstance(s, int)], default=0)
+        vis[tid] = scores.get(tid, 0)
     sources = layer_sources(os.path.join(run_dir, 'output', 'datasources-layer.json'))
 
     # matrix: parent techniques per tactic (ATT&CK matrix order); a parent is shown if it or a sub applies
@@ -234,14 +252,14 @@ def compute(run_dir: str, core: str, ds_text: str, system: str | None) -> dict:
     n_par = len(parents)
     n_par_vis = sum(1 for t in parents if vis[t] > 0)
     totals = {
-        'system': system or 'all systems',
+        'system': system or 'all machine groups',
         'techniques_all': n_all,
         'visible_all': n_vis,
-        'pct_all': round(100 * n_vis / n_all) if n_all else 0,
+        'pct_all': share(n_vis, n_all) or 0,
         'techniques': n_par,
         'visible': n_par_vis,
-        'pct': round(100 * n_par_vis / n_par) if n_par else 0,
-        'avg_visibility_pct': round(100 * sum(vis[t] for t in parents) / (4 * n_par)) if n_par else 0,
+        'pct': share(n_par_vis, n_par) or 0,
+        'avg_visibility_pct': average([vis[t] for t in parents], 4) or 0,
         'gaps': len(gaps),
         'platforms': sorted(sys_plats) if sys_plats is not None else [str(p) for p in (tdoc.get('platform') or [])],
     }

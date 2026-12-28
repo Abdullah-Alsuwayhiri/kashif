@@ -1,0 +1,26 @@
+{# The first-time guide of a page: the "?" beside its title, and the window it opens (static/guide.js, services/guide.py). #}
+{# asked: the page is not the one in the picture, so the window opens only when pressed, and has no "Don't show again". #}
+{% macro button(name, asked=False) %}{% set t = 'Help with ' ~ guide_of(name).title|lower if asked else 'How this page works' %}<button type="button" class="tip gd-open js-only" data-guide="{{ name }}" aria-haspopup="dialog" title="{{ t }}">?<span class="sr"> {{ t }}</span></button>{% endmacro %}
+{% macro window(name, asked=False) %}{% set g = guide_of(name) %}{% set b = g.box %}{% if b %}
+<dialog class="gd" id="guide"{% if asked %} data-asked{% endif %} data-seen="{{ g.name }}" data-points="{{ b.points|tojson|forceescape }}" data-w="{{ b.w }}" data-h="{{ b.h }}" aria-labelledby="gd-title" aria-describedby="gd-text">
+  <div class="gd-head"><h2 id="gd-title">{{ g.title }}</h2><button type="button" class="gd-x" data-gd="close" aria-label="Close">×</button></div>
+  {% if asked %}<p class="gd-from muted">The picture shows the page “{{ g.page }}” with an example.</p>{% endif %}
+  <div class="gd-view"><div class="gd-page">{% for theme in ('light', 'dark') %}<img class="gd-{{ theme }}" loading="lazy" width="{{ b.w }}" height="{{ b.h }}" src="{{ static_url('guide/' ~ name ~ '-' ~ theme ~ '.webp') }}" alt="A picture of {{ 'the page “' ~ g.page ~ '”' if asked else 'this page' }} with an example">{% endfor %}<div class="gd-lit" hidden></div></div></div>
+  <div class="gd-say" aria-live="polite" aria-atomic="true"><p id="gd-text">{{ g.why }}</p>{% for x in g.points %}<p hidden><b>{{ loop.index }} of {{ g.points|length }}</b> {{ x }}</p>{% endfor %}</div>
+  <div class="gd-foot"><label class="inline-l"{% if asked %} hidden{% endif %}><input type="checkbox" id="gd-never"> Don’t show again</label>
+    <button type="button" class="btn secondary" data-gd="back" disabled>Back</button><button type="button" class="btn" data-gd="next" autofocus>Next</button></div>
+</dialog>
+<script src="{{ static_url('guide.js') }}" defer></script>{% endif %}{% endmacro %}
+
+{# The "?" beside a score that is chosen by hand, and the window it opens. kind = detection or visibility; scale = DeTT&CT's own names. #}
+{% macro score_button(kind) %}<button type="button" class="tip gd-score js-only" data-score-help="{{ kind }}" aria-haspopup="dialog" title="Help with this score">?<span class="sr"> How do I choose the {{ kind }} score?</span></button>{% endmacro %}
+{% macro score_window(kind, scale) %}{% set s = score_help(kind) %}
+<dialog class="gd gd-help" id="score-{{ kind }}" aria-labelledby="gd-{{ kind }}-title">
+  <div class="gd-head"><h2 id="gd-{{ kind }}-title">{{ s.title }}</h2><button type="button" class="gd-x" data-close aria-label="Close">×</button></div>
+  <div class="gd-text">{% if s.why %}<p>{{ s.why }}</p>{% endif %}
+    {% if s.asks %}<ul>{% for name, ask in s.asks %}<li><b>{{ name }}:</b> {{ ask }}</li>{% endfor %}</ul>{% endif %}
+    <dl>{% for x in scale %}<dt>{{ x.value }}</dt><dd title="{{ x.text }}"><b>{{ x.name }}</b>{% if s.scale[x.value] %}: {{ s.scale[x.value] }}{% endif %}</dd>{% endfor %}</dl>
+    <p>{{ s.end }}</p>
+    <details class="gd-more"><summary>{{ 'An example and the' if s.examples else 'The' }} official text of each score</summary><dl>{% for x in scale %}<dt>{{ x.value }}</dt><dd>{% if s.examples %}{{ s.examples[x.value] }} {% endif %}<span class="official">{{ x.text }}</span></dd>{% endfor %}</dl></details></div>
+  <div class="gd-foot"><button type="button" class="btn" data-close autofocus>Close</button></div>
+</dialog><script src="{{ static_url('guide.js') }}" defer></script>{% endmacro %}

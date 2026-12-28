@@ -6,14 +6,16 @@ from collections.abc import Iterable
 from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from ..engine.attack import attack
 from ..engine.core import quality_table
 from ..services import datasources as dsf
-from ..services import editing, suggest
+from ..services import editing, presets, suggest
 from ..services import samples as smp
-from ..storage.store import StoreError
-from .common import MAX_UPLOAD, SAMPLES_DIR, S, cat, check_ds_name, local_today, render, slug_name, store
+from ..storage.store import ChangedError, StoreError, TakenError
+from .common import SAMPLES_DIR, S, cat, check_ds_name, local_today, render, slug_name, store
+from .forms import MAX_UPLOAD, PageForm, PageRoute
 
-router = APIRouter()
+router = APIRouter(route_class=PageRoute)
 
 
 # ---------------------------------------------------------------- home / status
@@ -48,9 +50,9 @@ def ds_example() -> Response:
 
 
 @router.post('/datasources/upload', response_class=HTMLResponse)
-async def ds_upload(request: Request, file: UploadFile, name: str = Form('')) -> Response:
+def ds_upload(request: Request, file: UploadFile, name: str = Form('')) -> Response:
     """Upload a ready DeTT&CT data-source file as a NEW set of log sources (same checks as the import from the Editor)."""
-    raw = await file.read(MAX_UPLOAD + 1)
+    raw = file.file.read(MAX_UPLOAD + 1)
     name = slug_name(name or os.path.splitext(file.filename or '')[0])
     errors, warnings = [], []
     text = None
@@ -77,7 +79,7 @@ async def ds_upload(request: Request, file: UploadFile, name: str = Form('')) ->
     if not errors:
         try:
             store().create(name, text, f'Upload {file.filename} as new log sources')
-        except StoreError:
+        except TakenError:
             errors.append(
                 f"Log sources called '{name}' already exist. Type another name in the box, "
                 'or open them and use “Import a newer version”.'
@@ -109,23 +111,36 @@ def ds_new_form(request: Request) -> Response:
         cat=cat(),
         errors=[],
         suggested_systems=suggest.SYSTEMS,
-        form={'name': '', 'systems': EMPTY_SYS, 'selected': []},
+        presets=presets.presets(attack(S().core), cat()),
+        starting=dsf.STARTING,
+        qt=quality_table(S().core),
+        form={'name': '', 'systems': EMPTY_SYS, 'selected': [], 'presets': [], 'quality': 1},
     )
 
 
 @router.post('/datasources/new', response_class=HTMLResponse)
-async def ds_new(request: Request) -> Response:
+def ds_new(request: Request, form: PageForm) -> Response:
     """Create a new set of log sources."""
-    form = await request.form()
     name = (form.get('name') or '').strip()
     systems = [x for x in editing.systems_from_form(form) if x['name'] or x['platforms']]
     selected = form.getlist('ds')
+    chosen = form.getlist('preset')
     st, c = store(), cat()
     errors = dsf.validate_create(name, selected, systems, c, st.list())
+    raw = form.get('quality') or '1'  # 1 = the lowest score that makes a log source count
+    quality = int(raw) if raw in map(str, dsf.STARTING) else 0
+    if not quality:
+        errors.append('Choose the starting quality: 1, 2, 3, 4 or 5.')
     if not errors:
         order = {n: i for i, n in enumerate(c.names)}  # keep the official list order
-        doc = dsf.build(name, sorted(selected, key=order.get), systems, local_today())
-        text = dsf.dump(doc)
+        att = attack(S().core)
+        from_product = presets.products_for(att, c, chosen)  # the product a ticked preset stands for
+        on = {p: presets.systems_for(att, p, systems) for p in chosen}
+        applies = {
+            n: [s['name'] for s in systems if any(s['name'] in on[p] for p in ps)] for n, ps in from_product.items()
+        }
+        ordered = sorted(selected, key=order.get)
+        text = dsf.dump(dsf.build(name, ordered, systems, local_today(), quality, from_product, applies))
         h = dsf.health(S(), text)
         if not h.ok:
             errors = ['File check failed: ' + m for m in h.messages]
@@ -137,7 +152,7 @@ async def ds_new(request: Request) -> Response:
                     f'Create {name} ({len(selected)} data sources, '
                     f'{len(systems)} system{"s" if len(systems) != 1 else ""})',
                 )
-            except StoreError as e:
+            except TakenError as e:
                 errors = [str(e)]
     if errors:
         return render(
@@ -147,7 +162,16 @@ async def ds_new(request: Request) -> Response:
             cat=c,
             errors=errors,
             suggested_systems=suggest.SYSTEMS,
-            form={'name': name, 'systems': systems or EMPTY_SYS, 'selected': selected},
+            presets=presets.presets(attack(S().core), c),
+            starting=dsf.STARTING,
+            qt=quality_table(S().core),
+            form={
+                'name': name,
+                'systems': systems or EMPTY_SYS,
+                'selected': selected,
+                'presets': chosen,
+                'quality': quality,
+            },
         )
     return RedirectResponse(f'/datasources/{name}?created=1', status_code=303)
 
@@ -166,6 +190,8 @@ def _page(
     restored: str = '',
     stale: bool = False,
     imported: int = 0,
+    fill: str = '',
+    fill_errors: Iterable[str] = (),
 ) -> Response:
     st, c = store(), cat()
     text = st.read(name)
@@ -214,7 +240,17 @@ def _page(
         known_products=known,
         suggested_systems=suggest.SYSTEMS,
         file_systems=[x['name'] for x in model['systems']],
+        fill_products=(products := editing.products_to_fill(model['entries'])),
+        fill=next((p for p in products if p['product'] == fill), products[0] if products else None),
+        fill_open=bool(fill),
+        fill_errors=list(fill_errors),
     )
+
+
+CHANGED = (
+    'The file changed since you opened this page (another save or import). '
+    'Nothing was saved. Reload the page and do the change again.'
+)
 
 
 def _require(name: str) -> None:
@@ -225,86 +261,123 @@ def _require(name: str) -> None:
 
 @router.get('/datasources/{name}', response_class=HTMLResponse)
 def ds_detail(
-    request: Request, name: str, created: int = 0, saved: str = '', restored: str = '', imported: int = 0
+    request: Request,
+    name: str,
+    created: int = 0,
+    saved: str = '',
+    restored: str = '',
+    imported: int = 0,
+    product: str = '',
 ) -> Response:
     """One set of log sources: systems, entries with quality scores, history."""
     _require(name)
-    return _page(request, name, created=created, saved=saved, restored=restored, imported=imported)
+    return _page(request, name, created=created, saved=saved, restored=restored, imported=imported, fill=product)
 
 
 @router.post('/datasources/{name}/systems', response_class=HTMLResponse)
-async def ds_edit_systems(request: Request, name: str) -> Response:
+def ds_edit_systems(request: Request, form: PageForm, name: str) -> Response:
     """Save edited systems as a new version."""
     _require(name)
-    form = await request.form()
     st, c = store(), cat()
     systems = editing.systems_from_form(form)
-    if form.get('base') != st.head(name):
-        return _page(
-            request,
-            name,
-            409,
-            systems=systems,
-            stale=True,
-            sys_errors=[
-                'The file changed since you opened this page (another save or import). '
-                'Nothing was saved. Reload the page and do the change again.'
-            ],
-        )
-    current = editing.model_from_doc(dsf.load(st.read(name)))
+    changed = lambda: _page(request, name, 409, systems=systems, stale=True, sys_errors=[CHANGED])
+    head, text = st.current(name)
+    if form.get('base') != head:
+        return changed()
+    current = editing.model_from_doc(dsf.load(text))
     errors = editing.check_systems(systems, c)
     for x in systems:
         if x['remove'] and x['orig']:
             users = editing.systems_in_use(current['entries'], x['orig'].lower())
             if users:
                 errors.append(
-                    f"System '{x['orig']}' is still used by: {', '.join(users)}. "
-                    'Change those entries first (or rename the system instead of removing it).'
+                    f"Machine group '{x['orig']}' is still used by: {', '.join(users)}. "
+                    'Change those entries first (or rename the group instead of removing it).'
                 )
     if not errors:
-        new_text, changes = editing.edit(st.read(name), systems=systems)
+        new_text, changes = editing.edit(text, systems=systems)
         if not changes:
             return RedirectResponse(f'/datasources/{name}?saved=same', status_code=303)
         errors = editing.check_new_text(S(), new_text, cat())
         if not errors:
-            rev = st.save_version(name, new_text, editing.commit_message('Edit systems', changes))
+            try:
+                rev = st.save_version(name, new_text, editing.commit_message('Edit systems', changes), was=text)
+            except ChangedError:
+                return changed()
             return RedirectResponse(f'/datasources/{name}?saved={rev or "same"}', status_code=303)
     return _page(request, name, 422, systems=systems, sys_errors=errors)
 
 
 @router.post('/datasources/{name}/entries', response_class=HTMLResponse)
-async def ds_edit_entries(request: Request, name: str) -> Response:
+def ds_edit_entries(request: Request, form: PageForm, name: str) -> Response:
     """Save edited log-source entries as a new version."""
     _require(name)
-    form = await request.form()
     st, c = store(), cat()
     entries, errors = editing.entries_from_form(form)
-    if form.get('base') != st.head(name):
-        return _page(
-            request,
-            name,
-            409,
-            entries=entries,
-            stale=True,
-            entry_errors=[
-                'The file changed since you opened this page (another save or import). '
-                'Nothing was saved. Reload the page and do the change again.'
-            ],
-        )
+    editing.drop_start_notes(entries)
+    changed = lambda: _page(request, name, 409, entries=entries, stale=True, entry_errors=[CHANGED])
+    head, text = st.current(name)
+    if form.get('base') != head:
+        return changed()
     for e in entries:
         if not c.is_official(e['ds']):
             errors.append(f"'{e['ds']}' is not an official data-source name.")
-    systems = editing.model_from_doc(dsf.load(st.read(name)))['systems']
+    systems = editing.model_from_doc(dsf.load(text))['systems']
     errors += editing.check_entries(entries, systems, c)[0]
     if not errors:
-        new_text, changes = editing.edit(st.read(name), entries=entries)
+        new_text, changes = editing.edit(text, entries=entries)
         if not changes:
             return RedirectResponse(f'/datasources/{name}?saved=same', status_code=303)
         errors = editing.check_new_text(S(), new_text, cat())
         if not errors:
-            rev = st.save_version(name, new_text, editing.commit_message('Edit data sources', changes))
+            try:
+                rev = st.save_version(name, new_text, editing.commit_message('Edit data sources', changes), was=text)
+            except ChangedError:
+                return changed()
             return RedirectResponse(f'/datasources/{name}?saved={rev or "same"}', status_code=303)
     return _page(request, name, 422, entries=entries, entry_errors=errors)
+
+
+@router.post('/datasources/{name}/fill-product', response_class=HTMLResponse)
+def ds_fill_product(request: Request, form: PageForm, name: str) -> Response:
+    """Score all log sources of one product at once (the same five scores, typed once by the user)."""
+    _require(name)
+    st = store()
+    changed = lambda: _page(request, name, 409, stale=True, entry_errors=[CHANGED])
+    head, text = st.current(name)
+    if form.get('base') != head:
+        return changed()
+    product = (form.get('product') or '').strip()
+    dq, errors = {}, []
+    for dim in dsf.DQ_DIMENSIONS:
+        raw = (form.get(f'dq_{dim}') or '').strip()
+        if form.get(f'dq_{dim}') == '':
+            continue  # the entries differ and the user left the box alone: each keeps its own score
+        if raw not in ('0', '1', '2', '3', '4', '5'):
+            errors.append(f"{dim.replace('_', ' ')} must be a whole number from 0 to 5.")
+        else:
+            dq[dim] = int(raw)
+    entries = editing.model_from_doc(dsf.load(text))['entries']
+    if not errors:
+        only = form.get('only_unscored') == 'yes'
+        filled = editing.fill_product(
+            entries, product, dq, None if form.get('analytics') == '' else form.get('analytics') == 'yes', only
+        )
+        if not filled:
+            errors.append(
+                f"No log source of '{product}'{' is left that is not reviewed yet' if only else ' was found'}."
+            )
+    if not errors:
+        new_text, changes = editing.edit(text, entries=entries)
+        errors = editing.check_new_text(S(), new_text, cat())
+        if not errors:
+            note = f'Fill {filled} log sources of {product}'
+            try:
+                rev = st.save_version(name, new_text, editing.commit_message(note, changes), was=text)
+            except ChangedError:
+                return changed()
+            return RedirectResponse(f'/datasources/{name}?saved={rev or "same"}', status_code=303)
+    return _page(request, name, 422, fill=product, fill_errors=errors)
 
 
 @router.post('/datasources/{name}/restore', response_class=HTMLResponse)
@@ -316,23 +389,23 @@ def ds_restore(request: Request, name: str, rev: str = Form(...)) -> Response:
     match = [h for h in hist if h['rev'] == rev]
     if not match:
         raise HTTPException(404, 'Unknown version')
-    old = st.read(name, rev)
-    if old == st.read(name):
+    old, now = st.read(name, rev), st.read(name)
+    if old == now:
         return RedirectResponse(f'/datasources/{name}?saved=same', status_code=303)
     errors = editing.check_new_text(S(), old, cat())
     if errors:
         return _page(request, name, 422, entry_errors=[f"Version {match[0]['number']} cannot be restored:"] + errors)
     changes = [
         f"{c['kind']}: {c['what']}" + (f" {c['old']} -> {c['new']}" if 'old' in c else '')
-        for c in dsf.diff(dsf.load(st.read(name)), dsf.load(old))
+        for c in dsf.diff(dsf.load(now), dsf.load(old))
     ]
-    new = st.save_version(
-        name,
-        old,
-        editing.commit_message(
-            f"Restore version {match[0]['number']} ({rev})", changes or ['same content, layout only']
-        ),
+    message = editing.commit_message(
+        f"Restore version {match[0]['number']} ({rev})", changes or ['same content, layout only']
     )
+    try:
+        new = st.save_version(name, old, message, was=now)
+    except ChangedError:
+        return _page(request, name, 409, stale=True, entry_errors=[CHANGED])
     return RedirectResponse(f'/datasources/{name}?saved={new or "same"}&restored={rev}', status_code=303)
 
 
@@ -364,13 +437,13 @@ def ds_fill(request: Request, name: str) -> Response:
 
 
 @router.post('/datasources/{name}/import', response_class=HTMLResponse)
-async def ds_import(request: Request, name: str, file: UploadFile) -> Response:
+def ds_import(request: Request, name: str, file: UploadFile) -> Response:
     """Check an uploaded newer version and show the changes before saving."""
     check_ds_name(name)
     st = store()
     if not st.exists(name):
         raise HTTPException(404, 'Unknown data-source file')
-    raw = await file.read(MAX_UPLOAD + 1)
+    raw = file.file.read(MAX_UPLOAD + 1)
     errors, warnings, changes, token = [], [], [], None
     if len(raw) > MAX_UPLOAD:
         errors = ['The file is larger than 5 MB; this is not a data-source file.']
@@ -426,8 +499,8 @@ def ds_import_confirm(request: Request, name: str, token: str, confirm_removed: 
         return render(request, 'ds_fill.html', status_code=410, name=name, errors=[str(e)])
     if target != name:
         raise HTTPException(400, 'Upload belongs to another file')
-    doc = dsf.load(text)
-    removed = [c for c in dsf.diff(dsf.load(st.read(name)), doc) if c['kind'] == 'removed']
+    doc, now = dsf.load(text), st.read(name)
+    removed = [c for c in dsf.diff(dsf.load(now), doc) if c['kind'] == 'removed']
     if removed and confirm_removed != 'yes':
         return render(
             request,
@@ -436,7 +509,10 @@ def ds_import_confirm(request: Request, name: str, token: str, confirm_removed: 
             name=name,
             errors=['Some data sources would be removed. Tick the confirmation box to accept that.'],
         )
-    rev = st.save_version(name, text, f'Import {name} from DeTT&CT Editor')
+    try:
+        rev = st.save_version(name, text, f'Import {name} from DeTT&CT Editor', was=now)
+    except ChangedError as e:
+        return render(request, 'ds_fill.html', status_code=409, name=name, errors=[f'{e} Upload the file again.'])
     st.drop_pending(token)
     return RedirectResponse(f'/datasources/{name}?saved={rev or "same"}&imported=1', status_code=303)
 

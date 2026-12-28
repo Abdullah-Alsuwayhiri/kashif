@@ -1,15 +1,17 @@
 """Technique-administration files (DeTT&CT format 1.2): visibility + detection per technique.
 
-Rules taken from DeTT&CT 2.0.0:
+Rules taken from DeTT&CT 2.2.0:
   - each technique needs 'detection' and 'visibility' lists (health.py _check_health_techniques)
   - score_logbook entries need date, score, comment; visibility 0..4, detection -1..5 (health.py)
-  - the current score is the newest by date, first one on equal dates (generic.get_latest_score_obj);
+  - the current score is the one of the newest DAY, the first in the file when a day has several (coverage.latest);
     new scores are inserted at position 0 (data_source_mapping.update... uses insert(0, ...))
   - `ds -y` writes visibility entries with auto_generated: true and a naive timestamp; detection objects
     start as applicable_to [all], location [''], score -1 with empty date
-Kashif never deletes logbook entries: an override or a new detection score is a new entry on top.
+Kashif never deletes logbook entries: an override or a new detection score is a new entry on top. Files that leave
+Kashif hold one entry per day (roundtrip.py).
 """
 
+import copy
 import datetime as dt
 import io
 import os
@@ -20,19 +22,22 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.error import YAMLError
 
-from .coverage import latest
+from ..engine import dettect
+from . import yamltext
+from .coverage import latest, no_techniques
+from .numbers import dettect_score
 
 if TYPE_CHECKING:
     from ..config import Settings
     from ..engine.attack import Attack
     from ..engine.dettect import HealthResult
     from ..engine.runs import Run
-    from ..storage.store import Store
+from ..storage.store import Store
 
 
 def load(text: str) -> Any:
     """Parse YAML text (safe loader)."""
-    return YAML(typ='safe').load(text)
+    return yamltext.load(text)
 
 
 def _rt() -> YAML:
@@ -41,6 +46,10 @@ def _rt() -> YAML:
     y.preserve_quotes = True
     y.representer.ignore_aliases = lambda *a: True
     return y
+
+
+EMPTY = 'The file has no attack techniques in it, so there is nothing to work with.'
+KINDS_OF_SCORE = ('detection', 'visibility')
 
 
 def now_naive_utc() -> dt.datetime:
@@ -55,7 +64,7 @@ def validate(text: str, att: 'Attack') -> tuple[dict | None, list[str], list[str
     try:
         doc = load(text)
     except YAMLError as e:
-        return None, [f'The file is not valid YAML ({str(e).splitlines()[0]}).'], []
+        return None, [yamltext.said(e)], []
     if not isinstance(doc, dict) or doc.get('file_type') != 'technique-administration':
         ft = doc.get('file_type') if isinstance(doc, dict) else None
         return (
@@ -65,7 +74,7 @@ def validate(text: str, att: 'Attack') -> tuple[dict | None, list[str], list[str
         )
     errors, warnings = [], []
     if doc.get('version') != 1.2:
-        errors.append(f"Technique file version is {doc.get('version')!r}; DeTT&CT 2.0.0 uses 1.2.")
+        errors.append(f"Technique file version is {doc.get('version')!r}; DeTT&CT 2.2.0 uses 1.2.")
     if doc.get('domain', 'enterprise-attack') != 'enterprise-attack':
         errors.append("Only domain 'enterprise-attack' is supported.")
     techs = doc.get('techniques')
@@ -75,7 +84,7 @@ def validate(text: str, att: 'Attack') -> tuple[dict | None, list[str], list[str
     for t in techs:
         tid = str((t or {}).get('technique_id'))
         if tid not in att.techniques:
-            warnings.append(f'{tid} is not an active technique in ATT&CK 16.1; DeTT&CT will not show it.')
+            warnings.append(f'{tid} is not an active technique in ATT&CK 18.1; DeTT&CT will not show it.')
     return doc, errors, warnings
 
 
@@ -91,6 +100,28 @@ def current(obj: dict) -> dict:
     """The current (newest) score entry of a visibility or detection object, or {}."""
     o = latest(obj.get('score_logbook'))
     return o or {}
+
+
+def is_manual(obj: dict) -> bool:
+    """True when the current visibility score was set by a person. The empty entry of a technique that no log
+    source can see (score 0, no date, no comment; the format needs one) is nobody's judgement."""
+    c = current(obj)
+    if not c or c.get('auto_generated') is True:
+        return False
+    return bool(c.get('score') or c.get('date') or c.get('comment'))
+
+
+def saved_scores(text: str) -> int:
+    """Number of techniques with a saved detection score or a visibility score set by hand."""
+
+    def set_by_user(t: dict) -> bool:
+        det = any(
+            current(d).get('score', -1) != -1 or d.get('location') not in (None, [], ['']) for d in t['detection']
+        )
+        return det or any(is_manual(v) for v in t['visibility'])
+
+    lists = lambda t: {k: t[k] if isinstance(t.get(k), list) else [t[k]] if t.get(k) else [] for k in KINDS_OF_SCORE}
+    return sum(1 for t in load(text).get('techniques') or [] if set_by_user(lists(t)))
 
 
 def technique_rows(doc: dict, att: 'Attack', only: Iterable[str] | None = None) -> list[dict]:
@@ -116,7 +147,7 @@ def technique_rows(doc: dict, att: 'Attack', only: Iterable[str] | None = None) 
                     'applicable_to': list(o.get('applicable_to') or []),
                     'auto': auto_score(o),
                     'score': c.get('score', 0),
-                    'manual': c.get('auto_generated') is not True and bool(o.get('score_logbook')),
+                    'manual': is_manual(o),
                     'reason': c.get('comment') or '' if c.get('auto_generated') is not True else '',
                     'date': c.get('date'),
                     'comment': o.get('comment') or '',
@@ -159,16 +190,18 @@ def technique_rows(doc: dict, att: 'Attack', only: Iterable[str] | None = None) 
                     'missing': True,
                 }
             )
-        row['vis_max'] = max(v['score'] for v in row['visibility'])
-        row['auto_max'] = max([v['auto'] for v in row['visibility'] if v['auto'] is not None], default=None)
-        row['det_max'] = max(d['score'] for d in row['detection'])
+        autos = [v['auto'] for v in row['visibility'] if v['auto'] is not None]
+        row['vis'] = dettect_score(v['score'] for v in row['visibility'])
+        row['auto'] = dettect_score(autos) if autos else None
+        row['det'] = dettect_score((d['score'] for d in row['detection']), -1)
         rows.append(row)
     return rows
 
 
 # ------------------------------------------------------------------ editing
 def edits_from_form(form: Mapping[str, Any]) -> tuple[dict[str, dict], list[str]]:
-    """{technique id: {'v': {j: (score, reason)}, 'd': {j: (score, note, locations, comment)}}} + errors."""
+    """{technique id: {'v': {j: (score, reason)}, 'd': {j: (score, note, locations, comment)}}} + errors.
+    A page that changes for which machine groups a technique has scores also gives 'groups': {j: name of the group, or "all"}."""
     import re
 
     edits, errors = {}, []
@@ -206,6 +239,8 @@ def edits_from_form(form: Mapping[str, Any]) -> tuple[dict[str, dict], list[str]
                     locs,
                     (form.get(f't-{i}-d-{j}-comment') or '').replace('\r\n', '\n').strip(),
                 )
+                if group := ' '.join(str(form.get(f't-{i}-d-{j}-group') or '').split())[:200]:
+                    e.setdefault('groups', {})[j] = group
     return edits, errors
 
 
@@ -233,7 +268,7 @@ def apply(
             if not wants:
                 continue
             if tid not in att.techniques:
-                errors.append(f'{tid} is not an active technique in ATT&CK 16.1.')
+                errors.append(f'{tid} is not an active technique in ATT&CK 18.1.')
                 continue
             t = CommentedMap()
             t['technique_id'] = tid
@@ -281,6 +316,12 @@ def apply(
                     0, CommentedMap([('date', when), ('score', score), ('comment', reason), ('auto_generated', False)])
                 )
                 changes.append(f'{tid}: visibility {cur} -> {score} (manual: {reason})')
+        if (groups := e.get('groups')) and set(groups) == set(e['d']) == set(range(len(groups))):
+            names = [groups[j] for j in sorted(groups)]
+            if _regroup(t, names):
+                changes.append(
+                    f'{tid}: detection score {"for all machines" if len(names) == 1 else "per machine group"} ({", ".join(names)})'
+                )
         for j, (score, note, locs, comment) in e['d'].items():
             objs = t.get('detection') or []
             if j >= len(objs):
@@ -309,10 +350,42 @@ def apply(
     return buf.getvalue(), changes, errors
 
 
+def _regroup(t: CommentedMap, names: list[str]) -> bool:
+    """Give a technique one detection entry per name (a machine group, or "all"). Every new entry starts with the score history that held
+    for its machines, so no score is lost. False = the entries are for these groups already."""
+    old = [o for o in t.get('detection') or [] if isinstance(o, dict)]
+    on = [{str(a).casefold() for a in o.get('applicable_to') or ['all']} for o in old]
+    if on == [{n.casefold()} for n in names]:
+        return False
+    out = CommentedSeq()
+    for n in names:
+        mine = [o for o, a in zip(old, on, strict=True) if n.casefold() in a] or [
+            o for o, a in zip(old, on, strict=True) if 'all' in a or n.casefold() == 'all'
+        ]
+        logs = []
+        for o in mine:
+            for x in o.get('score_logbook') or []:
+                x = copy.deepcopy(x)
+                if len(mine) > 1 and x.get('date'):  # scores of several groups go into one history: say whose each was
+                    x['comment'] = (
+                        f'{x.get("comment") or ""} [{", ".join(map(str, o.get("applicable_to") or []))}]'.strip()
+                    )
+                logs.append(x)
+        if len(mine) > 1:
+            dated = sorted((x for x in logs if x.get('date')), key=lambda x: str(x['date']), reverse=True)
+            logs = dated or logs[:1]
+        entry = CommentedMap([('applicable_to', [n]), ('location', ['']), ('comment', '')])
+        entry['comment'] = next((o['comment'] for o in mine if o.get('comment')), '')
+        entry['score_logbook'] = CommentedSeq(logs or [CommentedMap([('date', None), ('score', -1), ('comment', '')])])
+        out.append(entry)
+    t['detection'] = out
+    return True
+
+
 def health(settings: 'Settings', text: str) -> 'HealthResult':
     """DeTT&CT health check (`d --health`) of technique file content."""
-    from ..engine import dettect
-
+    if no_techniques(text):
+        return dettect.HealthResult(ok=False, messages=[EMPTY], raw='')
     return dettect.health_of_text(settings, text, 'techniques')
 
 
@@ -321,12 +394,12 @@ def generate_work(
 ) -> Callable[['Run'], dict]:
     """Run work that makes a technique file with automatic visibility from a log-source file
     (`ds -fd <file> --health`, then `ds -fd <file> -y`) and saves it as `target`."""
-    stix = os.path.join(settings.core, 'attack', 'stix-16.1')
+    stix = os.path.join(settings.core, 'attack', 'stix-18.1')
 
     def work(run: 'Run') -> dict:
         fd = run.add_input(f'{ds_name}.yaml', ds_text, f'datasources/{ds_name}.yaml', ds_rev)
         rc, out = run.dettect('Health check of the data-source file', ['ds', '-fd', fd, '--health'])
-        if rc != 0 or '[!]' in out:
+        if dettect.failed(rc, out):
             raise RuntimeError('File check failed: ' + out[-1500:])
         rc, out = run.dettect('Technique file with auto visibility', ['ds', '-fd', fd, '-y', '--local-stix-path', stix])
         made = [f for f in os.listdir(os.path.join(run.dir, 'output')) if f.endswith('.yaml')]

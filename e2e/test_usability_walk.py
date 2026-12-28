@@ -41,6 +41,21 @@ def shot(pg, name):
     pg.screenshot(path=os.path.join(OUT, name + '.png'), full_page=True)
 
 
+def question_marks(pg, least):
+    """Every short "?" of the page shows its text with a click and with the keyboard."""
+    marks, text = pg.locator('[data-tip]:visible'), pg.locator('.tip-text')
+    assert marks.count() >= least
+    for one in marks.all():
+        one.click()
+        expect(text).to_have_text(one.get_attribute('title'))
+        one.click()
+        expect(text).to_be_hidden()
+        one.press('Enter')
+        expect(text).to_be_visible()
+        pg.keyboard.press('Escape')
+        expect(text).to_be_hidden()
+
+
 def does(pg):
     """Every guided screen says in one line what it does."""
     expect(pg.locator('[data-does]').first).to_be_visible()
@@ -60,7 +75,7 @@ def test_1_first_visit_home(page):
     expect(page.locator('#nav-env .nav-menu a', has_text='Detection rules')).to_be_visible()
     shot(page, '02-home-menu-my-environment')
     page.goto(KASHIF + '/settings')
-    expect(page.locator('#data-card')).to_contain_text('16.1')
+    expect(page.locator('#data-card')).to_contain_text('18.1')
     expect(page.locator('#edition-card')).to_contain_text(EDITION)
     expect(page.locator('#about')).to_contain_text('Built by Abdullah Alsuwayhiri')
     shot(page, '03-settings')
@@ -82,7 +97,7 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     page.set_input_files('#ds-upload-form input[type=file]', os.path.join(SAMPLES, 'sample-datasources-email.yaml'))
     page.fill('#ds-upload-form input[name=name]', 'email-logs')
     page.click('#ds-upload-form button[type=submit]')
-    expect(page.locator('h1')).to_have_text('email-logs')
+    expect(page.locator('h1')).to_have_text(re.compile(r'^email-logs\b'))
     shot(page, '12-logsources-editor')
     # My rules: empty state, then CSV upload with preview
     page.goto(KASHIF + '/rules')
@@ -98,10 +113,12 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     page.click('#rules-confirm')
     expect(page.locator('#rules-table tbody tr')).to_have_count(12)
     shot(page, '23-rules-list')
+    question_marks(page, 4)
     # wizard step 1: threat choice cards -> upload the email threat
     page.click('#nav-analyze summary')
     page.click('#nav-analyze a:has-text("Threat assessment")')
-    expect(page.locator('a.choice')).to_have_count(4)
+    expect(page.locator('a.choice')).to_have_count(4)  # and one that says that nothing is saved yet
+    expect(page.locator('#how-saved.off')).to_be_visible()
     expect(page.locator('.wizard-bar li.now')).to_contain_text('Threat')
     shot(page, '30-assess-step1-cards')
     page.click('#how-upload')
@@ -119,6 +136,7 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     expect(page.locator('#vis-table')).to_be_visible(timeout=180000)
     expect(page.locator('#vis-table tbody tr')).to_have_count(10)
     shot(page, '33-assess-step2-visibility')
+    question_marks(page, 1)
     # step 3: the threat's 10 techniques at once, prefilled from the rules CSV
     page.click('#to-detection')
     expect(page.locator('#det-table tbody tr')).to_have_count(10)
@@ -129,13 +147,17 @@ def test_2_wizard_email_sample_with_rules_csv(page):
         re.compile('^Email gateway: Macro attachment from external sender')
     )
     shot(page, '34-assess-step3-detection')
-    page.click('#det-guide summary')
-    expect(page.locator('#det-guide dt').first).to_contain_text('-1')
+    page.click('[data-score-help=detection]')
+    page.click('#score-detection .gd-more summary')
+    expect(page.locator('#score-detection .gd-more dt').first).to_contain_text('-1')
     shot(page, '35-assess-step3-guide')
+    page.keyboard.press('Escape')
+    question_marks(page, 2)
     # a visibility override needs a reason (same screen, says what to do)
     row.locator('select[name$="-v-0-score"]').select_option('1')
     expect(row.locator('input[name$="-v-0-reason"]')).to_have_attribute('required', '')
     row.locator('input[name$="-v-0-reason"]').fill('gateway logs kept 7 days only')
+    row.locator('.note-d summary').click()
     row.locator('textarea[name$="-note"]').fill('rules reviewed, not tested')
     page.click('#save-detection')
     if page.locator('.progress-box').count():
@@ -146,6 +168,7 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     expect(page.locator('#m-detection svg')).to_be_visible()
     expect(page.locator('#tech-table')).to_contain_text('gateway logs kept 7 days only')
     shot(page, '36-assess-step4-results')
+    question_marks(page, 2)
     page.click('#theme-toggle')
     shot(page, '36d-assess-step4-results-dark')
     page.click('#theme-toggle')
@@ -163,7 +186,7 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     expect(page.frame_locator('#live-preview').locator('#r-purpose')).to_contain_text(
         'Our purpose, typed in the editor.', timeout=15000
     )
-    expect(page.locator('#preview-state')).to_contain_text('not saved yet')
+    expect(page.locator('#save-state')).to_have_text('Not saved yet')
     shot(page, '39-report-live-preview')
     page.click('#report-form button[type=submit]:has-text("Save report")')
     expect(page.locator('#saved-box')).to_be_visible()
@@ -230,11 +253,19 @@ def test_3_other_threat_options(page):
 
 def test_4_coverage_flow(page):
     # a set without quality scores is shown with a warning and cannot be run
-    page.goto(KASHIF + '/datasources/new')
-    page.fill('input[name=name]', 'no-scores')
-    page.fill('input[name="sys-0-name"]', 'workstations')
-    page.check('input[name=ds][value="Process Creation"]')
-    page.click('#dsform button[type=submit]')
+    dims = ('device_completeness', 'data_field_completeness', 'timeliness', 'consistency', 'retention')
+    empty = (
+        'version: 1.1\nfile_type: data-source-administration\nname: no-scores\ndomain: enterprise-attack\nsystems:\n'
+        '  - {applicable_to: workstations, platform: [Windows]}\ndata_sources:\n  - data_source_name: Process Creation\n'
+        '    data_source:\n      - {applicable_to: [all], date_registered: 2026-01-01, date_connected: null, products: [], '
+        "available_for_data_analytics: false, comment: '', data_quality: {"
+        + ', '.join(f'{d}: 0' for d in dims)
+        + '}}\n'
+    )
+    page.goto(KASHIF + '/datasources/upload')
+    file = {'name': 'no-scores.yaml', 'mimeType': 'application/x-yaml', 'buffer': empty.encode()}
+    page.set_input_files('#ds-upload-form input[type=file]', file)
+    page.click('#ds-upload-form button[type=submit]')
     page.goto(KASHIF + '/coverage')
     does(page)
     expect(page.locator('.pick.empty-set[data-name="no-scores"]')).to_contain_text('no quality scores yet')
@@ -303,8 +334,8 @@ def test_5_sample_data_and_dark_theme(page):
     page.goto(KASHIF + '/')
     expect(page.locator('#sample-remove')).to_be_visible()
     expect(page.locator('#env-sample')).to_contain_text(
-        'Sample: 1 log-source set'
-    )  # its rules are the user's own here (uploaded in test 2), so not counted twice
+        'Sample: 1 log-source set, 12 sample rules'
+    )  # a rule set of its own, also when the user has uploaded the same rules (test 2)
     shot(page, '71-home-with-sample')
     page.click('#theme-toggle')
     shot(page, '72-home-dark')

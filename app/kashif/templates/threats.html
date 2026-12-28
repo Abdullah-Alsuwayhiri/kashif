@@ -5,6 +5,7 @@
 {% block body %}
 {{ g.head('Threat scenarios', 'The threat decides which attack techniques an assessment looks at: known attacker groups and campaigns, a file you already have, or a scenario you build by picking techniques. Every change is a new version.', [('Home', '/'), ('Expert tools', '/runs')]) }}
 {% include "_messages.html" %}
+{% set folder = 'threats' %}{% include "_broken.html" %}
 <div class="list-actions">
   <a class="btn" href="/threats/new" id="build-scenario">Build a scenario</a>
   <a class="btn secondary" href="#attack">Pick from ATT&amp;CK groups</a>
@@ -17,10 +18,10 @@
 
 <h2 id="import">Upload a file</h2>
 <form method="post" action="/threats/import" enctype="multipart/form-data" id="import-form" class="card">
-  <div class="toolbar"><input type="file" name="file" accept=".yaml,.yml" required aria-label="Threat file">
+  <div class="toolbar">{{ g.file('.yaml,.yml', label='Threat file') }}
   <input type="text" name="name" placeholder="scenario name (optional)" aria-label="Scenario name">
   <button class="btn" type="submit">Upload</button></div>
-  <span class="help">Technique IDs must exist in ATT&amp;CK 16.1.</span></form>
+  <span class="help">Technique IDs must exist in ATT&amp;CK 18.1.</span></form>
 
 <h2 id="attack">Attacker groups and campaigns</h2>
 <div class="toolbar">
@@ -33,7 +34,7 @@
 <td><code>{{ a.id }}</code> <span class="muted small">{{ a.kind }}</span></td><td>{{ a.name }}</td><td class="small">{{ a.aliases|join(', ') }}</td><td class="num">{{ a.techniques|length }}</td></tr>{% endfor %}
 </tbody></table></div>
 <p class="next">The guided way: <a href="/assess">New threat assessment</a></p>
-<details class="tech"><summary>Details for power users</summary><p class="small">Scenarios are DeTT&amp;CT group-administration files (YAML). Uploads are checked against ATT&amp;CK 16.1 and with the DeTT&amp;CT health check.</p></details>
+<details class="tech"><summary>Details for power users</summary><p class="small">Scenarios are DeTT&amp;CT group-administration files (YAML). Uploads are checked against ATT&amp;CK 18.1 and with the DeTT&amp;CT health check.</p></details>
 {% endblock %}
 {% block scripts %}<script>
 (function () {

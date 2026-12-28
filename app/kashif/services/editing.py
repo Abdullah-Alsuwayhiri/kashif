@@ -1,6 +1,6 @@
 """In-app editing of data-source files (systems + data-source entries).
 
-Rules follow DeTT&CT 2.0.0 (as checked in its health.py and data-source loading code):
+Rules follow DeTT&CT 2.2.0 (as checked in its health.py and data-source loading code):
   - systems[].applicable_to: not empty, not 'all', unique (case-insensitive)          health.py
   - systems[].platform: official platform values or 'all'                             health.py
   - entry applicable_to: not empty; 'all' cannot be combined with other values;
@@ -26,7 +26,9 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 from starlette.datastructures import FormData
 
 from ..config import Settings
+from ..engine import dettect
 from . import datasources as dsf
+from . import yamltext
 from .datasources import DQ_DIMENSIONS
 
 if TYPE_CHECKING:
@@ -48,7 +50,7 @@ def yaml_rt() -> YAML:
 
 def load_rt(text: str) -> Any:
     """Round-trip load of YAML text (keeps comments and order)."""
-    return yaml_rt().load(text)
+    return yamltext.load(text, yaml_rt())
 
 
 def dump_rt(doc: object) -> str:
@@ -59,17 +61,23 @@ def dump_rt(doc: object) -> str:
     return out
 
 
-def _strip_anchors(node: object) -> None:
-    """Remove YAML anchors kept from the input so the output has no &anchor / *alias."""
+def _strip_anchors(node: object, seen: set[int] | None = None) -> None:
+    """Remove YAML anchors kept from the input so the output has no &anchor / *alias. Each part is visited once: with aliases, the
+    same part stands in many places."""
+    seen = set() if seen is None else seen
+    if id(node) in seen:
+        return
+    if isinstance(node, dict | list):
+        seen.add(id(node))
     if hasattr(node, 'yaml_set_anchor') and getattr(node, 'anchor', None) is not None and node.anchor.value:
         node.anchor.value = None
         node.anchor.always_dump = False
     if isinstance(node, dict):
         for v in node.values():
-            _strip_anchors(v)
+            _strip_anchors(v, seen)
     elif isinstance(node, list):
         for v in node:
-            _strip_anchors(v)
+            _strip_anchors(v, seen)
 
 
 # ------------------------------------------------------------------ helpers
@@ -135,10 +143,74 @@ def model_from_doc(doc: Mapping) -> dict:
                     'comment': _text(d.get('comment')),
                     'dq': {k: dq.get(k, 0) for k in DQ_DIMENSIONS},
                     'enabled': any(isinstance(dq.get(k), int) and dq.get(k) > 0 for k in DQ_DIMENSIONS),
+                    'start': dsf.is_start(_text(d.get('comment')), dq),
                     'remove': False,
                 }
             )
     return {'systems': systems, 'entries': entries}
+
+
+SHARED = '(several products)'  # choice in "score all log sources of one product": the entries fed by more than one
+
+
+def _scored(e: dict) -> bool:
+    """Did the user score this entry? Not when it is empty or still has its starting quality."""
+    return e['enabled'] and not dsf.is_start(e.get('comment', ''), e['dq'])
+
+
+def _without_start(comment: str) -> str:
+    return dsf.START_RE.sub('', comment or '').strip()
+
+
+def drop_start_notes(entries: list[dict]) -> None:
+    """An entry whose quality was changed no longer says that it has its starting quality."""
+    for e in entries:
+        if not dsf.is_start(e['comment'], e['dq']):
+            e['comment'] = _without_start(e['comment'])
+
+
+def products_to_fill(entries: list[dict]) -> list[dict]:
+    """Choices for scoring many entries at once: [{'product', 'entries', 'unscored', 'empty', 'dq', 'analytics'}], one per
+    product that is the only product of some entries, plus SHARED for the entries fed by several products (their quality is
+    one score for the mix, so the user scores them as their own group). unscored = not reviewed yet, `empty` of them without
+    any score; dq and analytics = what the entries have now, None where they differ."""
+    out: dict[str, dict] = {}
+    for e in entries:
+        if e['products']:
+            key = e['products'][0] if len(e['products']) == 1 else SHARED
+            p = out.setdefault(
+                key,
+                {
+                    'product': key,
+                    'entries': 0,
+                    'unscored': 0,
+                    'empty': 0,
+                    'dq': dict(e['dq']),
+                    'analytics': e['analytics'],
+                },
+            )
+            p['entries'] += 1
+            p['unscored'] += not _scored(e)
+            p['empty'] += not e['enabled']
+            p['dq'] = {k: v if v == e['dq'].get(k) else None for k, v in p['dq'].items()}
+            p['analytics'] = p['analytics'] if p['analytics'] == e['analytics'] else None
+    return sorted(out.values(), key=lambda p: (p['product'] == SHARED, -p['entries'], p['product'].lower()))
+
+
+def fill_product(entries: list[dict], product: str, dq: dict, analytics: bool | None, only_unscored: bool) -> int:
+    """Give every entry of this choice the same five quality scores (the user's own scores, typed once).
+    product = a product name (entries with only that product) or SHARED. A score that is left out of dq, and analytics None,
+    stay as they are in each entry. Returns how many were filled."""
+    filled = 0
+    for e in entries:
+        mine = len(e['products']) > 1 if product == SHARED else e['products'] == [product]
+        if mine and not (only_unscored and _scored(e)):
+            e['dq'] = {**e['dq'], **dq}
+            e['comment'] = _without_start(e.get('comment', ''))  # the user gave these scores: reviewed
+            e['enabled'] = any(v > 0 for v in e['dq'].values())
+            e['analytics'] = e['analytics'] if analytics is None else analytics
+            filled += 1
+    return filled
 
 
 def _indices(form: Mapping, prefix: str) -> list[int]:
@@ -220,11 +292,15 @@ def check_systems(systems: list[dict], catalogue: 'Catalogue') -> list[str]:
             continue
         n = s['name']
         if not n:
-            errors.append('A system has no name.')
+            errors.append('A machine group has no name.')
         elif n.lower() == 'all':
-            errors.append("A system cannot be called 'all' (reserved by DeTT&CT: it means every system).")
+            errors.append("A machine group cannot be called 'all' (reserved by DeTT&CT: it means every machine group).")
+        elif '}' in n:
+            errors.append(
+                f'Machine group \'{n}\' has a "}}" in its name. DeTT&CT cannot write a layer with that sign in a name: leave it out.'
+            )
         elif n.lower() in seen:
-            errors.append(f"System name '{n}' is used twice (names are compared without case).")
+            errors.append(f"Machine group '{n}' is there twice (names are compared without case).")
         seen.add(n.lower())
         bad = [
             p
@@ -234,11 +310,11 @@ def check_systems(systems: list[dict], catalogue: 'Catalogue') -> list[str]:
             and p.lower() not in {x.lower() for x in catalogue.platforms}
         ]
         if bad:
-            errors.append(f"System '{n}': unknown platform(s) {', '.join(bad)}.")
+            errors.append(f"Machine group '{n}': unknown platform(s) {', '.join(bad)}.")
         if _is_all(s['platforms']) and len(s['platforms']) > 1:
-            errors.append(f"System '{n}': choose 'all platforms' or specific platforms, not both.")
+            errors.append(f"Machine group '{n}': choose 'all platforms' or specific platforms, not both.")
     if not [s for s in systems if not s.get('remove')]:
-        errors.append('The file needs at least one system.')
+        errors.append('The file needs at least one machine group.')
     return errors
 
 
@@ -247,6 +323,8 @@ def check_entries(
 ) -> tuple[list[str], list[str]]:
     """DeTT&CT rules on entries + Kashif warnings. Returns (errors, warnings)."""
     errors, warnings = [], []
+    if like := dettect.alike(s['name'] for s in systems if s.get('name') and not s.get('remove')):
+        warnings.append(dettect.alike_text(like))
     if known_products:
         from .suggest import spelling_warnings
 
@@ -275,23 +353,23 @@ def check_entries(
         for e in es:
             at = e['applicable_to']
             if not at:
-                errors.append(f"{label}: an entry applies to no system. Tick 'all' or at least one system.")
+                errors.append(f"{label}: an entry has no machine group. Tick 'all' or at least one.")
                 continue
             if _is_all(at):
                 has_all = True
                 if len(at) > 1:
                     errors.append(
-                        f"{label}: 'all' cannot be combined with other systems in one entry "
-                        "(DeTT&CT rule). Untick 'all' or the other systems."
+                        f"{label}: 'all' cannot be combined with other machine groups in one entry "
+                        "(DeTT&CT rule). Untick 'all' or the others."
                     )
             for a in at:
                 if a.lower() == 'all':
                     continue
                 if a.lower() not in sys_by_low:
-                    errors.append(f"{label}: system '{a}' is not in this file's systems list.")
+                    errors.append(f"{label}: machine group '{a}' is not in this file's list.")
                 if a.lower() in used:
                     errors.append(
-                        f"{label}: system '{a}' is in two entries. A system can be in only one "
+                        f"{label}: machine group '{a}' is in two entries. A group can be in only one "
                         'entry per data source (DeTT&CT rule).'
                     )
                 used[a.lower()] = True
@@ -319,8 +397,8 @@ def check_entries(
             # inside ONE entry; an 'all' entry next to other entries is accepted there but makes the scores
             # ambiguous ('all' already includes every system), so Kashif blocks it.
             errors.append(
-                f"{label}: one entry applies to 'all', so this data source can have only that one entry. "
-                "Remove the other entries, or change 'all' into specific systems."
+                f"{label}: one entry is for 'all', so this data source can have only that one entry. "
+                "Remove the other entries, or change 'all' into the machine groups you mean."
             )
         # platform check (warning only, nothing is dropped)
         if catalogue.is_official(ds):
@@ -339,8 +417,8 @@ def check_entries(
                 norm = {catalogue_platform(p, catalogue) for p in plats}
                 if not (norm & ds_plats):
                     warnings.append(
-                        f"{label} is not a data source of the platform(s) of system '{s['name']}' "
-                        f"({', '.join(plats)}). It is kept, but DeTT&CT will not count it for that system."
+                        f"{label} is not a data source of the platform(s) of machine group '{s['name']}' "
+                        f"({', '.join(plats)}). It is kept, but DeTT&CT will not count it for that group."
                     )
     return errors, warnings
 
@@ -369,7 +447,7 @@ def apply_systems(doc: Any, systems: list[dict]) -> list[str]:
     renames = {}
     for s in systems:
         if s.get('remove'):
-            changes.append(f"system '{s['orig']}' removed")
+            changes.append(f"machine group '{s['orig']}' removed")
             continue
         o = old.get(s['orig']) if s['orig'] else None
         if o is None:
@@ -377,15 +455,15 @@ def apply_systems(doc: Any, systems: list[dict]) -> list[str]:
             m['applicable_to'] = s['name']
             m['platform'] = list(s['platforms']) or ['all']
             new_seq.append(m)
-            changes.append(f"system '{s['name']}' added ({', '.join(m['platform'])})")
+            changes.append(f"machine group '{s['name']}' added ({', '.join(m['platform'])})")
             continue
         if s['name'] != s['orig']:
             o['applicable_to'] = s['name']
             renames[s['orig'].lower()] = s['name']
-            changes.append(f"system '{s['orig']}' renamed to '{s['name']}'")
+            changes.append(f"machine group '{s['orig']}' renamed to '{s['name']}'")
         want = list(s['platforms']) or ['all']
         if {p.lower() for p in _platforms_of(o)} != {p.lower() for p in want}:
-            changes.append(f"system '{s['name']}' platforms: {', '.join(_platforms_of(o))} -> {', '.join(want)}")
+            changes.append(f"machine group '{s['name']}' platforms: {', '.join(_platforms_of(o))} -> {', '.join(want)}")
             o['platform'] = want
         new_seq.append(o)
     if [id(x) for x in new_seq] != [id(x) for x in (doc.get('systems') or [])]:

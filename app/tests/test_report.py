@@ -1,4 +1,4 @@
-"""D4: report from an assessment run – generated sentences (deterministic), editable sections, visibility
+"""Report from an assessment run – generated sentences (deterministic), editable sections, visibility
 auto + manual override in the report, HTML/PDF export, AI-draft plugin hook (none installed)."""
 
 import html
@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from kashif import main
 from kashif.services import plugins
 from kashif.services import report as rpt
+from kashif.services import wizard as wz
 from kashif.web import common
 from tests.conftest import CORE, DETTECT, FIXTURES
 from tests.formparse import as_dict, form_fields, set_field
@@ -84,7 +85,10 @@ def test_generated_text_deterministic_from_data(env):
     assert a == b
     t = res['totals']
     assert f'Average visibility is {t["visibility_pct"]}% of the maximum score.' in a['visibility_lead']
-    assert f'Average detection is {t["detection_pct"]}% of the maximum score.' in a['detection_lead']
+    assert (
+        f'Average detection is {t["detection_pct"]}% of the maximum score (no detection counts as 0).'
+        in a['detection_lead']
+    )
     vnd = [x['id'] for x in res['techniques'] if x['visibility'] > 0 and x['detection'] <= 0]
     assert vnd and all(x in a['detection_lead'] for x in vnd[:3])
     assert 'weakest tactic' in a['detection_lead']
@@ -104,15 +108,38 @@ def test_report_created_with_generated_sections(env):
         'FIN7 (MITRE G0046) - email slice',
         'Wizard Spider (MITRE G0102) - email slice',
     ]
-    assert doc['gaps'] and any('no detection rule' in r['gap'] for r in doc['gaps'])
+    assert doc['gaps'] and any('No rule' in r['gap'] for r in doc['gaps'])
+
+
+def test_my_reports_rows(env):
+    """Named buttons, a link back to the results, and "Delete" at the far end."""
+    c, _, rid = env
+    row = lambda: html.unescape(c.get('/reports').text).split('<tbody>')[1].split('</tr>')[0]
+    assert 'Results of this assessment' not in row()  # made from a run, without a guided assessment
+    aid = wz.create(common.S(), 'T', {'kind': 'scenario', 'scenario': 'email-groups'})
+    wz.save(common.S(), aid, {**wz.get(common.S(), aid), 'run': rid}, 'x')
+    assert f'<a href="/assess/{aid}/results">Results of this assessment</a>' in row()
+    assert '>Download HTML</a>' in row() and row().rstrip().endswith('>Delete</a></div></td>')
 
 
 def test_preview_layout_numbers_and_override(env):
     c, d, rid = env
     t = html.unescape(c.get('/reports/email-report/preview').text)
     ids = re.findall(r'<section id="(r-[a-z]+)"', t)
-    assert ids == ['r-purpose', 'r-threat', 'r-visibility', 'r-quality', 'r-detection', 'r-gaps']  # TEMPLATE order
-    assert t.count('<svg viewBox=') == 4  # threat, visibility, data quality, detection
+    assert ids == [
+        'r-purpose',
+        'r-summary',
+        'r-threat',
+        'r-visibility',
+        'r-quality',
+        'r-detection',
+        'r-gaps',
+    ]  # TEMPLATE order
+    drawings = re.findall(r'<svg viewBox=[^>]* aria-label="([^"]*)"', t)  # a tall matrix goes on in a second drawing
+    assert len([x for x in drawings if not x.endswith(', continued')]) == 3, drawings  # threat, visibility, detection
+    assert t.count('<svg class="qdot"') == 5 * len(
+        re.findall(r'<td title=', t)
+    )  # the figure of data quality is a table
     res = res_of(d, rid)
     auto = next(x['auto'] for x in res['techniques'] if x['id'] == 'T1566.001')
     assert f'set by hand (automatic {auto}): Only part of the mail flow is logged' in t
@@ -165,7 +192,7 @@ def test_exports(env):
     assert r.headers['content-disposition'] == 'attachment; filename="email-report.html"'
     assert r.text.startswith('<!doctype html>') and '<link rel="stylesheet"' not in r.text  # self-contained
     assert 'IBM Plex Sans' in r.text and 'base64,' in r.text  # fonts inlined
-    assert 'id="report-credit"' not in r.text  # C0: off by default
+    assert 'id="report-credit"' not in r.text  # Off by default
 
 
 def test_pdf_lite_print_page_and_full_pdf_service(env, monkeypatch):
@@ -234,7 +261,7 @@ def test_ai_hook_off_by_default_and_marks_drafts(env):
         assert '<span class="ai">AI draft</span> Draft for purpose.' in c.get('/reports/email-report/preview').text
         assert 'AI draft – review' in c.get('/reports/email-report').text
     finally:
-        plugins.DRAFTERS.clear()
+        plugins._items[plugins.Drafter].clear()
 
 
 def test_reports_page_and_validation(env):
@@ -261,3 +288,21 @@ def test_matrix_text_fits():
     )
     width = int(re.search(r'viewBox="0 0 (\d+) ', out).group(1))
     assert width >= len(long_sub) * 6.4 and width >= 760
+
+
+def test_the_report_says_what_a_way_is_and_shows_no_empty_table():
+    """A table with only the name of the group in it says nothing; "4 of 9 known ways" needs one line of explanation."""
+    from kashif.web.common import templates
+
+    source = templates.env.loader.get_source(templates.env, 'report_doc.html')[0]
+    between = lambda a, b: source[source.index(a) : source.index(b)]
+    show = lambda part, **kw: templates.env.from_string('{% macro t(k) %}{% endmacro %}' + part).render(**kw)
+    groups = between('<section id="r-threat">', '{% include "_outside.html" %}')
+    of = lambda *found: show(groups, doc={'groups': found})
+    empty = of({'name': 'Paper Fox', 'who': '', 'why': '', 'source': 'a report'})
+    assert '<table>' not in empty and '<b>Paper Fox</b> (source: a report)' in empty
+    assert '<table>' in of({'name': 'Paper Fox', 'who': 'A group', 'why': '', 'source': ''})
+    line = between(
+        '{% if res.ways and res.ways.reviewed %}<p class="note" id="r-way">', '{% if logs_state[1] %}<p class="note">'
+    )
+    assert 'A way is one method' in show(line, res={'ways': {'reviewed': 3}}) and not show(line, res={}).strip()

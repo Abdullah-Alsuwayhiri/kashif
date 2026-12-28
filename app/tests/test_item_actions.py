@@ -8,6 +8,7 @@ import re
 import pytest
 
 from kashif import main
+from kashif.services import samples as smp
 from kashif.services import suggest
 from kashif.services import wizard as wz
 from kashif.storage import items as itm
@@ -215,14 +216,12 @@ def test_3_sample_rules_marked_removed_and_only_for_sample(client, data_dir, syn
         ).group(1)
     )
     client.post('/sample/load')
-    rules = common.my_rules()
-    assert sum(1 for r in rules if r.get('sample')) == 12 and not next(r for r in rules if r['name'] == 'Mine').get(
-        'sample'
-    )
-    t = text(client.get('/rules'))
-    assert 'id="sample-rules-table"' in t and 'Sample rules' in t and t.count('badge sample-b">sample<') == 12
-    mine = t[t.index('id="rules-table"') : t.index('id="sample-rules-table"')]
-    assert 'Mine' in mine and 'Macro attachment' not in mine
+    assert [r['name'] for r in common.my_rules()] == ['Mine'] and len(common.my_rules('sample-rules')) == 12
+    t = text(client.get('/rules'))  # my own set is shown; the sample is a marked set in the list
+    assert 'id="sample-rules-table"' not in t and 'Mine' in t and 'Macro attachment' not in t
+    assert t.count('badge sample-b">sample<') == 1
+    t = text(client.get('/rules?set=sample-rules'))
+    assert 'id="sample-rules-table"' in t and 'id="rules-empty"' not in t and t.count('badge sample-b">sample<') == 13
     # the user's assessment is prefilled from the user's rule only
     up(client)
     r = client.post('/assess/new/build', data={'group_name': 'P', 'technique': ['T1566.001']}, follow_redirects=False)
@@ -240,10 +239,11 @@ def test_3_sample_rules_marked_removed_and_only_for_sample(client, data_dir, syn
 
 def test_3_older_sample_load_recognised_from_manifest(client, data_dir):
     client.post('/sample/load')
-    rules = common.my_rules()
-    for r in rules:
-        r.pop('sample', None)  # as loaded by older versions
-    common.save_rules(rules, 'drop flags')
+    rules = [{k: v for k, v in r.items() if k != 'sample'} for r in common.my_rules('sample-rules')]
+    common.save_rules(rules, 'as loaded by older versions: inside my-rules, without the mark')
+    m = smp.status(common.S())
+    del m['rule_set']
+    smp._write(common.S(), {**m, 'rules': [f'{r["system"]}\x1f{r["name"]}' for r in rules]})
     assert 'id="sample-rules-table"' in client.get('/rules').text and 'id="rules-empty"' in client.get('/rules').text
 
 
@@ -270,7 +270,7 @@ def test_6_applies_to_column_form_and_upload(client, data_dir):
     }
     assert client.post('/rules/save', data=f, follow_redirects=False).status_code == 303
     t = text(client.get('/rules'))
-    assert 'Applies to' in t and '<td class="small applies-col">workstations</td>' in t
+    assert '<th>Machine groups' in t and '<td class="small applies-col">workstations</td>' in t
     assert 'value="workstations"' in client.get('/rules/0/edit').text
     r = client.post(
         '/rules/upload', files={'file': ('r.csv', b'name,techniques,score,applies_to\nX,T1204,1,servers\n')}

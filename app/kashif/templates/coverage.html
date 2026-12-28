@@ -9,8 +9,8 @@
 <form method="post" action="/coverage" id="coverage-form">
   {% include "_ds_picker.html" %}
   {% if files|selectattr('filled')|list %}
-  <details class="tech" id="cov-options"><summary>Only one group of machines? (optional)</summary>
-    <label>Group of machines (system)
+  <details class="tech" id="cov-options"><summary>Only one machine group? (optional)</summary>
+    <label>Machine group
       <select name="system" id="cov-system"><option value="">All of them</option></select>
       <span class="help">Only the log sources and platforms of this group (DeTT&amp;CT <code>-a</code>).</span></label>
   </details>{% endif %}

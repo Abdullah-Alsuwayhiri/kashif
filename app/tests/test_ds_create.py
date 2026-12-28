@@ -74,7 +74,7 @@ def test_platform_filter(client, cat):
     assert set(cat.names_for_platforms([])) == set(cat.names)
     # server refuses a name outside the chosen platform
     r = create(client, 'win-only', ['Process Creation', 'Active DNS'], platforms=['Windows'])
-    assert r.status_code == 422 and "Not available on any system's platform(s): Active DNS" in r.page
+    assert r.status_code == 422 and 'Not available on the platform(s) of any machine group: Active DNS' in r.page
     r = create(client, 'win-only', ['Process Creation'], platforms=['Windows', 'Linux'])
     assert r.status_code == 303
 
@@ -83,7 +83,7 @@ def test_form_errors_in_plain_words(client):
     r = create(client, 'Bad Name!', [], system='all')
     assert r.status_code == 422
     assert 'File name must be' in r.page
-    assert "A system cannot be called 'all'" in r.page
+    assert "A machine group cannot be called 'all'" in r.page
     assert 'No data source is switched on' in r.page
 
 
@@ -105,7 +105,8 @@ def test_create_writes_dettect_v1_1_file_and_health_passes(client, data_dir):
         assert (
             det['date_registered'] == dt.datetime.now(ZoneInfo('Asia/Riyadh')).date() and det['date_connected'] is None
         )
-        assert det['data_quality'] == {k: 0 for k in dsf.DQ_DIMENSIONS}
+        assert det['data_quality'] == {k: 1 for k in dsf.DQ_DIMENSIONS}  # the preselected starting quality
+        assert det['comment'] == 'Starting quality 1, not reviewed yet.' and det['applicable_to'] == ['all']
     # the official DeTT&CT health check, run independently of the app
     h = dettect.health_datasources(DETTECT, str(p))
     assert h.ok, h.raw

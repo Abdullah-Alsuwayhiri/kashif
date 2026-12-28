@@ -7,8 +7,8 @@
   <label class="pick"><input type="radio" name="file" value="{{ f.name }}" data-systems="{{ f.systems|join('|') }}" required
       {% if f.name == chosen or (not chosen and ready|length == 1 and f.name == ready[0].name) %}checked{% endif %}>
     <span><span class="p-title">{{ f.name }} {% if f.filled == f.entries %}<span class="badge st-done">Ready</span>{% else %}<span class="badge">partly filled</span>{% endif %}</span>
-    <span class="p-sub">{{ f.filled }} of {{ f.entries }} log sources with quality scores</span>
-    <span class="p-sub">systems: {{ f.systems|join(', ') or '–' }}</span></span></label>
+    <span class="p-sub">{{ f.filled }} of {{ f.entries }} log sources with quality scores{% if f.starting %} ({{ f.starting }} not reviewed yet){% endif %}</span>
+    <span class="p-sub">machine groups: {{ f.systems|join(', ') or '–' }}</span></span></label>
   {% else %}
   <div class="pick empty-set" data-name="{{ f.name }}">
     <span><span class="p-title">{{ f.name }} <span class="badge manual-b">no quality scores yet</span></span>

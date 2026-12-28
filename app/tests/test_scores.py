@@ -1,4 +1,4 @@
-"""Data-quality score dropdowns: official DeTT&CT 2.0.0 texts, 0-5 only, plain integers in YAML."""
+"""Data-quality score dropdowns: official DeTT&CT 2.2.0 texts, 0-5 only, plain integers in YAML."""
 
 import html
 import re
@@ -10,7 +10,7 @@ from kashif.services import datasources as dsf
 from tests.conftest import CORE
 from tests.formparse import as_dict, form_fields, set_field
 
-# Copied from DeTT&CT v2.0.0 scoring_table.xlsx, sheet "Data quality - scores" (line breaks collapsed).
+# Copied from DeTT&CT v2.2.0 scoring_table.xlsx, sheet "Data quality - scores" (line breaks collapsed).
 # Empty official cells are ''. This is the independent oracle for the labels.
 NONE = 'Do not know / not documented / not applicable'
 OFFICIAL = {

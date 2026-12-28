@@ -1,0 +1,40 @@
+{
+ "schema": "attack_flow_v2",
+ "objects": [
+  {
+   "id": "action",
+   "properties": [
+    [
+     "name",
+     "Registry Run Keys"
+    ],
+    [
+     "technique_id",
+     "T1547.001"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "technique",
+       "T1547.001"
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "action",
+   "properties": [
+    [
+     "name",
+     "Web Protocols"
+    ],
+    [
+     "technique_id",
+     "T1071.001"
+    ]
+   ]
+  }
+ ]
+}

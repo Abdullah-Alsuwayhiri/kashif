@@ -11,11 +11,26 @@ from ..engine.attack import attack
 from ..engine.core import score_scale
 from ..services import assessment as asm
 from ..services import compare as cmp
+from ..services import roundtrip
 from ..storage.store import StoreError
 from . import common
-from .common import S, check_ds_name, get_run, navigator_url, render, rstore, store, tfstore, tstore
+from .common import (
+    S,
+    check_ds_name,
+    check_tech_name,
+    get_run,
+    links,
+    logs_state,
+    navigator_url,
+    render,
+    rstore,
+    store,
+    tfstore,
+    tstore,
+)
+from .forms import PageRoute
 
-router = APIRouter()
+router = APIRouter(route_class=PageRoute)
 
 
 # registered before /runs/{run_id} so 'compare' is not taken as a run id
@@ -34,6 +49,7 @@ def runs_compare(request: Request, a: str = '', b: str = '') -> Response:
         )
     try:
         c = cmp.compare(get_run(a), get_run(b), attack(S().core))
+        starting = [(label, logs_state(get_run(r))) for label, r in (('A', a), ('B', b))]
     except ValueError as e:
         return render(
             request,
@@ -44,7 +60,7 @@ def runs_compare(request: Request, a: str = '', b: str = '') -> Response:
             kinds=['coverage', 'assessment', 'techgen'],
             errors=[str(e)],
         )
-    return render(request, 'runs_compare.html', c=c)
+    return render(request, 'runs_compare.html', c=c, starting=starting)
 
 
 @router.get('/runs/{run_id}', response_class=HTMLResponse)
@@ -72,6 +88,7 @@ def run_page(request: Request, run_id: str) -> Response:
             res=res,
             nav=nav,
             svgs=asm.matrices(res, S().core),
+            one_group=asm.one_group(res),
             det_scale=score_scale(S().core, 'detection'),
             vis_scale=score_scale(S().core, 'visibility'),
             **ctx,
@@ -79,8 +96,13 @@ def run_page(request: Request, run_id: str) -> Response:
     return render(request, 'run_generic.html', **ctx)
 
 
+def navigator_origins(request: Request) -> set[str]:
+    """The ATT&CK Navigator pages that may load a layer from Kashif: the bundled one and MITRE's own."""
+    return {links(request)['navigator'].rstrip('/'), 'https://mitre-attack.github.io'}
+
+
 @router.get('/runs/{run_id}/raw/{rel:path}')
-def run_raw(run_id: str, rel: str) -> Response:
+def run_raw(request: Request, run_id: str, rel: str) -> Response:
     """Read-only file of a run, with CORS so ATT&CK Navigator can load layers by #layerURL=."""
     try:
         p = get_run(run_id).path(rel)
@@ -89,7 +111,21 @@ def run_raw(run_id: str, rel: str) -> Response:
     media = 'application/json' if p.endswith('.json') else 'text/plain; charset=utf-8'
     with open(p, 'rb') as f:
         data = f.read()
-    return Response(data, media_type=media, headers={'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store'})
+    headers = {'Cache-Control': 'no-store', 'Vary': 'Origin'}
+    origin = request.headers.get('origin')
+    if _is_navigator_layer(run_id, p) and origin and origin in navigator_origins(request):
+        headers['Access-Control-Allow-Origin'] = origin  # ATT&CK Navigator only, not any page in the browser
+    return Response(data, media_type=media, headers=headers)
+
+
+def _is_navigator_layer(run_id: str, path: str) -> bool:
+    """True for the layers made for the Navigator; the inputs and reports of a run are not for another page."""
+    folder, name = os.path.split(os.path.relpath(path, os.path.realpath(get_run(run_id).dir)))
+    return folder == os.path.join('output', 'navigator') and name.endswith('.json')
+
+
+def _is_technique_file(rel: str) -> bool:
+    return rel.startswith('inputs/technique-') and rel.endswith('.yaml')
 
 
 @router.get('/runs/{run_id}/download/{rel:path}')
@@ -101,6 +137,8 @@ def run_download(run_id: str, rel: str) -> Response:
         raise HTTPException(404, 'Unknown file') from None
     with open(p, 'rb') as f:
         data = f.read()
+    if _is_technique_file(rel):  # may be opened in the DeTT&CT Editor: one score per day (services/roundtrip.py)
+        data = roundtrip.for_download(data.decode('utf-8')).encode('utf-8')
     return Response(
         data,
         media_type='application/octet-stream',
@@ -136,6 +174,7 @@ def run_view(request: Request, run_id: str, rel: str) -> Response:
         code=code,
         cut=size > VIEW_LIMIT,
         download=f'/runs/{run.id}/download/{rel}',
+        exact=f'/runs/{run.id}/raw/{rel}' if _is_technique_file(rel) else '',
         back=f'/runs/{run.id}',
     )
 
@@ -144,7 +183,15 @@ def run_view(request: Request, run_id: str, rel: str) -> Response:
 def runs_page(request: Request, kind: str = '') -> Response:
     """List of all runs (optionally of one kind)."""
     runs = runsmod.list_runs(S(), kind or None)
-    return render(request, 'runs.html', runs=runs, kind=kind, kinds=['coverage', 'assessment', 'techgen'], errors=[])
+    return render(
+        request,
+        'runs.html',
+        runs=runs,
+        broken_runs=runsmod.broken_runs(S()),
+        kind=kind,
+        kinds=['coverage', 'assessment', 'techgen'],
+        errors=[],
+    )
 
 
 LAYER_LABELS = {
@@ -195,7 +242,7 @@ def stored_file_view(request: Request, folder: str, name: str, rev: str = '') ->
     """Read-only, highlighted view of a stored (versioned) input file, any version."""
     if folder not in FOLDERS:
         raise HTTPException(404, 'Unknown folder')
-    check_ds_name(name)
+    (check_tech_name if folder == 'techniques' else check_ds_name)(name)
     st = FOLDERS[folder]()
     if not st.exists(name):
         raise HTTPException(404, 'Unknown file')
@@ -218,6 +265,7 @@ def stored_file_view(request: Request, folder: str, name: str, rev: str = '') ->
         size=len(text.encode()),
         code=common.highlight(text, 'x.yaml'),
         cut=False,
+        stored_scores=folder == 'techniques',
         download=f'{back}/download' + (f'?rev={rev}' if rev else ''),
         back=back,
     )

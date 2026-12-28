@@ -9,9 +9,10 @@ from ..services import datasources as dsf
 from ..services import myrules as mr
 from ..services import overview
 from ..services import samples as smp
-from .common import S, my_rules, render, rstore, store
+from .common import S, all_rules, my_rules, render, rstore, store
+from .forms import PageRoute
 
-router = APIRouter()
+router = APIRouter(route_class=PageRoute)
 
 
 @router.get('/healthz', response_class=PlainTextResponse)
@@ -34,14 +35,15 @@ def home_v2(request: Request) -> Response:
     sets = [x for x in all_sets if x['name'] != sample_ds]
     ready = [x for x in sets if x['filled']]
     keys = smp.rule_keys(s)
-    rules = my_rules()
-    sample_rules = sum(1 for r in rules if mr.is_sample(r, keys))
+    rules = all_rules()
+    old_sample = sum(1 for r in rules if mr.is_sample(r, keys))  # a sample from before rule sets existed
+    sample_rules = old_sample + len(my_rules(smp.rule_set(s) or ''))
     env = {
         'sets': len(sets),
         'ready': len(ready),
         'not_scored': len(sets) - len(ready),
         'empty_sets': [x['name'] for x in sets if not x['filled']],
-        'rules': len(rules) - sample_rules,
+        'rules': len(rules) - old_sample,
         'sample_rules': sample_rules,
         'sample_sets': len(all_sets) - len(sets),
         'reports': len(rstore().list()),

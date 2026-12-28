@@ -17,44 +17,69 @@
   .fig { margin:10px 0; } .fig svg { max-width:100%; height:auto; display:block; }
   .note { color:#56606d; font-size:13px; } .ai { border:1px dashed #b26a00; padding:2px 6px; color:#6b4300; font-size:12px; }
   .man { color:#6b4300; font-size:12px; } .outside { border-left:3px solid #8a97a3; padding:2px 10px; margin:10px 0; } .outside p { margin:4px 0; } code { font-size:12px; }
-  @page { size:A4; margin:14mm 12mm; }
-  @media print { .printbar { display:none; } h2 { break-after:avoid; } .fig, table { break-inside:avoid; } main { padding:0; } }
+  .badge { display:inline-block; border:1px solid #b8c2cc; border-radius:9px; padding:0 7px; font-size:11.5px; } .ways-line { font-size:12.5px; margin-top:3px; } .w-open { color:#7a3b00; } .w-out, .ways-line.muted { color:#56606d; }
+  .gaps { table-layout:fixed; } .gaps th:nth-child(1) { width:4%; } .gaps th:nth-child(2) { width:22%; } .gaps th:nth-child(4) { width:32%; } /* long lists of techniques leave room for the rest */
+  .wide { table-layout:fixed; } .wide td { overflow-wrap:anywhere; } .detect th:nth-child(1) { width:30%; } .detect th:nth-child(2) { width:15%; } .detect th:nth-child(4) { width:17%; } .details th:nth-child(1) { width:20%; } .details th:nth-child(2) { width:22%; } /* a long name never widens the page */
+  .nowrap { white-space:nowrap; } .lines { white-space:pre-line; } .quality td { vertical-align:middle; } .quality .qdot { vertical-align:middle; margin-right:4px; } .quality td:first-child { overflow-wrap:anywhere; }
+  @page { size:A4; margin:18mm 12mm 16mm;
+    @top-left { content:{{ css_title|safe }}; font:11px "IBM Plex Sans", system-ui, sans-serif; color:#525e69; }
+    @bottom-right { content:"Page " counter(page) " of " counter(pages); font:11px "IBM Plex Sans", system-ui, sans-serif; color:#525e69; } }
+  @page :first { @top-left { content:none; } }
+  /* a table goes on over a page between two rows, with its header again; a heading keeps the first lines under it; the footer is never alone */
+  @media print { .printbar { display:none; } #r-detection-details { break-before:page; } .details tr { break-inside:auto; } main { padding:0; max-width:none; } h2, h2 + p, thead { break-after:avoid; } p { orphans:3; widows:3; }
+    thead { display:table-header-group; } tr, .fig svg, h2 + p, .note { break-inside:avoid; } tbody tr:first-child, tbody tr:last-child { break-before:avoid; } footer.rfoot { break-before:avoid; break-inside:avoid; margin-top:20px; } }
 </style></head>
-<body>{% if print_page %}<div class="printbar" id="printbar">To save as PDF, choose “Save as PDF” in your browser's print window. <button type="button" onclick="window.print()">Print / Save as PDF</button></div>{% endif %}<main id="report">
+<body>{% import "_macros.html" as m %}{% if print_page %}<div class="printbar" id="printbar">To save as PDF, choose “Save as PDF” in your browser's print window. <button type="button" onclick="window.print()">Print / Save as PDF</button></div>{% endif %}<main id="report">
 {% macro t(k) %}{% set x = doc.texts[k] %}{% if x.source == 'ai-draft' %}<span class="ai">AI draft</span> {% endif %}{{ x.text }}{% endmacro %}
 <h1>{{ doc.title }}</h1>
 <p class="meta">{{ doc.author }}{% if doc.author %} · {% endif %}{{ doc.date }}</p>
 <section id="r-purpose"><h2>Purpose</h2><p>{{ t('purpose') }}</p></section>
 
+{% if doc.texts.summary.text %}<section id="r-summary"><h2>Summary</h2><p class="lines">{{ t('summary') }}</p>
+{% if res.ways and res.ways.reviewed %}<p class="note" id="r-way">A way is one method that MITRE describes for a technique. Most techniques can be done in several ways, and a rule may catch only some of them.</p>{% endif %}
+{% if logs_state[1] %}<p class="note">{% if logs_state[0] == logs_state[2] %}The visibility is based on {% endif %}{{ m.logs_based(logs_state, 'the') }}.</p>{% endif %}</section>{% endif %}
+
 <section id="r-threat"><h2>Threat groups</h2><p>{{ t('threat_intro') }}</p>
-<table><thead><tr><th>Group</th><th>Who they are</th><th>Why they matter</th><th>Source</th></tr></thead><tbody>
-{% for g in doc.groups %}<tr><td>{{ g.name }}</td><td>{{ g.who }}</td><td>{{ g.why }}</td><td>{{ g.source }}</td></tr>{% endfor %}</tbody></table>
+{# a column without any value is left out #}{% set cols = [] %}{% for k, label in [('who', 'Who they are'), ('why', 'Why they matter'), ('source', 'Source')] if doc.groups|selectattr(k)|list %}{{ cols.append((k, label)) or '' }}{% endfor %}
+{% if cols|rejectattr(0, 'equalto', 'source')|list %}<table><thead><tr><th>Group</th>{% for k, label in cols %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
+{% for g in doc.groups %}<tr><td>{{ g.name }}</td>{% for k, label in cols %}<td>{{ g[k] }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>{% elif doc.groups %}<p id="r-groups">{% for g in doc.groups %}<b>{{ g.name }}</b>{% if g.source %} (source: {{ g.source }}){% endif %}{{ '; ' if not loop.last }}{% endfor %}</p>{% endif %}
 {% include "_outside.html" %}
 <div class="fig">{{ svgs.threat|safe }}</div></section>
 
 <section id="r-visibility"><h2>Visibility</h2><p>{{ t('visibility_lead') }}</p>
+{% if logs_state[1] %}<p class="note" id="r-not-reviewed">{% if logs_state[0] == logs_state[2] %}Based on {% endif %}{{ m.logs_based(logs_state, 'the') }}: this is what could be seen if every one of them is really collected.</p>{% endif %}
 <div class="fig">{{ svgs.visibility|safe }}</div>
 <table><thead><tr><th>Technique</th><th>Visibility</th><th>Log sources available</th><th>Gap</th></tr></thead><tbody>
 {% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td>
-<td>{{ x.visibility }} · {{ vis_scale|selectattr('value', 'equalto', x.visibility)|map(attribute='name')|first }}
+<td><span class="nowrap">{{ x.visibility }} · {{ vis_scale|selectattr('value', 'equalto', x.visibility)|map(attribute='name')|first }}</span>
+{{ m.per_group(x.visibility_groups, 'note') }}{% if x.no_machines %}<div class="note">not counted: for {{ x.platforms|join(', ') }}</div>{% endif %}
 {% if x.override %}<div class="man">set by hand (automatic {{ x.auto if x.auto is not none else '–' }}): {{ x.override_reason }}</div>{% elif x.auto is not none %}<div class="note">automatic</div>{% endif %}</td>
 <td>{{ x.available|map('replace', ' (DeTT&CT)', '')|join(', ') or '–' }}</td>
 <td>{{ doc.gap_text.get(x.id) or (('Missing: ' ~ (x.missing|map('replace', ' (DeTT&CT)', '')|join(', '))) if x.missing else '–') }}</td></tr>{% endfor %}</tbody></table>
 <p class="note">{{ t('visibility_note') }}</p></section>
 
-{% if quality_svg %}<section id="r-quality"><h2>Data quality</h2><div class="fig">{{ quality_svg|safe }}</div><p class="note">{{ t('quality_note') }}</p></section>{% endif %}
+{% if quality %}<section id="r-quality"><h2>Data quality</h2><p class="note">{{ t('quality_note') }} A darker and larger dot is better.</p>
+{% if quality_start %}<p class="note" id="r-quality-start">{{ quality_start }}</p>{% endif %}
+<table class="quality"><thead><tr><th>Log source</th>{% for h in quality_head %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>
+{% for r in quality %}<tr><td title="{{ r.systems }}">{{ r.name }}{% if r.start %}<div class="note">not reviewed</div>{% endif %}</td>{% for v in r.scores %}<td class="nowrap">{{ quality_dot(v)|safe }}{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></section>{% endif %}
 
 <section id="r-detection"><h2>Detection</h2><p>{{ t('detection_lead') }}</p>
 <div class="fig">{{ svgs.detection|safe }}</div>
-<table><thead><tr><th>Technique</th><th>Detection</th><th>Based on</th></tr></thead><tbody>
-{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td>
-<td>{{ x.detection }} · {{ det_scale|selectattr('value', 'equalto', x.detection)|map(attribute='name')|first }}</td>
-<td>{{ x.basis|join('; ') or '–' }}{% if x.det_comment %}<div class="note">{{ x.det_comment }}</div>{% endif %}</td></tr>{% endfor %}</tbody></table>
-<p class="note">{{ t('scoring_note') }}</p></section>
+<p id="r-ways-line">One attack can be done in several ways. The last column says how many of them your rules catch.</p>
+<table class="wide detect"><thead><tr><th>Technique</th><th>Detection</th><th>Rule</th><th>Ways covered</th></tr></thead><tbody>
+{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td><td>{{ det_scale|selectattr('value', 'equalto', x.detection)|map(attribute='name')|first }}</td>
+<td>{{ m.rule_cell(x) }}</td><td>{{ m.ways_cell(x) }}</td></tr>{% endfor %}</tbody></table>
+<p class="note">For the technical team: <a href="#r-detection-details">Detection details</a>, at the end of this report.</p></section>
 
 <section id="r-gaps"><h2>Gaps and recommendations</h2><p>{{ t('gaps_intro') }}</p>
-<table><thead><tr><th>#</th><th>Gap</th><th>Recommendation</th><th>Techniques</th></tr></thead><tbody>
-{% for r in doc.gaps %}<tr><td>{{ loop.index }}</td><td>{{ r.gap }}</td><td>{{ r.recommendation }}</td><td>{{ r.techniques }}</td></tr>{% endfor %}</tbody></table></section>
+<table class="gaps"><thead><tr><th>#</th><th>Gap</th><th>Recommendation</th><th>Techniques</th></tr></thead><tbody>
+{% for r in doc.gaps %}<tr><td>{{ loop.index }}</td><td>{{ r.gap }}</td><td>{{ r.recommendation }}</td><td>{{ with_names(r.techniques) }}</td></tr>{% endfor %}</tbody></table></section>
+<section id="r-detection-details"><h2>Appendix: Detection details for the technical team</h2>
+<p class="note">{{ t('scoring_note') }}</p>
+<table class="wide details"><thead><tr><th>Technique</th><th>Detection</th><th>Based on</th></tr></thead><tbody>
+{% for x in res.techniques %}<tr><td><code>{{ x.id }}</code> {{ x.name }}</td>
+<td>{{ x.detection }} · {{ det_scale|selectattr('value', 'equalto', x.detection)|map(attribute='name')|first }}{{ m.ways_badge(x.ways, 'in this environment') }}{{ m.det_detail(x, 'note') }}</td>
+<td>{{ m.rule_cell(x) }}{% if x.det_comment %}<div class="note">{{ x.det_comment }}</div>{% endif %}{{ m.ways(x.ways, 'none' if x.no_ways else res.ways and res.ways.reviewed, 'note', 'in this environment', 'Not checked yet') }}</td></tr>{% endfor %}</tbody></table></section>
 <footer class="rfoot" id="report-footer">{{ doc.author }}{% if doc.author %} · {% endif %}{{ doc.date }}{% if author_credit %}<span id="report-credit"> · Made with Kashif, built by Abdullah Alsuwayhiri</span>{% endif %}
   <br>MITRE ATT&amp;CK® is a registered trademark of The MITRE Corporation.</footer>
 </main>{% if print_page %}<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>{% endif %}</body></html>

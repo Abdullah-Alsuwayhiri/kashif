@@ -1,0 +1,21 @@
+/* The icon font ATT&CK Navigator links from Google, served from this machine instead (Material Symbols Outlined,
+   Google, Apache License 2.0, unmodified). The rules are the ones Google's stylesheet gives. */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 100 700;
+  src: url(MaterialSymbolsOutlined.woff2) format('woff2');
+}
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+}

@@ -6,13 +6,14 @@ What was added is listed in <data>/sample.yaml, so removal only touches sample f
 
 import os
 import shutil
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ruamel.yaml import YAML
 
 from ..engine import runs as runsmod
 from ..engine.attack import attack
+from ..storage.repo import locked
+from ..storage.side_files import read_side
 from ..storage.store import Store
 from . import myrules as mr
 
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
     from ..config import Settings
 
 DS = 'sample-company-logs'
+RULES = 'sample-rules'
 THREAT = 'sample-invoice-phishing'
 TITLE = 'Sample: invoice phishing (3 groups, 10 techniques)'
 
@@ -33,8 +35,7 @@ def status(settings: 'Settings') -> dict | None:
     p = _manifest_path(settings)
     if not os.path.exists(p):
         return None
-    with open(p) as f:
-        return YAML(typ='safe').load(f) or {}
+    return read_side(p, dict)
 
 
 def datasource_name(settings: 'Settings') -> str | None:
@@ -50,15 +51,17 @@ def _write(settings: 'Settings', m: dict) -> None:
         y.dump(m, f)
 
 
-def load(
-    settings: 'Settings',
-    samples_dir: str,
-    rules_store_fns: tuple[Callable[[], list[dict]], Callable[[list[dict], str], str]],
-) -> tuple[dict, str]:
-    """Add the sample files; returns the manifest. rules_store_fns = (read rules, save rules)."""
+def rule_set(settings: 'Settings') -> str | None:
+    """Name of the rule set the loaded sample added (None: no sample, or one from before rule sets existed)."""
+    return (status(settings) or {}).get('rule_set')
+
+
+@locked
+def load(settings: 'Settings', samples_dir: str) -> tuple[dict, str]:
+    """Add the sample files; returns (manifest, assessment ID)."""
+    from . import rulesets
     from . import wizard as wz
 
-    get_rules, save_rules = rules_store_fns
     with open(os.path.join(samples_dir, 'sample-datasources-email.yaml')) as f:
         ds_text = f.read()
     with open(os.path.join(samples_dir, 'sample-groups-email.yaml')) as f:
@@ -78,38 +81,47 @@ def load(
         )
     if not ts.exists(THREAT):
         ts.create(THREAT, threat_text, 'Sample data: invoice-phishing threat (samples/sample-groups-email.yaml)')
-    before = {mr.key(r) for r in get_rules()}
-    new_rules = [
-        dict(r, sample=True) for r in sample_rules if mr.key(r) not in before
-    ]  # never take over the user's own rules
-    rules, added, _ = mr.merge(get_rules(), new_rules)
-    if added:
-        save_rules(rules, f'Sample data: {added} rules (samples/sample-rules-email.csv)')
-    aid = wz.create(settings, TITLE, {'kind': 'scenario', 'scenario': THREAT}, sample=True)
     m = status(settings) or {'datasource': DS, 'threat': THREAT, 'rules': [], 'assessments': []}
-    m['rules'] = sorted({f'{r["system"]}\x1f{r["name"]}' for r in new_rules} | set(m.get('rules') or []))
+    if not m.get('rule_set') and not m['rules']:  # a set of its own: never mixed with the user's rules
+        name, n = RULES, 1
+        while rulesets.name_error(settings, name):
+            n += 1
+            name = f'{RULES}-{n}'
+        rulesets.save(
+            settings,
+            [dict(r, sample=True) for r in sample_rules],
+            f'Sample data: {len(sample_rules)} rules (samples/sample-rules-email.csv)',
+            name,
+        )
+        m['rule_set'] = name
+        _write(settings, m)
+    aid = wz.create(settings, TITLE, {'kind': 'scenario', 'scenario': THREAT}, sample=True)
     m['assessments'] = list(dict.fromkeys((m.get('assessments') or []) + [aid]))
     _write(settings, m)
     return m, aid
 
 
-def remove(
-    settings: 'Settings', rules_store_fns: tuple[Callable[[], list[dict]], Callable[[list[dict], str], str]]
-) -> list[str]:
+@locked
+def remove(settings: 'Settings') -> list[str]:
     """Delete everything the sample added: files (history kept in git), sample rules, its runs and reports."""
     from . import report as rpt
+    from . import rulesets
     from . import wizard as wz
 
     m = status(settings)
     if not m:
         return []
-    get_rules, save_rules = rules_store_fns
     gone = []
+    rs = Store(settings, 'rules')
+    if m.get('rule_set') and rs.exists(m['rule_set']):
+        gone.append(f'{len(rulesets.read(settings, m["rule_set"]))} sample rules')
+        rs.delete(m['rule_set'], 'Remove sample data: rule set')
+    # a sample from before rule sets existed: its rules are inside the user's list
     keys = {tuple(k.lower().split('\x1f', 1)) for k in m.get('rules') or []}
-    rules = get_rules()
+    rules = rulesets.read(settings)
     keep = [r for r in rules if mr.key(r) not in keys and not r.get('sample')]
     if len(keep) != len(rules):
-        save_rules(keep, f'Remove sample data: {len(rules) - len(keep)} sample rules')
+        rulesets.save(settings, keep, f'Remove sample data: {len(rules) - len(keep)} sample rules')
         gone.append(f'{len(rules) - len(keep)} sample rules')
     aids = set(m.get('assessments') or [])
     run_ids = set()
@@ -134,7 +146,8 @@ def remove(
         if st.exists(a):
             st.delete(a, 'Remove sample data: assessment')
             gone.append(f'assessment {a}')
-    for folder, name in (('techniques', m['datasource']), ('datasources', m['datasource']), ('threats', m['threat'])):
+    scores = [('techniques', f) for f in Store(settings, 'techniques').list() if f.split('.')[0] == m['datasource']]
+    for folder, name in (*scores, ('datasources', m['datasource']), ('threats', m['threat'])):
         s = Store(settings, folder)
         if s.exists(name):
             s.delete(name, f'Remove sample data: {folder}/{name}')

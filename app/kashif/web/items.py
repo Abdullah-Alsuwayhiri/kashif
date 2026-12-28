@@ -3,16 +3,18 @@
 from urllib.parse import quote
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from starlette.responses import Response
 
 from ..engine import runs as runsmod
 from ..services import report as rpt
 from ..services import wizard as wz
 from ..storage import items as itm
-from .common import S, my_rules, render, rstore, slug_name
+from ..storage.store import Store
+from .common import S, my_rules, one_change, render, rstore, slug_name
+from .forms import PageRoute
 
-router = APIRouter()
+router = APIRouter(route_class=PageRoute)
 
 
 def _item_title(kind: str, name: str) -> str:
@@ -24,7 +26,8 @@ def _item_title(kind: str, name: str) -> str:
         if kind == 'runs':
             return runsmod.Run(S(), name).meta().get('title') or name
         if kind == 'rules':
-            return f'all {len(my_rules())} detection rules'
+            n = len(my_rules(name))
+            return f'{name} ({n} rule{"s" if n != 1 else ""})'
     except Exception:
         pass
     return name
@@ -43,6 +46,7 @@ def item_delete_confirm(request: Request, kind: str, name: str) -> Response:
         request,
         'item_action.html',
         action='delete',
+        scores=itm.scores_of(S(), kind, name),
         kind=kind,
         name=name,
         k=itm.KINDS[kind],
@@ -52,11 +56,22 @@ def item_delete_confirm(request: Request, kind: str, name: str) -> Response:
     )
 
 
+@router.get('/items/{kind}/{name}/file')
+def item_file(kind: str, name: str) -> Response:
+    """The file of an item as it is on the disk, also when Kashif cannot read it."""
+    _require_item(kind, name)
+    if kind == 'runs':
+        raise HTTPException(404, 'A run is a folder')
+    return FileResponse(Store(S(), kind).path(name), media_type='application/octet-stream', filename=f'{name}.yaml')
+
+
 @router.post('/items/{kind}/{name}/delete', response_class=HTMLResponse)
+@one_change
 def item_delete(kind: str, name: str) -> Response:
     """Move an item to the Trash."""
     _require_item(kind, name)
-    if kind == 'runs' and runsmod.Run(S(), name).meta().get('status') in ('created', 'running'):
+    readable = kind == 'runs' and name not in runsmod.broken_runs(S())
+    if readable and runsmod.Run(S(), name).meta().get('status') in ('created', 'running'):
         raise HTTPException(409, 'This run is still working; delete it when it has finished.')
     e = itm.delete(S(), kind, name, _item_title(kind, name))
     back = itm.KINDS[kind]['list']
@@ -114,6 +129,7 @@ def item_rename(request: Request, kind: str, name: str, new: str = Form('')) -> 
 
 
 @router.post('/items/{kind}/{name}/duplicate', response_class=HTMLResponse)
+@one_change
 def item_duplicate(kind: str, name: str) -> Response:
     """Make a copy of an item under a free name."""
     _require_item(kind, name)

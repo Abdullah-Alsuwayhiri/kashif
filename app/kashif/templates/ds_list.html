@@ -3,17 +3,17 @@
 {% block title %}Log sources{% endblock %}
 {% block body %}
 {% if how != 'upload' %}
-{{ g.head('Log sources', 'Which logs you collect – email, proxy, DNS, EDR … – for which machines, and how good the data is. Every analysis starts from here.') }}
+{{ g.head('Log sources', 'Which logs you collect – email, proxy, DNS, EDR … – and on which machines. A quality score says how far you can trust each one. Every analysis starts from here.', help='logs', asked=True) }}
 <div class="list-actions" id="ds-choices">
   <a class="btn" href="/datasources/new" id="ds-scratch">Start from scratch</a>
   <a class="btn secondary" href="/datasources/upload" id="ds-upload">Upload a file</a>
 </div>
+{% set folder = 'datasources' %}{% include "_broken.html" %}
 {% if files %}
-<table id="ds-files" class="list"><thead><tr><th>Name</th><th>Systems</th><th>Quality</th><th>Last change</th><th></th></tr></thead><tbody>
+<table id="ds-files" class="list"><thead><tr><th>Name</th><th>Machine groups</th><th>Quality</th><th>Last change</th><th></th></tr></thead><tbody>
 {% for f in files %}<tr><td><a href="/datasources/{{ f.name }}">{{ f.name }}</a>{% if f.sample %} <span class="badge sample-b">sample</span>{% endif %}</td>
 <td class="small">{{ f.systems|join(', ') }}</td>
-<td><span class="qbadge {{ 'q-ok' if f.filled == f.entries and f.entries else ('q-none' if not f.filled else '') }}">{{ f.filled }} of {{ f.entries }} scored</span>
-  <span class="muted small">{{ f.count }} log source{{ 's' if f.count != 1 }}</span></td>
+<td><span class="qbadge {{ 'q-ok' if f.reviewed == f.entries and f.entries else ('q-none' if not f.reviewed else '') }}">{{ f.reviewed }} of {{ f.entries }} reviewed</span><span class="muted small">{% if f.starting %}{{ f.starting }} still {{ 'has its' if f.starting == 1 else 'have their' }} starting quality · {% endif %}{% if f.filled < f.entries %}{{ f.entries - f.filled }} without a quality · {% endif %}{{ f.count }} log source{{ 's' if f.count != 1 }}</span></td>
 <td class="nowrap">{{ f.changed }}</td>
 <td class="right">{{ g.actions('datasources', f.name, '/datasources/' ~ f.name) }}</td></tr>{% endfor %}
 </tbody></table>
@@ -30,7 +30,7 @@
   <p>Example file: <a href="/datasources/example.yaml" id="ex-ds">example-log-sources.yaml</a> (email, web, DNS, network and EDR logs).</p>
 </div>
 <form method="post" action="/datasources/upload" enctype="multipart/form-data" class="card" id="ds-upload-form">
-  <label>File<input type="file" name="file" accept=".yaml,.yml" required></label>
+  <label>File{{ g.file('.yaml,.yml') }}</label>
   <label>Name to save it under (optional)<input name="name" placeholder="taken from the file name" pattern="[a-z0-9][a-z0-9_\-]{1,62}">
     <span class="help">Lower-case letters, digits, “-” or “_”.</span></label>
   <div class="wizard-nav"><a class="btn secondary" href="/datasources">← Back</a><button class="btn" type="submit">Check and save</button></div>

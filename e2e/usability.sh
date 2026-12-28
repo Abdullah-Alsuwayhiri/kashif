@@ -25,7 +25,7 @@ t1=$(date +%s.%N)
 if [ "$EDITION" = full ]; then      # the optional services are part of "started"
   for i in $(seq 240); do
     curl -sf http://127.0.0.1:4201/ >/dev/null && curl -sf http://127.0.0.1:8081/ >/dev/null \
-      && dc exec -T kashif python -c "from kashif import edition; assert edition.info(force=True)['name']=='Full'" 2>/dev/null && break
+      && dc exec -T kashif python -c "from kashif import edition; assert edition.info()['name']=='Full'" 2>/dev/null && break
     sleep 1; done
 fi
 t2=$(date +%s.%N)

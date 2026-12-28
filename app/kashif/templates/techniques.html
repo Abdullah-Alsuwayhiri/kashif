@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% import "_guide.html" as g %}
 {% set attack_ids = True %}
-{% block title %}Detection{% endblock %}
+{% block title %}Detection scores{% endblock %}
 {% block body %}
 {{ g.head('Detection scores', 'Per attack technique: the visibility worked out from your log sources (with your manual changes and their reasons) and the detection score with what it is based on. The guided assessment creates and fills these for you.', [('Home', '/'), ('Expert tools', '/runs')]) }}
 {% include "_messages.html" %}
+{% set folder = 'techniques' %}{% include "_broken.html" %}
 <div class="list-actions">
   <form class="inline" method="post" action="/techniques/generate" id="gen-form">
     <select name="file" required aria-label="Log sources">{% for f in ds_files %}<option>{{ f }}</option>{% endfor %}</select>
@@ -18,7 +19,7 @@
 </tbody></table>{% else %}<div class="empty"><strong>No detection scores yet</strong>Create them from a set of log sources, or run a threat assessment.</div>{% endif %}
 <h2>Upload a file</h2>
 <form class="card" method="post" action="/techniques/import" enctype="multipart/form-data" id="timport-form">
-  <div class="toolbar"><input type="file" name="file" accept=".yaml,.yml" required aria-label="File">
+  <div class="toolbar">{{ g.file('.yaml,.yml', label='File', mb=20) }}
   <input type="text" name="name" placeholder="name (optional)" aria-label="Name">
   <button class="btn secondary" type="submit">Upload</button></div></form>
 <details class="tech"><summary>Details for power users</summary>

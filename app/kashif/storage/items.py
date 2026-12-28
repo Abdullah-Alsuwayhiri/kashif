@@ -2,7 +2,7 @@
 duplicate, and "what still uses it".
 
 Kinds: log-source sets (datasources/), threat scenarios (threats/), technique files (techniques/), reports (reports/),
-threat assessments (assessments/), the detection-rules list (rules/my-rules.yaml) and runs (runs/<id>/, not in git).
+threat assessments (assessments/), the detection-rule sets (rules/) and runs (runs/<id>/, not in git).
 
 Trash: a deleted file is moved (git mv, one commit) to trash/<kind>/<name>@<stamp>.yaml, so its history follows it;
 a deleted run folder is moved to trash/runs/<id>@<stamp>/ (runs are not versioned). trash/index.yaml lists the
@@ -13,17 +13,22 @@ Finished runs keep a copy of their inputs, and reports read only their run, so b
 set, threat or technique file is deleted or renamed. Renames are kept in renames.yaml so old links still open.
 """
 
+import contextlib
 import datetime as dt
 import io
 import os
 import re
 import shutil
-import subprocess
+from collections.abc import Iterator
 
 from ruamel.yaml import YAML
 
 from ..config import Settings
-from .store import DISPLAY_TZ, GIT_ID, Store, record_move
+from ..services import readable, yamltext
+from .repo import all_or_nothing, locked
+from .repo import git as _git
+from .side_files import read_side, write_side
+from .store import DISPLAY_TZ, Store, record_move
 
 KINDS = {
     'datasources': {
@@ -67,30 +72,19 @@ KINDS = {
         'duplicate': False,
     },
     'rules': {
-        'label': 'Detection rules list',
-        'one': 'detection rules list',
-        'url': '/rules',
+        'label': 'Detection rules',
+        'one': 'rule set',
+        'url': '/rules?set={n}',
         'list': '/rules',
-        'rename': False,
-        'duplicate': False,
+        'rename': True,
+        'duplicate': True,
     },
     'runs': {'label': 'Runs', 'one': 'run', 'url': '/runs/{n}', 'list': '/runs', 'rename': False, 'duplicate': False},
 }
 NAME_RE = re.compile(r'^[a-z0-9][a-z0-9_\-]{1,62}$')
+# technique files are also named "<log sources>.<rule set>" (services/rulesets.py)
+TECH_NAME = re.compile(r'[a-z0-9][a-z0-9_\-]{1,62}(\.[a-z0-9][a-z0-9_\-]{1,62})?')
 RUN_RE = re.compile(r'^[0-9]{8}-[0-9]{6}-[a-z]+-[a-z0-9-]+$')
-
-
-def _y() -> YAML:
-    y = YAML()
-    y.default_flow_style = False
-    return y
-
-
-def _git(settings: Settings, *args: str, check: bool = True) -> str:
-    p = subprocess.run(['git', *GIT_ID, '-C', settings.data, *args], capture_output=True, text=True)
-    if check and p.returncode != 0:
-        raise RuntimeError(p.stderr.strip())
-    return p.stdout
 
 
 def _now() -> dt.datetime:
@@ -104,11 +98,10 @@ def _index_path(settings: Settings) -> str:
 
 def trash_list(settings: Settings) -> list[dict]:
     """Trash entries, newest first, with display time and label."""
-    p = _index_path(settings)
-    if not os.path.exists(p):
-        return []
-    with open(p) as f:
-        items = YAML(typ='safe').load(f) or []
+    need = {'id', 'kind', 'name', 'path', 'deleted'}
+    items = [
+        x for x in read_side(_index_path(settings), list) if isinstance(x, dict) and need <= {*x} and x['kind'] in KINDS
+    ]
     for it in items:
         it['when'] = dt.datetime.fromisoformat(it['deleted']).astimezone(DISPLAY_TZ).strftime('%Y-%m-%d %H:%M')
         it['label'] = KINDS[it['kind']]['one']
@@ -118,17 +111,13 @@ def trash_list(settings: Settings) -> list[dict]:
 def _write_index(settings: Settings, items: list[dict]) -> None:
     os.makedirs(os.path.dirname(_index_path(settings)), exist_ok=True)
     clean = [{k: v for k, v in it.items() if k not in ('when', 'label')} for it in items]
-    with open(_index_path(settings), 'w') as f:
-        _y().dump(clean, f)
+    write_side(_index_path(settings), clean)
 
 
 def renames(settings: Settings) -> dict[str, dict[str, str]]:
     """Recorded renames: {kind: {old name: new name}}."""
-    p = os.path.join(settings.data, 'renames.yaml')
-    if not os.path.exists(p):
-        return {}
-    with open(p) as f:
-        return YAML(typ='safe').load(f) or {}
+    found = read_side(os.path.join(settings.data, 'renames.yaml'), dict)
+    return {k: v for k, v in found.items() if isinstance(v, dict)}
 
 
 def resolve(settings: Settings, kind: str, name: str) -> str | None:
@@ -157,17 +146,23 @@ def exists(settings: Settings, kind: str, name: str) -> bool:
     """True if an item of this kind and name exists."""
     if kind == 'runs':
         return bool(RUN_RE.match(name)) and os.path.isdir(os.path.join(settings.data, 'runs', name))
-    if kind == 'rules':
-        return name == 'my-rules' and os.path.exists(os.path.join(settings.data, 'rules', 'my-rules.yaml'))
+    if kind == 'techniques':
+        return bool(TECH_NAME.fullmatch(name or '')) and os.path.exists(
+            os.path.join(settings.data, kind, f'{name}.yaml')
+        )
     if not NAME_RE.match(name or '') and not (kind == 'assessments' and re.match(r'^a-[\d-]+$', name or '')):
         return False
     return os.path.exists(os.path.join(settings.data, kind, f'{name}.yaml'))
 
 
 def _load(path: str) -> dict:
+    """The file as a dictionary; {} when it cannot be read."""
+    if readable.problem(os.path.basename(os.path.dirname(path)), path):
+        return {}
     try:
-        with open(path) as f:
-            return YAML(typ='safe').load(f) or {}
+        with open(path, encoding='utf-8') as f:
+            doc = yamltext.load(f.read())
+        return doc if isinstance(doc, dict) else {}
     except Exception:
         return {}
 
@@ -205,8 +200,6 @@ def users(settings: Settings, kind: str, name: str) -> list[tuple[str, str]]:
             for a, d in assessments.items()
             if d.get('datasource') == name
         ]
-        if os.path.exists(os.path.join(data, 'techniques', f'{name}.yaml')):
-            out.append((f'technique file “{name}” (made from these log sources)', f'/techniques/{name}'))
         rr = [r for r, m in runs.items() if (m.get('params') or {}).get('datasource_file') == name]
         if rr:
             out.append((f'{len(rr)} run(s) – they keep their own copy, so they stay readable', '/runs'))
@@ -250,45 +243,170 @@ def users(settings: Settings, kind: str, name: str) -> list[tuple[str, str]]:
                 f'/assess/{a}',
             )
             for a, d in assessments.items()
-            if d.get('datasource')
+            if _uses_rules(d, name)
         ]
     return out
 
 
+def _uses_rules(doc: dict, name: str) -> bool:
+    """True when an assessment uses this rule set (none stored, scores saved = made before rule sets: "my-rules")."""
+    return (doc.get('rules') or ('my-rules' if doc.get('detection_saved') else '')) == name
+
+
+def _files_of(data: str, logs: str) -> list[str]:
+    """Technique files made from these log sources, one per rule set."""
+    d = os.path.join(data, 'techniques')
+    names = sorted(f[:-5] for f in os.listdir(d) if f.endswith('.yaml')) if os.path.isdir(d) else []
+    return [n for n in names if n == logs or n.startswith(f'{logs}.')]
+
+
+def scores_of(settings: Settings, kind: str, name: str) -> list[tuple[str, str, str]]:
+    """[(log sources, rule set, technique file)] with the detection scores that belong to this item."""
+    from ..services import rulesets
+
+    if kind == 'rules':
+        return [(logs, name, file) for logs, file in rulesets.score_files(settings, name)]
+    if kind == 'datasources':
+        return [(name, f[len(name) + 1 :] or rulesets.FIRST, f) for f in _files_of(settings.data, name)]
+    return []
+
+
 # ------------------------------------------------------------------ delete / restore / purge
+@contextlib.contextmanager
+def _whole(settings: Settings, src: str = '', dst: str = '') -> Iterator[None]:
+    """All of the block or nothing of it: when git refuses the save, every file is back where it was. src, dst = the run folder
+    the block moves (runs are not versioned)."""
+    try:
+        with all_or_nothing(settings):
+            yield
+    except BaseException:
+        if dst and os.path.isdir(dst) and not os.path.exists(src):
+            shutil.move(dst, src)
+        raise
+
+
 def _stamp() -> str:
     return _now().astimezone(DISPLAY_TZ).strftime('%Y%m%d-%H%M%S')
 
 
+def _make_known(settings: Settings, folder: str, name: str) -> None:
+    """Commit a file that somebody put into the data folder: git has to know it before it can move it."""
+    if not Store(settings, folder).head(name):
+        rel = f'{folder}/{name}.yaml'
+        _git(settings, 'add', '--', rel)
+        _git(settings, 'commit', '-q', '-m', f'Found in the data folder: {rel}', '--', rel)
+
+
+@locked
 def delete(settings: Settings, kind: str, name: str, title: str = '') -> dict:
-    """Move the item to the Trash. Returns the trash entry."""
+    """Move the item to the Trash. Returns the trash entry. A rule set and a set of log sources take the scores saved
+    with them along: they belong to it, and a new item of the same name must start without them."""
     if not exists(settings, kind, name):
         raise FileNotFoundError(name)
     _gitignore(settings)
     stamp = _stamp()
     tid = f'{kind}-{name}@{stamp}'
-    if kind == 'runs':
-        dst = os.path.join(settings.data, 'trash', 'runs', f'{name}@{stamp}')
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.move(os.path.join(settings.data, 'runs', name), dst)
-        rel = f'trash/runs/{name}@{stamp}'
-    else:
-        Store(settings, kind)  # repo exists
-        rel = f'trash/{kind}/{name}@{stamp}.yaml'
-        os.makedirs(os.path.join(settings.data, 'trash', kind), exist_ok=True)
-        _git(settings, 'mv', f'{kind}/{name}.yaml', rel)
-    items = trash_list(settings)
-    entry = {'id': tid, 'kind': kind, 'name': name, 'title': title or name, 'path': rel, 'deleted': _now().isoformat()}
-    items.append(entry)
-    _write_index(settings, items)
-    _git(settings, 'add', '--', 'trash/index.yaml', '.gitignore')
-    paths = ['trash/index.yaml', '.gitignore'] + ([] if kind == 'runs' else [f'{kind}/{name}.yaml', rel])
-    _git(settings, 'commit', '-q', '-m', f'Move to Trash: {KINDS[kind]["one"]} {name}', '--', *paths)
+    scores = [
+        {'logs': logs, 'rules': rules, 'file': file, 'path': f'trash/techniques/{file}@{stamp}.yaml'}
+        for logs, rules, file in scores_of(settings, kind, name)
+    ]
+    run_from = os.path.join(settings.data, 'runs', name) if kind == 'runs' else ''
+    run_to = os.path.join(settings.data, 'trash', 'runs', f'{name}@{stamp}') if kind == 'runs' else ''
+    with _whole(settings, run_from, run_to):
+        if kind == 'runs':
+            os.makedirs(os.path.dirname(run_to), exist_ok=True)
+            shutil.move(run_from, run_to)
+            rel = f'trash/runs/{name}@{stamp}'
+        else:
+            for folder, n in [(kind, name), *(('techniques', s['file']) for s in scores)]:
+                _make_known(settings, folder, n)
+            rel = f'trash/{kind}/{name}@{stamp}.yaml'
+            os.makedirs(os.path.join(settings.data, 'trash', kind), exist_ok=True)
+            _git(settings, 'mv', f'{kind}/{name}.yaml', rel)
+            for s in scores:
+                os.makedirs(os.path.join(settings.data, 'trash', 'techniques'), exist_ok=True)
+                _git(settings, 'mv', f'techniques/{s["file"]}.yaml', s['path'])
+        items = trash_list(settings)
+        entry = {
+            'id': tid,
+            'kind': kind,
+            'name': name,
+            'title': title or name,
+            'path': rel,
+            'deleted': _now().isoformat(),
+        }
+        if scores:
+            entry['scores'] = scores
+        items.append(entry)
+        _write_index(settings, items)
+        _git(settings, 'add', '--', 'trash/index.yaml', '.gitignore')
+        paths = ['trash/index.yaml', '.gitignore'] + ([] if kind == 'runs' else [f'{kind}/{name}.yaml', rel])
+        paths += [p for s in scores for p in (f'techniques/{s["file"]}.yaml', s['path'])]
+        _git(settings, 'commit', '-q', '-m', f'Move to Trash: {KINDS[kind]["one"]} {name}', '--', *paths)
     if kind != 'runs':
         record_move(settings, f'{kind}/{name}.yaml', rel)
+    for s in scores:
+        record_move(settings, f'techniques/{s["file"]}.yaml', s['path'])
     return entry
 
 
+def _scores_back(settings: Settings, entry: dict, name: str) -> tuple[list[tuple[str, str]], list[dict]] | None:
+    """Where the scores of a rule set or log sources go when it is restored as `name`:
+    ([(path in the Trash, technique file)], [scores that must stay in the Trash]). Scores belong to a pair of log sources
+    and a rule set; when the other half was deleted too they stay, or a new item of that name would find them.
+    None when scores somebody saved in the meantime are in the way."""
+    from ..services import rulesets
+    from ..services import techfiles as tf
+
+    back, stay, fs = [], [], Store(settings, 'techniques')
+    for s in entry.get('scores') or []:
+        if entry['kind'] == 'rules':
+            logs, rules = resolve(settings, 'datasources', s['logs']) or s['logs'], name
+            there = exists(settings, 'datasources', logs)
+        else:
+            rules, logs = resolve(settings, 'rules', s['rules']) or s['rules'], name
+            # "my-rules" may have scores set by hand without any rule: it only counts as gone when it was deleted
+            there = exists(settings, 'rules', rules) or (
+                rules == rulesets.FIRST and _in_trash(trash_list(settings), 'rules', rules) is None
+            )
+        file = rulesets.technique_file(logs, rules)
+        if not there:
+            stay.append({'logs': logs, 'rules': rules, 'file': file, 'path': s['path']})
+            continue
+        if fs.exists(file) and tf.saved_scores(fs.read(file)):
+            return None
+        back.append((s['path'], file))
+    return back, stay
+
+
+def _in_trash(items: list[dict], kind: str, name: str) -> dict | None:
+    """The newest Trash entry of this kind and name."""
+    return next((x for x in items if x['kind'] == kind and x['name'] == name), None)
+
+
+def _keep_in_trash(items: list[dict], stay: list[dict], other: str) -> None:
+    """Scores whose other half was deleted: they go with that half's Trash entry (restored together with it), or get an
+    entry of their own when it was deleted for good."""
+    for s in stay:
+        name = s['logs'] if other == 'datasources' else s['rules']
+        if entry := _in_trash(items, other, name):
+            entry.setdefault('scores', []).append(s)
+        else:
+            tid = 'techniques-' + os.path.basename(s['path'])[: -len('.yaml')]
+            now = _now().isoformat()
+            items.append(
+                {
+                    'id': tid,
+                    'kind': 'techniques',
+                    'name': s['file'],
+                    'title': s['file'],
+                    'path': s['path'],
+                    'deleted': now,
+                }
+            )
+
+
+@locked
 def restore(settings: Settings, tid: str) -> tuple[str, str]:
     """Move a Trash entry back (under a new name if taken); returns (kind, name)."""
     items = trash_list(settings)
@@ -298,46 +416,64 @@ def restore(settings: Settings, tid: str) -> tuple[str, str]:
     kind, name = it['kind'], it['name']
     target = name
     n = 1
-    while exists(settings, kind, target) or (
-        kind != 'runs' and os.path.exists(os.path.join(settings.data, kind, f'{target}.yaml'))
+    while (
+        exists(settings, kind, target)
+        or (kind != 'runs' and os.path.exists(os.path.join(settings.data, kind, f'{target}.yaml')))
+        or _scores_back(settings, it, target) is None
     ):
         n += 1
-        target = f'{name}-restored' + (f'-{n - 1}' if n > 2 else '')
-    if kind == 'runs':
-        shutil.move(os.path.join(settings.data, it['path']), os.path.join(settings.data, 'runs', target))
-        paths = ['trash/index.yaml']
-    else:
-        os.makedirs(os.path.join(settings.data, kind), exist_ok=True)
-        _git(settings, 'mv', it['path'], f'{kind}/{target}.yaml')
-        paths = ['trash/index.yaml', it['path'], f'{kind}/{target}.yaml']
-    _write_index(settings, [x for x in items if x['id'] != tid])
-    _git(settings, 'add', '--', 'trash/index.yaml')
-    _git(settings, 'commit', '-q', '-m', f'Restore from Trash: {KINDS[kind]["one"]} {target}', '--', *paths)
+        target = f'{name[:50]}-restored' + (f'-{n - 1}' if n > 2 else '')
+    scores, stay = _scores_back(settings, it, target) or ([], [])
+    for _, file in scores:  # made again since, without a score of the user's: the restored one takes its place
+        Store(settings, 'techniques').delete(file, f'Make room for the restored scores: {file}')
+    run_from = os.path.join(settings.data, it['path']) if kind == 'runs' else ''
+    run_to = os.path.join(settings.data, 'runs', target) if kind == 'runs' else ''
+    with _whole(settings, run_from, run_to):
+        if kind == 'runs':
+            shutil.move(run_from, run_to)
+            paths = ['trash/index.yaml']
+        else:
+            os.makedirs(os.path.join(settings.data, kind), exist_ok=True)
+            _git(settings, 'mv', it['path'], f'{kind}/{target}.yaml')
+            paths = ['trash/index.yaml', it['path'], f'{kind}/{target}.yaml']
+            for path, file in scores:
+                os.makedirs(os.path.join(settings.data, 'techniques'), exist_ok=True)
+                _git(settings, 'mv', path, f'techniques/{file}.yaml')
+                paths += [path, f'techniques/{file}.yaml']
+        items = [x for x in items if x['id'] != tid]
+        _keep_in_trash(items, stay, 'datasources' if kind == 'rules' else 'rules')
+        _write_index(settings, items)
+        _git(settings, 'add', '--', 'trash/index.yaml')
+        _git(settings, 'commit', '-q', '-m', f'Restore from Trash: {KINDS[kind]["one"]} {target}', '--', *paths)
     if kind != 'runs':
         record_move(settings, it['path'], f'{kind}/{target}.yaml')
+    for path, file in scores:
+        record_move(settings, path, f'techniques/{file}.yaml')
     return kind, target
 
 
+@locked
 def purge(settings: Settings, tid: str) -> dict:
     """Delete a Trash entry permanently; returns the entry."""
     items = trash_list(settings)
     it = next((x for x in items if x['id'] == tid), None)
     if it is None:
         raise FileNotFoundError(tid)
+    files = [] if it['kind'] == 'runs' else [it['path'], *(s['path'] for s in it.get('scores') or [])]
+    with _whole(settings):
+        if files:
+            _git(settings, 'rm', '-q', '--', *files)
+        _write_index(settings, [x for x in items if x['id'] != tid])
+        _git(settings, 'add', '--', 'trash/index.yaml')
+        message = f'Delete permanently: {KINDS[it["kind"]]["one"]} {it["name"]}'
+        _git(settings, 'commit', '-q', '-m', message, '--', 'trash/index.yaml', *files)
     if it['kind'] == 'runs':
         p = os.path.join(settings.data, it['path'])
         for root, _dirs, _files in os.walk(p):
             os.chmod(root, 0o755)
         shutil.rmtree(p, ignore_errors=True)
-        paths = ['trash/index.yaml']
-    else:
-        _git(settings, 'rm', '-q', '--', it['path'])
-        paths = ['trash/index.yaml', it['path']]
-    _write_index(settings, [x for x in items if x['id'] != tid])
-    _git(settings, 'add', '--', 'trash/index.yaml')
-    _git(settings, 'commit', '-q', '-m', f'Delete permanently: {KINDS[it["kind"]]["one"]} {it["name"]}', '--', *paths)
-    if it['kind'] != 'runs':
-        record_move(settings, it['path'], None)
+    for p in files:
+        record_move(settings, p, None)
     return it
 
 
@@ -346,8 +482,7 @@ def _record_rename(settings: Settings, kind: str, old: str, new: str) -> str:
     p = os.path.join(settings.data, 'renames.yaml')
     r = renames(settings)
     r.setdefault(kind, {})[old] = new
-    with open(p, 'w') as f:
-        _y().dump(r, f)
+    write_side(p, r)
     return 'renames.yaml'
 
 
@@ -361,6 +496,8 @@ def _rewrite_refs(settings: Settings, kind: str, old: str, new: str) -> list[str
     y.preserve_quotes = True
     for f in sorted(os.listdir(d)):
         p = os.path.join(d, f)
+        if not f.endswith('.yaml') or not _load(p):
+            continue  # one that cannot be read points at nothing
         with open(p) as fh:
             doc = y.load(fh)
         hit = False
@@ -373,6 +510,10 @@ def _rewrite_refs(settings: Settings, kind: str, old: str, new: str) -> list[str
         if kind == 'threats' and (doc.get('threat') or {}).get('scenario') == old:
             doc['threat']['scenario'] = new
             hit = True
+        # an assessment without a stored choice uses "my-rules"
+        if kind == 'rules' and _uses_rules(doc, old):
+            doc['rules'] = new
+            hit = True
         if hit:
             buf = io.StringIO()
             y.dump(doc, buf)
@@ -382,9 +523,11 @@ def _rewrite_refs(settings: Settings, kind: str, old: str, new: str) -> list[str
     return changed
 
 
+@locked
 def rename(settings: Settings, kind: str, old: str, new: str) -> None:
     """Rename a file (git mv, history follows). Old links keep working (renames.yaml); runs and reports are not
-    touched (they keep their own copies / run ids). Log sources: the technique file made from them is renamed too."""
+    touched (they keep their own copies / run ids). Log sources and rule sets: the technique files that belong to them
+    are renamed too."""
     if not KINDS[kind]['rename']:
         raise ValueError('This item cannot be renamed.')
     if not NAME_RE.match(new or ''):
@@ -395,23 +538,40 @@ def rename(settings: Settings, kind: str, old: str, new: str) -> None:
         raise ValueError(f"'{new}' is a reserved word in Kashif's web addresses; choose another name.")
     if exists(settings, kind, new):
         raise ValueError(f"'{new}' already exists.")
+    # the technique files that belong to it: one per rule set of these log sources / one per log sources of this set
+    files = []
+    if kind == 'datasources':
+        files = [(f, new + f[len(old) :]) for f in _files_of(settings.data, old)]
+        files = [(a, b) for a, b in files if not exists(settings, 'techniques', b)]
+    elif kind == 'rules':
+        from ..services import rulesets
+
+        if old == rulesets.samples.rule_set(settings):
+            raise ValueError('The sample rule set keeps its name. Duplicate it to get a set of your own.')
+        if problem := rulesets.name_error(settings, new):
+            raise ValueError(problem)
+        files = [(f, rulesets.technique_file(logs, new)) for logs, f in rulesets.score_files(settings, old)]
+        if taken := [b for _, b in files if exists(settings, 'techniques', b)]:
+            raise ValueError(f"Detection scores called '{taken[0]}' already exist. Choose another name.")
     paths = []
-    _git(settings, 'mv', f'{kind}/{old}.yaml', f'{kind}/{new}.yaml')
-    paths += [f'{kind}/{old}.yaml', f'{kind}/{new}.yaml']
-    paths.append(_record_rename(settings, kind, old, new))
-    paths += _rewrite_refs(settings, kind, old, new)
-    if kind == 'datasources' and exists(settings, 'techniques', old) and not exists(settings, 'techniques', new):
-        _git(settings, 'mv', f'techniques/{old}.yaml', f'techniques/{new}.yaml')
-        paths += [f'techniques/{old}.yaml', f'techniques/{new}.yaml']
-        _record_rename(settings, 'techniques', old, new)
-        paths += _rewrite_refs(settings, 'techniques', old, new)
-    _git(settings, 'add', '--', *[p for p in paths if os.path.exists(os.path.join(settings.data, p))])
-    _git(settings, 'commit', '-q', '-m', f'Rename {KINDS[kind]["one"]}: {old} -> {new}', '--', *sorted(set(paths)))
+    with _whole(settings):
+        _git(settings, 'mv', f'{kind}/{old}.yaml', f'{kind}/{new}.yaml')
+        paths += [f'{kind}/{old}.yaml', f'{kind}/{new}.yaml']
+        paths.append(_record_rename(settings, kind, old, new))
+        paths += _rewrite_refs(settings, kind, old, new)
+        for a, b in files:
+            _git(settings, 'mv', f'techniques/{a}.yaml', f'techniques/{b}.yaml')
+            paths += [f'techniques/{a}.yaml', f'techniques/{b}.yaml']
+            _record_rename(settings, 'techniques', a, b)
+            paths += _rewrite_refs(settings, 'techniques', a, b)
+        _git(settings, 'add', '--', *[p for p in paths if os.path.exists(os.path.join(settings.data, p))])
+        _git(settings, 'commit', '-q', '-m', f'Rename {KINDS[kind]["one"]}: {old} -> {new}', '--', *sorted(set(paths)))
     record_move(settings, f'{kind}/{old}.yaml', f'{kind}/{new}.yaml')
-    if f'techniques/{new}.yaml' in paths and kind == 'datasources':
-        record_move(settings, f'techniques/{old}.yaml', f'techniques/{new}.yaml')
+    for a, b in files:
+        record_move(settings, f'techniques/{a}.yaml', f'techniques/{b}.yaml')
 
 
+@locked
 def duplicate(settings: Settings, kind: str, name: str, new: str) -> None:
     """Copy an item under a new name."""
     if not KINDS[kind]['duplicate']:
@@ -421,13 +581,29 @@ def duplicate(settings: Settings, kind: str, name: str, new: str) -> None:
     if exists(settings, kind, new):
         raise ValueError(f"'{new}' already exists.")
     st = Store(settings, kind)
-    st.create(new, st.read(name), f'Duplicate {KINDS[kind]["one"]} {name} as {new}')
+    text = st.read(name)
+    if kind == 'rules':
+        from ..services import asked, myrules, rulesets, ways
+
+        if problem := rulesets.name_error(settings, new):
+            raise ValueError(problem)
+        # a copy of the sample is the user's own set
+        doc = myrules.load(text)
+        mine = [{k: v for k, v in r.items() if k != 'sample'} for r in doc['rules']]
+        text = myrules.dump(
+            {'rules': mine, 'ways': ways.clean(doc.get('ways')), 'asked': asked.clean(doc.get('asked'))}
+        )
+        rulesets.copy_scores(settings, name, new)  # scores set by hand go with their rule set
+    st.create(new, text, f'Duplicate {KINDS[kind]["one"]} {name} as {new}')
 
 
 def free_name(settings: Settings, kind: str, base: str) -> str:
     """First unused '<base>-copy[-n]' name."""
+    from ..services import rulesets
+
+    base = base[:55]  # room for "-copy-12" inside the 63 characters of a name
     n, name = 1, f'{base}-copy'
-    while exists(settings, kind, name):
+    while exists(settings, kind, name) or (kind == 'rules' and rulesets.name_error(settings, name)):
         n += 1
         name = f'{base}-copy-{n}'
-    return name[:63]
+    return name

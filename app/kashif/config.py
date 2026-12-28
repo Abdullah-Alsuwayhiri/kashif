@@ -10,7 +10,7 @@ class Settings:
 
     data: str  # writable data folder (datasources/, groups/, reports/ ...), under git
     core: str  # read-only CORE folder with manifest.yaml
-    dettect_home: str  # official DeTT&CT v2.0.0 checkout (read-only)
+    dettect_home: str  # official DeTT&CT v2.2.0 checkout (read-only)
     editor_port: str
     navigator_port: str
 
@@ -26,8 +26,10 @@ class Settings:
 
     @property
     def attack_cache(self) -> str:
-        """ATT&CK data loaded once by dettect_fast.py (pickles, re-creatable; not versioned)."""
-        return os.environ.get('KASHIF_ATTACK_CACHE') or os.path.join(self.data, 'cache', 'attack')
+        """ATT&CK data loaded once by dettect_fast.py. These are pickles, and reading a pickle can run code: they are kept with the
+        user Kashif runs as, never in the data folder, which can come from somebody else."""
+        cache = os.environ.get('XDG_CACHE_HOME') or os.path.join(os.path.expanduser('~'), '.cache')
+        return os.environ.get('KASHIF_ATTACK_CACHE') or os.path.join(cache, 'kashif', 'attack')
 
     @property
     def output_cache(self) -> str:
@@ -36,8 +38,8 @@ class Settings:
 
     @property
     def stix_path(self) -> str:
-        """Folder of the ATT&CK 16.1 STIX bundles in CORE."""
-        return os.path.join(self.core, 'attack', 'stix-16.1')
+        """Folder of the ATT&CK 18.1 STIX bundles in CORE."""
+        return os.path.join(self.core, 'attack', 'stix-18.1')
 
 
 def load_settings() -> Settings:

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block title %}Compare runs{% endblock %}
 {% block body %}
 <p class="crumbs"><a href="/">Home</a> / <a href="/runs">runs</a> / compare</p>
@@ -13,8 +14,8 @@
 </tbody></table>
 {% if c.totals %}<h2>Totals</h2>
 <table id="cmp-totals"><thead><tr><th>What</th><th class="num">A</th><th class="num">B</th><th class="num">Change</th></tr></thead><tbody>
-{% for t in c.totals %}<tr class="{{ 'changed-row' if t.a != t.b }}"><td>{{ t.what }}</td><td class="num">{{ t.a }}</td><td class="num">{{ t.b }}</td><td class="num">{% if t.a != t.b %}{{ '%+d'|format(t.b - t.a) }}{% endif %}</td></tr>{% endfor %}
-</tbody></table>{% endif %}
+{% for t in c.totals %}<tr class="{{ 'changed-row' if t.a != t.b }}"><td>{{ t.what }}</td><td class="num">{{ t.a }}</td><td class="num">{{ t.b }}</td><td class="num">{% if t.a != t.b and t.a is number and t.b is number %}{{ '%+d'|format(t.b - t.a) }}{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% for label, n in starting %}{% if n[1] %}<p class="small muted" style="margin-bottom:0">Run {{ label }}:</p>{{ m.starting(n) }}{% endif %}{% endfor %}{% endif %}
 <h2>Techniques that differ ({{ c.rows|length }})</h2>
 {% if c.rows %}<table id="cmp-rows"><thead><tr><th>Technique</th><th>What</th><th>A</th><th>B</th></tr></thead><tbody>
 {% for r in c.rows %}{% for what, x, y in r.cols %}<tr><td>{% if loop.first %}<code>{{ r.id }}</code> {{ r.name }}{% endif %}</td><td>{{ what }}</td><td>{{ x }}</td><td>{{ y }}</td></tr>{% endfor %}{% endfor %}

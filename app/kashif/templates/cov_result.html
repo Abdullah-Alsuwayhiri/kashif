@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set wide = True %}
 {% import "_guide.html" as g %}
+{% import "_macros.html" as m %}
 {% set attack_ids = True %}
 {% block title %}What can my logs see? – {{ meta.params.datasource_file }}{% endblock %}
 {% block body %}
@@ -10,16 +11,18 @@
 {% if mode == 'wait' %}
 {% include "_progress.html" %}
 {% elif mode == 'failed' %}
-<div class="box error" role="alert"><strong>The check could not finish.</strong><p>{{ meta.error|truncate(400) }}</p>
-  <p>What to do: open the log sources, fix what the check names, save, and run the check again.</p></div>
+{% if meta.status == 'interrupted' %}<div class="box warn" id="interrupted"><strong>The check was interrupted.</strong> <p>{{ meta.error }}</p>{% with rid = meta.id %}{% include "_again.html" %}{% endwith %}</div>
+{% else %}<div class="box error" role="alert"><strong>The check could not finish.</strong><p>{{ meta.error|truncate(400) }}</p>
+  <p>What to do: open the log sources, fix what the check names, save, and run the check again.</p></div>{% endif %}
 <div class="wizard-nav"><a class="btn secondary" href="/coverage?file={{ meta.params.datasource_file }}">← Back</a>
   <a class="btn" href="/datasources/{{ meta.params.datasource_file }}?then=/coverage">Open the log sources</a></div>
 <details class="tech"><summary>Details for power users</summary>{% include "_run_audit.html" %}</details>
 {% else %}
+{% call m.old_visibility(meta.id) %}<form class="inline" method="post" action="/runs/{{ meta.id }}/again"><button class="btn small" type="submit">Run again</button></form>{% endcall %}
 {% set t = res.totals %}
 {% set plats = t.platforms|default([]) %}{% set plat_txt = 'all platforms' if not plats or 'all' in plats|map('lower') else (plats|map('replace', 'windows', 'Windows')|map('replace', 'linux', 'Linux')|map('replace', 'macos', 'macOS')|join(', ', attribute=None)) %}
 <p class="summary-line">Your logs let you see <strong>{{ t.visible }} of {{ t.techniques }}</strong> attack techniques ({{ t.pct }}%).
-  <span class="small muted" id="cov-scope">The {{ t.techniques }} are the main techniques (not sub-techniques) in ATT&amp;CK 16.1 that apply to {{ plat_txt }}{{ ' (group ' ~ meta.params.system ~ ')' if meta.params.system }}; with sub-techniques it is {{ t.visible_all }} of {{ t.techniques_all }}.</span><br>
+  <span class="small muted" id="cov-scope">The {{ t.techniques }} are the main techniques (not sub-techniques) in ATT&amp;CK 18.1 that apply to {{ plat_txt }}{{ ' (group ' ~ meta.params.system ~ ')' if meta.params.system }}; with sub-techniques it is {{ t.visible_all }} of {{ t.techniques_all }}.</span><br>
   {% if res.add_most %}Adding <b>{{ res.add_most[0].name }}</b> would help most ({{ res.add_most[0].techniques }} techniques).{% endif %}</p>
 {% include "_coverage_body.html" %}
 <div class="wizard-nav"><a class="btn secondary" href="/coverage?file={{ meta.params.datasource_file }}">← Check other log sources</a>

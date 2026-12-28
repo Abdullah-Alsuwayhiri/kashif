@@ -7,6 +7,8 @@
 <p class="lead">Every coverage run, technique-file generation and assessment has its own folder with the input files exactly as used,
 the commands as executed, and all outputs. Open one to see its results, commands and files; tick two of the same kind to compare them.</p>
 {% include "_messages.html" %}
+{% if broken_runs %}<div class="box warn" id="broken-files"><strong>{{ broken_runs|length }} run{{ 's' if broken_runs|length != 1 }} cannot be read</strong> (run.yaml is damaged or missing):
+  {% for r in broken_runs %}<code>{{ r }}</code> <a class="danger-link" href="/items/runs/{{ r|urlencode }}/delete">Delete</a>{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
 <form method="get" action="/runs" class="toolbar" id="kind-form"><label class="inline-l">Kind
   <select name="kind" onchange="this.form.submit()"><option value="">all</option>{% for k in kinds %}<option {% if k == kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label></form>
 {% if runs %}
@@ -16,7 +18,7 @@ the commands as executed, and all outputs. Open one to see its results, commands
 <td><a href="/runs/{{ r.id }}">{{ r.created_local }}</a></td><td>{{ r.kind }}</td><td>{{ r.title }}</td>
 <td class="small">{% for i in r.inputs %}{{ i.source }}{% if i.version %} <code>{{ i.version }}</code>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
 <td>{{ r.status }}</td>
-<td class="small">{% if r.kind == 'coverage' and r.summary %}{{ r.summary.pct }}% techniques visible{% elif r.kind == 'assessment' and r.summary %}vis {{ r.summary.visibility_pct }}% · det {{ r.summary.detection_pct }}%{% elif r.summary.technique_file %}→ {{ r.summary.technique_file }}{% endif %}</td>
+<td class="small">{% if r.kind == 'coverage' and r.summary %}{{ r.summary.pct }}% techniques visible{% elif r.kind == 'assessment' and r.summary %}vis {{ r.summary.visibility_pct|pct }} · det {{ r.summary.detection_pct|pct }}{% elif r.summary.technique_file %}→ {{ r.summary.technique_file }}{% endif %}</td>
 <td class="right">{% if r.status not in ('created', 'running') %}{{ g.actions('runs', r.id, '/runs/' ~ r.id, rename=False, duplicate=False) }}{% endif %}</td></tr>{% endfor %}
 </tbody></table>
 <input type="hidden" name="a" id="cmp-a"><input type="hidden" name="b" id="cmp-b">
