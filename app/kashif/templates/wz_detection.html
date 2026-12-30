@@ -1,130 +1,91 @@
 {% extends "base.html" %}
-{% import "_guide.html" as g %}
-{% import "_macros.html" as m %}
-{% import "_tour.html" as tour %}
-{% set attack_ids = True %}
-{% block title %}My detection – {{ doc.title }}{% endblock %}
-{# one detection entry of a technique: its score, the rules it is based on, and a note. n = its number in the file #}
-{% macro score(r, i, p, n) %}{% set f = 't-' ~ i ~ '-d-' ~ n %}{% set k = r.id ~ '/d-' ~ n %}{% set who = r.id ~ (' ' ~ p.to|join(', ') if 'all' not in p.to) %}
-{% set now = posted.get(k ~ '-score', p.score|string) if posted else p.score|string %}
-  {% if p.group %}<input type="hidden" name="{{ f }}-group" value="{{ p.group }}">{% endif %}
-  <select name="{{ f }}-score" class="score det" aria-label="Detection {{ who }}">
-    {% for s in det_scale %}<option value="{{ s.value }}" {% if s.value|string == now %}selected{% endif %} title="{{ s.text }}">{{ s.value }} – {{ s.name }}</option>{% endfor %}</select>
-    {% if p.prefilled %}<div><span class="badge from-rules" title="Highest score of the rules in 'Based on'. Saved only when you press Save.">from your rules</span></div>
-    {% elif p.differs %}<div class="small">Your rules say <b>{{ p.rules.score }}</b> ({{ p.rules.rules|length }} rule{{ 's' if p.rules.rules|length != 1 }})
-      <button type="button" class="link use-rules" data-score="{{ p.rules.score }}" data-rules="{{ p.rules.rules|join('\n') }}">use</button></div>{% endif %}{% endmacro %}
-{% macro basis(r, i, p, n) %}{% set v = posted.get(r.id ~ '/d-' ~ n ~ '-location', p.location|join('\n')) if posted else p.location|join('\n') %}<textarea name="t-{{ i }}-d-{{ n }}-location" rows="{{ [p.location|length, 2]|max }}" aria-label="Based on {{ r.id }}{{ ' ' ~ p.to|join(', ') if 'all' not in p.to }}" placeholder="e.g. SIEM: Link clicked in a phishing email">{{ v }}</textarea>{% endmacro %}
-{% macro note(r, i, p, n) %}{% set v = posted.get(r.id ~ '/d-' ~ n ~ '-note', p.note) if posted else p.note %}<details class="note-d"{% if v %} open{% endif %}><summary>{{ 'Note' if v else 'Add a note' }}</summary><textarea name="t-{{ i }}-d-{{ n }}-note" rows="2" aria-label="Note {{ r.id }}{{ ' ' ~ p.to|join(', ') if 'all' not in p.to }}" placeholder="why this score (optional)">{{ v }}</textarea></details>
-    <input type="hidden" name="t-{{ i }}-d-{{ n }}-comment" value="{{ p.comment }}">
-    {% if p.comment %}<div class="small muted" title="Comment on this technique's detection in the file">Earlier comment: {{ p.comment }}</div>{% endif %}{% endmacro %}
-{% macro parts(r, i, ps) %}{% for p in ps %}<div class="det-part"><div>{% if ps|length > 1 %}<b class="small">{{ p.to|join(', ') }}</b>{% endif %}{{ score(r, i, p, loop.index0) }}</div><div>{{ basis(r, i, p, loop.index0) }}</div><div>{{ note(r, i, p, loop.index0) }}</div></div>{% endfor %}
-  {% if ps|length > 1 %}<p class="small muted">Together <b>{{ ps|map(attribute='score')|together }}</b>: DeTT&amp;CT’s average of the machine groups.</p>{% endif %}{% endmacro %}
-{% macro below(r) %}{% if r.ways %}<div>{{ m.ways_badge(r.ways) }}</div>{% endif %}
-    {% if r.other_rules %}<div class="small muted" title="These rules miss some of the machine groups this technique can happen on, so they do not count for a score that covers all of them.">Not counted (some machines only): {{ r.other_rules|join('; ') }}</div>{% endif %}{% endmacro %}
-{% macro which(r) %}{% if r.ways %}<details class="ways-d"><summary>Which ways are covered?</summary>{{ m.ways(r.ways) }}</details>
-  <a class="small ways-change" href="/rules/review?set={{ rule_set|urlencode }}&amp;threat=a:{{ aid }}&amp;t={{ r.id }}&amp;change=1" title="Opens the questions of {{ r.id }} again, and comes back here. Save first if you changed scores.">Change<span class="sr"> which ways of {{ r.id }} are covered</span></a>{% endif %}{% endmacro %}
+{% import "_parts.html" as p %}{% import "_macros.html" as m %}{% import "_tour.html" as tour %}
+{% block title %}Rules: {{ doc.title }}{% endblock %}
+{# one detection entry of a technique: its score, where the score comes from, the rules it is based on, and a note. n = its number in the file #}
+{% macro one(r, i, x, n, several) %}{% set f = 't-' ~ i ~ '-d-' ~ n %}{% set k = r.id ~ '/d-' ~ n %}{% set who = x.to|join(', ') if 'all' not in x.to else '' %}
+{% set now = (posted.get(k ~ '-score', x.score) if posted else x.score)|int %}{% set says = x.rules %}
+{% set based = posted.get(k ~ '-location', x.location|join('\n')) if posted else x.location|join('\n') %}{% set said = posted.get(k ~ '-note', x.note) if posted else x.note %}
+<div class="det-part"{% if says %} data-rules-score="{{ says.score }}" data-rules="{{ says.rules|join('\n') }}"{% endif %}>
+  {% if x.group %}<input type="hidden" name="{{ f }}-group" value="{{ x.group }}">{% endif %}
+  {% if several %}<h4>{{ who or 'All machine groups' }}</h4>{% endif %}
+  {{ p.scale(f ~ '-score', now, label='Score of ' ~ r.id ~ (' on ' ~ who if who)) }}
+  <p class="mid origin"><span data-origin>{% if x.prefilled and now == x.score %}From the rule{{ 's' if x.location|length != 1 }}: <b data-k="rules_score" data-t="{{ r.id }}">{{ x.score }}</b> · {{ x.location|join('; ') }} · not saved yet{% elif says and now == says.score and not x.differs %}From the rule{{ 's' if says.rules|length != 1 }}: <b data-k="rules_score" data-t="{{ r.id }}">{{ now }}</b> · {{ says.rules|join('; ') }}{% elif says %}Score of the rule{{ 's' if says.rules|length != 1 }}: <b data-k="rules_score" data-t="{{ r.id }}">{{ says.score }}</b> · {{ says.rules|join('; ') }}{% elif now >= 0 %}By hand{% else %}No score{% endif %}</span>
+    {% if says %}<button type="button" class="link js-only use-rules"{% if not x.differs and now == says.score %} hidden{% endif %}>Use score of the rule{{ 's' if says.rules|length != 1 }}</button>{% endif %}</p>
+  <details class="basis"{% if said or (now >= 0 and not says) %} open{% endif %}><summary>Source and note</summary>
+    <label>Based on (one per line)<textarea name="{{ f }}-location" rows="{{ [x.location|length, 2]|max }}" placeholder="SIEM: Link clicked in a phishing email">{{ based }}</textarea></label>
+    <label>Note (optional)<textarea name="{{ f }}-note" rows="2" placeholder="Proxy logs only">{{ said }}</textarea></label>
+    <input type="hidden" name="{{ f }}-comment" value="{{ x.comment }}">{% if x.comment %}<p class="mid">Earlier comment: {{ x.comment }}</p>{% endif %}</details>
+</div>{% endmacro %}
+{% macro parts(r, i, ps) %}{% for x in ps %}{{ one(r, i, x, loop.index0, ps|length > 1) }}{% endfor %}
+  {% if ps|length > 1 %}<p class="mid" data-together>All machines together: <b data-k="detection" data-t="{{ r.id }}">{{ ps|map(attribute='score')|together }}</b></p>{% endif %}{% endmacro %}
+{% macro ask_url(r) %}/rules/review?set={{ rule_set|urlencode }}&amp;threat=a:{{ aid }}&amp;t={{ r.id }}{% endmacro %}
+{% macro the_ways(r) %}<div class="dt-ways" id="ways-{{ r.id }}">
+  <h3>{{ words.WAYS.label }}{% if r.ways %} {{ p.part(r.ways.covered, r.ways.applicable, 'ways', r.id) }}{% endif %} {{ p.q(words.WAYS.label, words.WAYS.means ~ ' They do not change the score.') }}</h3>
+  {% if r.ways %}<ul class="wy">{% for w in r.ways.list %}{% set part = w.state|default('') %}<li><i class="wbox{{ ' y' if w.choice == 'rule' and not part }}" aria-hidden="true"></i><span>{{ w.way|hyphens }}<small>{% if w.choice == 'rule' %}{{ w.rules|join(', ') }}{% if part == 'part' %} ({{ only_on(w.at) }}){% elif part == 'logged' %} (records only: not covered){% elif part == 'elsewhere' %} ({{ only_on(w.at) }}: not covered){% endif %}{% elif w.choice == 'na' %}Not applicable{% elif w.choice == 'other' %}Duplicate{% if w.repeats %} of {{ w.repeats }}{% endif %}{% else %}No rule{% endif %}</small></span></li>{% endfor %}</ul>
+  {% elif r.no_ways %}<p>No ways listed</p>
+  {% else %}<p>{{ words.NOT_ANSWERED.label }}: {{ r.ways_n|many('way') }}</p>{% endif %}
+  {% if r.sign == 'owner' %}<p>{{ p.tag(words.WAITING.label) }}</p>{% endif %}
+  {% if not r.no_ways %}<p><a class="ghost ways-change" data-ask{% if r.sign == 'open' %} data-open{% endif %} href="{{ ask_url(r) }}{% if r.sign != 'open' %}&amp;change=1{% endif %}">{{ 'Change' if r.ways and r.sign != 'open' else 'Review' }}</a></p>{% endif %}</div>{% endmacro %}
+{% macro short(r) %}{% if r.score_text %}{{ r.score_text }}{% elif r.left_out %}not counted{% elif r.state.sight == 'dark' %}{{ words.DARK.label|lower }}{% elif r.state.rule %}no score yet{% else %}no rule{% endif %}{% endmacro %}
+{% set signs = {'open': '?', 'owner': '…', 'done': '✓', 'none': '–'} %}
 {% block body %}
-{{ g.head('Threat assessment: ' ~ doc.title, 'Step 3 of 4: say how well your rules detect each attack technique of this threat. Scores from your rules are already filled in; change anything that is not right.', help='detection') }}
-{{ tour.score_window('detection', det_scale) }}{{ tour.score_window('visibility', vis_scale) }}
-{{ g.bar(steps, now, done, wbase) }}
-{% if doc.sample %}<div class="sample-banner">Sample data – an example, not your environment.</div>{% endif %}
+{{ p.rail('detection', done, wbase) }}
+{% if doc.sample %}{% call p.band() %}<span>Sample data</span>{% endcall %}{% endif %}
+{% call p.change(doc.datasource, rule_set, threat_label, id='rule-set-line') %}<p class="mid">Changed scores on this page: save first</p>{% with own_page = false %}{% include "_rules_picker.html" %}{% endwith %}{% endcall %}
+<h1>Rules</h1>
+<div id="headline">{{ p.figures([{'value': rows|selectattr('scored')|list|length, 'of': rows|length, 'label': 'With a score', 'k': 'scored'}, {'value': todo, 'label': words.NOT_ANSWERED.label, 'k': 'open_questions'}]) }}
+<p class="figs2">Scores from rules <b data-k="from_rules">{{ rows|selectattr('from_rules')|list|length }}</b></p></div>
+{% if by_older %}{% call p.old_numbers('visibility calculated by an older version', id='old-visibility') %}{% if can_calculate %}<form method="post" action="{{ wbase }}/calculate"><button class="go" type="submit">Update</button></form>{% endif %}{% endcall %}{% endif %}
 {% include "_messages.html" %}
-{% set n_pre = rows|selectattr('parts.0.prefilled')|list|length %}
-<p class="summary-line"><strong>{{ rows|length }}</strong> attack technique{{ 's' if rows|length != 1 }}.
-  {% if n_pre %}<b>{{ n_pre }}</b> filled in from your rules – check them and press Save.{% endif %}</p>
-{{ m.starting(file_state(doc.datasource, logs_used)) }}
-<p id="rule-set-line">Rule set: <b>{{ rule_set }}</b> ({{ rules_n }} rule{{ 's' if rules_n != 1 }}).
-  <a href="{{ wbase }}/rules" id="change-rules">Use another rule set</a> <span class="muted small">Save first if you changed scores here. Scores are kept separately for each rule set.</span></p>
-{% if rules_deleted %}<div class="box warn" id="rules-gone">The rule set “{{ rules_deleted }}” was deleted, and the scores saved with it went to the Trash with it. To get both back, restore it from <a href="/trash">Settings › Trash</a> and pick it here again.</div>
-{% endif %}{% if not rules_n %}<div class="box warn">You have no rules in <a href="/rules?set={{ rule_set }}" target="_blank" rel="noopener">{{ rule_set }}</a> yet, so nothing is filled in. Set the scores here, or add your rules (opens in a new tab) and reload this page.</div>{% endif %}
-{% set done_n = rows|selectattr('ways')|list|length %}{% set none_n = rows|selectattr('no_ways')|list|length %}
-{% if answered %}<div class="box ok" id="ways-answered" role="status"><b>All your rules for {{ doc.title }} are answered.</b> {{ sums.covered }} of {{ sums.applicable }} known ways are covered{% if sums.some %}, {{ sums.some }} more on some machines only{% endif %}.{% if undo[0] %}
-  <form class="inline" method="post" action="/rules/review/undo?set={{ rule_set|urlencode }}&amp;threat=a:{{ aid }}" id="rv-undo"><input type="hidden" name="was" value="{{ undo[0] }}"><input type="hidden" name="now" value="{{ undo[1] }}"><button class="link" type="submit">Undo the last answer</button></form>{% endif %}</div>{% endif %}
-{% if todo %}<section class="next-panel next-step" id="ways-next"><div><h2>First: which ways do your rules catch?</h2>
-  <p>{{ todo }} technique{{ 's' if todo != 1 }} of this threat need{{ 's' if todo == 1 }} your answer. It takes a few clicks, and you come back here. It adds the count of covered ways to the results; it does not change a score.</p></div>
-  <a class="btn" id="ways-go" href="/rules/review?set={{ rule_set|urlencode }}&amp;threat=a:{{ aid }}">Answer now →</a></section>{% endif %}
-<details class="tech" id="step-help"><summary>Where do these scores and ways come from?</summary>
-<p class="small" id="checklist-link">Scores come from your rule set in <a href="/rules?set={{ rule_set }}" target="_blank" rel="noopener">My environment &rsaquo; Detection rules</a>. If a rule is missing there, add it and reload this page.</p>
-<p class="small" id="ways-what"><b>Ways</b>: one attack technique can be carried out in several ways, and a rule often sees only some of them. MITRE describes the known ones; you say which of them your rules detect.</p>
-<p class="small" id="ways-link">Ways: <b>{{ done_n }}</b> of {{ rows|length - none_n }} techniques reviewed{% if none_n %}; MITRE lists no ways for {{ none_n }} more{% endif %}. The count is shown beside your score in the results and the report; it does not change the score.</p>
-<p class="small"><a href="/rules/ways?set={{ rule_set }}&amp;show=threat&amp;threat=a:{{ aid }}">All ways of this threat in one table</a></p></details>
-
+{{ m.starting(file_state(doc.datasource, logs_used), '/datasources/' ~ doc.datasource) }}
+{% if rules_deleted %}{% call p.note(True) %}<p id="rules-gone">Rule set deleted: <b>{{ rules_deleted }}</b>, with its scores <a class="ghost" href="/trash">Deleted items</a></p>{% endcall %}{% endif %}
+{% if not rules_n %}{% call p.note(True) %}<p>No rules in this set <a class="ghost" href="/rules/add?set={{ rule_set|urlencode }}" target="_blank" rel="noopener">Add rule</a></p>{% endcall %}{% endif %}
+{% if answered %}<div class="box ok" id="ways-answered" role="status"><span><b>Ways reviewed:</b> {{ p.part(sums.covered, sums.applicable, 'ways_all') }}{% if sums.some %} · {{ words.SOME.label }} <span data-k="ways_some">{{ sums.some }}</span>{% endif %}</span>{% if undo[0] %}
+  <form class="inline" method="post" action="/rules/review/undo?set={{ rule_set|urlencode }}&amp;threat=a:{{ aid }}" id="rv-undo"><input type="hidden" name="was" value="{{ undo[0] }}"><input type="hidden" name="now" value="{{ undo[1] }}"><button class="ghost" type="submit">Undo</button></form>{% endif %}</div>{% endif %}
+{% set n_done = rows|selectattr('sign', 'equalto', 'done')|list|length %}
+{% if n_done %}<div class="bulk" id="keep"><span>Complete: <b data-k="keep">{{ n_done }}</b></span>{% if n_done < rows|length %}<button type="button" class="ghost js-only" id="keep-go" aria-pressed="false" data-keep="Hide">Hide</button>{% endif %}</div>{% endif %}
+{% if todo %}<p id="ways-next"><a id="ways-go" href="/rules/review?set={{ rule_set|urlencode }}&amp;threat=a:{{ aid }}">Review ways ({{ todo }})</a></p>{% endif %}
+<div class="tri" id="det"><div class="tri-list"><ol aria-label="Techniques of {{ threat_label }}">
+{% for r in rows %}<li data-for="{{ r.id }}" data-sign="{{ r.sign }}"><a href="#d-{{ r.id }}"><span class="{{ 'open' if r.sign == 'open' }}" aria-hidden="true">{{ signs[r.sign] }}</span><span><span class="id">{{ r.id }}</span> {{ r.name }}<small><span data-short>{{ short(r) }}</span>{% if r.sign == 'open' %} · ways not reviewed{% elif r.sign == 'owner' %} · {{ words.WAITING.label|lower }}{% elif r.ways %} · ways {{ r.ways.covered }}/{{ r.ways.applicable }}{% endif %}</small></span></a></li>
+{% endfor %}</ol></div>
+<div class="one">
 <form method="post" action="{{ wbase }}/detection" id="tech-form">
 <input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="file" value="{{ doc.techniques }}">
-<div class="entries-wrap"><table class="det-table" id="det-table">
-<thead><tr><th>Attack technique</th>
-  <th>Visibility {{ tour.score_button('visibility') }}</th>
-  <th>Detection {{ tour.score_button('detection') }}</th>
-  <th>Based on <button type="button" class="tip" data-tip title="The rules or use cases this score is based on, one per line.">?<span class="sr"> Explain</span></button></th>
-  <th>Note <button type="button" class="tip" data-tip title="Why this score, e.g. 'proxy logs only, HTTPS not inspected'. Kept in the score history.">?<span class="sr"> Explain</span></button></th></tr></thead>
-<tbody>
 {% for r in rows %}{% set i = loop.index0 %}
-<tr data-tid="{{ r.id }}" id="d-{{ r.id }}" class="{{ 'notinfile' if not r.in_file }}">
-  <td><input type="hidden" name="t-{{ i }}-id" value="{{ r.id }}"><code>{{ r.id }}</code> {{ r.name }}
-    <div class="muted small">{{ r.tactics|join(', ') }}</div></td>
-  <td class="vis">
-  {% for v in r.visibility %}{% set j = loop.index0 %}
-    {% if not v.missing %}
-    {% if r.visibility|length > 1 %}<div class="small muted">{{ v.applicable_to|join(', ') }}</div>{% endif %}
-    {% set p_v = posted.get(r.id ~ '/v-' ~ j ~ '-score', v.score|string) if posted else v.score|string %}
-    <select name="t-{{ i }}-v-{{ j }}-score" class="score" data-current="{{ v.score }}" aria-label="Visibility {{ r.id }}">
-      {% for s in vis_scale %}<option value="{{ s.value }}" {% if s.value|string == p_v %}selected{% endif %} title="{{ s.text }}&#10;{{ NO_QUALITY }}">{{ s.value }} – {{ s.name }}{% if s.value == v.auto %} (auto){% endif %}</option>{% endfor %}</select>
-    {% if v.manual and v.score != v.auto %}<div class="small manual-note">changed by hand (auto {{ v.auto if v.auto is not none else '–' }}): {{ v.reason }}</div>{% endif %}
-    <input type="text" name="t-{{ i }}-v-{{ j }}-reason" value="{{ posted.get(r.id ~ '/v-' ~ j ~ '-reason', '') if posted else '' }}" placeholder="reason, if you change it" aria-label="Reason {{ r.id }}" class="reason" {% if posted and p_v != v.score|string %}required{% endif %}>
-    {% else %}<span class="muted small">0 – None (no log source for it)</span>{% endif %}
-  {% endfor %}</td>
-  {% if r.parts|length == 1 and not r.offer %}{% set p = r.parts[0] %}<td>{{ score(r, i, p, 0) }}{{ below(r) }}</td>
-  <td>{{ basis(r, i, p, 0) }}{{ which(r) }}</td>
-  <td>{{ note(r, i, p, 0) }}</td>
-  {% else %}<td colspan="3" class="det-parts"><fieldset data-now>{{ parts(r, i, r.parts) }}</fieldset>
-    {% if r.offer %}<fieldset data-offer disabled hidden>{{ parts(r, i, r.offer) }}</fieldset>
-    <p class="small js-only" data-offer-line>{% if r.offer|length > 1 %}Your rules reach every machine group together: {% for p in r.offer %}{{ p.to|join }} <b>{{ p.score }}</b>{{ ', ' if not loop.last }}{% endfor %}.
-      <button type="button" class="link use-offer">Use one score per machine group</button>{% else %}Not every machine group has a rule any more. DeTT&amp;CT leaves a −1 out of its average, so the gap would not show.
-      <button type="button" class="link use-offer">Use one score for all machines</button>{% endif %}</p>{% endif %}
-    {{ below(r) }}{{ which(r) }}</td>{% endif %}
-</tr>{% endfor %}
-</tbody></table></div>
-<div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/logs">← Back</a>
-  <span class="muted small">Saving keeps every earlier score in the history. <a href="/techniques/{{ doc.techniques }}#editor-steps">Download the scores</a> (one per day; the full history stays in Kashif).</span>
-  <button class="btn" type="submit" id="save-detection" data-busy="Saving …">Save and see results →</button></div>
+<section class="dt{{ ' notinfile' if not r.in_file }}" id="d-{{ r.id }}" data-tid="{{ r.id }}" aria-labelledby="h-{{ r.id }}">
+  <input type="hidden" name="t-{{ i }}-id" value="{{ r.id }}">
+  <p class="id">{{ r.id }}</p><h2 id="h-{{ r.id }}" tabindex="-1">{{ r.name }}</h2>
+  <p class="mid">{{ r.tactics|join(', ') }}{% if r.of > 1 %} · used by {{ r.n }} of {{ r.of }} groups{% endif %}</p>
+  <h3>Visibility {{ tour.score_button('visibility') }}</h3>
+  <div class="dt-vis">{% if r.vis_groups %}{% for g, s in r.vis_groups %}<span>{{ g }} {% if s is none %}<b>{{ words.NO_LOG }}</b>{% else %}<span class="chip v{{ s }}">{{ s }} {{ levels.visibility[s] }}</span>{% endif %}</span> {% endfor %}<span class="mid">All machines together <span data-k="visibility" data-t="{{ r.id }}">{{ r.number }}</span> {{ levels.visibility[r.number] }}</span>{% else %}<span class="chip v{{ r.number }}"><span data-k="visibility" data-t="{{ r.id }}">{{ r.number }}</span> {{ levels.visibility[r.number] }}</span>{% endif %}</div>
+  {% if r.left_out %}<p class="mid" data-left-out>Not counted, {{ r.left_out }}: no such machine group</p>{% endif %}
+  {% if r.visibility|rejectattr('missing')|list %}<details class="vis-hand"{% if r.visibility|selectattr('by_hand')|list %} open{% endif %}><summary>Change visibility</summary>
+  {% for v in r.visibility if not v.missing %}{% set j = v.n %}{% set p_v = posted.get(r.id ~ '/v-' ~ j ~ '-score', v.score|string) if posted else v.score|string %}
+    <div class="vis-row">{% if r.visibility|length > 1 %}<b>{{ v.applicable_to|join(', ') }}</b>{% endif %}
+    <label>Visibility<select name="t-{{ i }}-v-{{ j }}-score" class="score" data-current="{{ v.score }}" aria-label="Visibility {{ r.id }}{{ ' ' ~ v.applicable_to|join(', ') if r.visibility|length > 1 }}">
+      {% for s in vis_scale %}<option value="{{ s.value }}" {% if s.value|string == p_v %}selected{% endif %} title="{{ s.text }}&#10;{{ NO_QUALITY }}">{{ s.value }} – {{ s.name }}{% if s.value == v.auto %} (from the logs){% endif %}</option>{% endfor %}</select></label>
+    <label>Reason<input type="text" name="t-{{ i }}-v-{{ j }}-reason" value="{{ posted.get(r.id ~ '/v-' ~ j ~ '-reason', '') if posted else '' }}" placeholder="Needed for a change" class="reason" {% if posted and p_v != v.score|string %}required{% endif %}></label>
+    {% if v.by_hand %}<p class="mid manual-note">By hand (automatic: {{ v.auto if v.auto is not none else 'none' }}) · {{ v.reason }}</p>{% endif %}</div>{% endfor %}</details>{% endif %}
+  <h3>Rule</h3>
+  <p>{% for name, where in r.named %}<b>{{ name }}</b>{% if where %} ({{ where }}){% endif %}{{ '; ' if not loop.last }}{% else %}No rule{% endfor %}{% if r.published %} · <a href="/sigma?t={{ r.id }}&amp;set={{ rule_set|urlencode }}" target="_blank" rel="noopener">Published rules ({{ r.published }})</a>{% endif %}</p>
+  <h3>Score {{ tour.score_button('detection') }}</h3>
+  <div data-parts>{{ parts(r, i, r.parts) }}</div>
+  {% if r.offer %}<template data-offer>{{ parts(r, i, r.offer) }}</template>
+  <p class="mid js-only" data-offer-line>{% if r.offer|length > 1 %}Rules on every machine group: {% for x in r.offer %}{{ x.to|join }} <b>{{ x.score }}</b>{{ ', ' if not loop.last }}{% endfor %}
+    <button type="button" class="link use-offer">Use one score for each group</button>{% else %}Machine groups without a rule
+    <button type="button" class="link use-offer">Use one score for all machines</button>{% endif %}</p>{% endif %}
+  {{ the_ways(r) }}
+</section>{% endfor %}
 </form>
-<details class="tech"><summary>Details for power users</summary>
-<p class="small">Scores are saved in the DeTT&amp;CT technique file <a href="/techniques/{{ doc.techniques }}">{{ doc.techniques }}</a> as new <code>score_logbook</code> entries (visibility overrides with <code>auto_generated: false</code> and your reason; detection with your note as the entry comment; “Based on” = <code>location</code>), then checked with <code>dettect.py d --health</code>.</p>
-</details>
+<div id="ask" class="ask-here" hidden aria-live="polite"></div>
+<div class="wizard-nav"><span class="actions js-only"><button type="button" class="ghost" id="go-prev">Previous <kbd>K</kbd></button> <button type="button" class="ghost" id="go-next">Next <kbd>J</kbd></button></span>
+  <a class="ghost" href="{{ wbase }}/logs">Back</a>
+  <button class="go" type="submit" form="tech-form" id="save-detection" data-busy="Saving …">Save and calculate</button></div>
+</div></div>
+{{ tour.score_window('detection', det_scale) }}{{ tour.score_window('visibility', vis_scale) }}
+<details class="tech" id="scale"><summary>Score scale</summary><div class="tw"><table><thead><tr><th scope="col">Score</th><th scope="col">Name</th><th scope="col">Meaning (DeTT&amp;CT)</th></tr></thead><tbody>{% for s in det_scale %}<tr><td class="num">{{ s.value if s.value >= 0 else '−' }}</td><td>{{ levels.detection[s.value] }}</td><td>{{ s.text }}</td></tr>{% endfor %}</tbody></table></div></details>
+<details class="tech" id="step-help"><summary>Files</summary>
+{% set none_n = rows|selectattr('no_ways')|list|length %}<p id="ways-link">Techniques with reviewed ways: <span data-k="ways_reviewed"><b>{{ rows|selectattr('ways')|list|length }}</b> of {{ rows|length - none_n }}</span>{% if none_n %} · no ways listed: {{ none_n }}{% endif %} · <a href="/rules/ways?set={{ rule_set|urlencode }}&amp;show=threat&amp;threat=a:{{ aid }}">Show ways</a></p>
+<p id="checklist-link">Rule set: <a href="/rules?set={{ rule_set|urlencode }}" target="_blank" rel="noopener">{{ rule_set }}</a> · Technique file: <a href="/techniques/{{ doc.techniques }}">{{ doc.techniques }}</a> · <a href="/techniques/{{ doc.techniques }}/download">Download scores</a></p></details>
 {% endblock %}
-{% block scripts %}<script>
-(function () {
-  const form = document.getElementById('tech-form');
-  form.addEventListener('change', e => {
-    const s = e.target;
-    if (s.matches('select.score') && s.dataset.current !== undefined) {
-      const reason = s.parentElement.querySelector('input.reason');
-      const changed = s.value !== s.dataset.current;
-      reason.required = changed; reason.classList.toggle('need', changed);
-      if (changed) reason.placeholder = 'reason required';
-    }
-  });
-  const place = x => x.closest('.det-part') || x.closest('tr');  // the score, rules and note that belong together
-  const fit = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
-  form.querySelectorAll('textarea').forEach(fit);
-  form.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') fit(e.target); });
-  form.querySelectorAll('.note-d').forEach(d => d.addEventListener('toggle', () => { const t = d.querySelector('textarea'); fit(t); }));
-  form.addEventListener('change', e => {  // a score set by hand: offer the note that says why
-    if (/-d-\d+-score$/.test(e.target.name || '')) { const d = place(e.target).querySelector('.note-d'); if (d) d.open = true; }
-  });
-  let dirty = false; form.addEventListener('input', () => { dirty = true; }); form.addEventListener('submit', () => { dirty = false; });
-  window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });  // the link to the ways leaves this page
-  form.querySelectorAll('button.use-offer').forEach(b => b.addEventListener('click', () => {
-    const td = b.closest('td'), was = td.querySelector('[data-now]'), next = td.querySelector('[data-offer]');
-    was.disabled = was.hidden = true; next.disabled = next.hidden = false; dirty = true;
-    td.querySelector('[data-offer-line]').textContent = 'Filled in from your rules – press Save to keep it.';
-    next.querySelectorAll('textarea').forEach(fit); next.querySelector('select').focus();
-  }));
-  form.querySelectorAll('button.use-rules').forEach(b => b.addEventListener('click', () => {
-    const tr = place(b);
-    tr.querySelector('select.det').value = b.dataset.score;
-    tr.querySelector('textarea[name$="-location"]').value = b.dataset.rules;
-    b.parentElement.textContent = 'Filled in from your rules – press Save to keep it.';
-  }));
-})();
-</script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('review.js') }}"></script><script src="{{ static_url('step3.js') }}"></script>{% endblock %}

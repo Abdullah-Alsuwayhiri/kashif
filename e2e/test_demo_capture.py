@@ -49,31 +49,45 @@ def test_main_flow(page):
     page.set_viewport_size({'width': 1280, 'height': 760})
     # 1. load the sample data
     page.goto(KASHIF + '/')
-    expect(page.get_by_role('button', name=re.compile('Try it with sample data'))).to_be_visible()
+    expect(page.locator('#sample-load button')).to_be_visible()
     frame(page, 'home', 2)
     page.click('#sample-load button')
     page.goto(KASHIF + '/')
     expect(page.locator('#sample-remove')).to_be_visible()
+    # the map: nothing is calculated until somebody presses the button
+    page.click('button:has-text("Calculate")')
+    expect(page.locator('#map-find')).to_be_visible(timeout=300000)
+    page.evaluate("window.scrollBy(0, document.querySelector('h1').getBoundingClientRect().top - 20)")
+    frame(page, 'map', 3)
+    shot(page, 'map')
+    page.evaluate('window.scrollTo(0, 0)')
 
     # which ways of an attack do the rules catch: two attacks answered, one of them for the picture
+    pictures = []
     for tid, name in (('T1566.001', ''), ('T1059.001', 'question')):
         for turn in range(2):  # each has two rules
             page.goto(KASHIF + f'/rules/review?set=sample-rules&t={tid}')
-            boxes = page.locator('.rv-pick input')
-            if not boxes.count():
+            ways = page.locator('.rv-way')
+            if not ways.count():
                 break
-            boxes.nth(min(1, boxes.count() - 1)).check()
+            for at in range(ways.count()):
+                ways.nth(at).locator(f'.rv-yn input[value="{1 if at == min(1, ways.count() - 1) else 0}"]').check(
+                    force=True
+                )
             page.evaluate('window.scrollTo(0, 0)')
             if name and not turn:
                 shot(page, name)
+                pictures.append(name)
             page.click('#rv-save')
             page.wait_for_load_state()
+
+    assert pictures == ['question']
 
     # 2. check the log sources
     page.goto(KASHIF + '/datasources')
     expect(page.locator('#ds-files')).to_contain_text('sample-company-logs')
     page.goto(KASHIF + '/datasources/sample-company-logs')
-    expect(page.locator('h1')).to_contain_text('sample-company-logs')
+    expect(page.locator('.crumbs')).to_contain_text('sample-company-logs')
     frame(page, 'logsources', 2)
 
     # 3. threat assessment for one known group
@@ -84,22 +98,22 @@ def test_main_flow(page):
     page.check(f'input[name=actor][value={GROUP_ID}]')
     expect(page.locator('#actor-chips li')).to_have_count(1)
     frame(page, 'pick-group', 2)
-    page.click('button:has-text("Next")')
-    expect(page.locator('.wizard-bar li.now')).to_contain_text('My logs')
+    page.click('main button.go:has-text("Next")')
+    expect(page.locator('.rail [aria-current=step]')).to_have_text('Logs')
     page.check('input[name=file][value=sample-company-logs]')
     frame(page, 'pick-logs', 1)
     page.click('#wz-logs button[type=submit]')
     expect(page.locator('#vis-table')).to_be_visible(timeout=300000)
     summary = re.sub(r'\s+', ' ', page.locator('main, body').first.inner_text())
-    assert re.search(r'let you see \d+ of \d+ attack techniques of this threat', summary), summary[:400]
+    assert 'Threat: TA505' in summary and re.search(r'Visible \d+ .*techniques of \d+', summary), summary[:400]
     frame(page, 'visibility', 2)
     page.click('#to-detection')
-    expect(page.locator('#det-table tbody tr').first).to_be_visible()
+    expect(page.locator('#det li[data-for]').first).to_be_visible()
     # the sample rules prefill an assessment on the sample log sources
-    assert page.locator('#det-table .badge.from-rules').count() >= 3
-    row = page.locator('#det-table tr[data-tid="T1566.001"]')
-    row.scroll_into_view_if_needed()
-    page.evaluate('window.scrollBy(0, -200)')
+    assert int(page.locator('#headline [data-k=from_rules]').inner_text()) >= 3
+    page.click('#det li[data-for="T1566.001"] a')
+    expect(page.locator('#det section[data-tid="T1566.001"]')).to_be_visible()
+    page.evaluate('window.scrollTo(0, 0)')
     frame(page, 'detection', 2)
     shot(page, 'detection-step')
     page.click('#save-detection')
@@ -107,19 +121,16 @@ def test_main_flow(page):
     # 4. results
     expect(page.locator('#plain-summary')).to_be_visible(timeout=300000)
     expect(page.locator('#next-panel')).to_be_visible()
-    expect(page.locator('#m-detection svg')).to_be_visible()
+    expect(page.locator('#map')).to_be_visible()
     page.evaluate('window.scrollTo(0, 0)')
     frame(page, 'results', 2)
     shot(page, 'results-light')
-    page.locator('#m-detection').scroll_into_view_if_needed()
-    page.evaluate('window.scrollBy(0, -60)')
-    frame(page, 'results-matrix', 2)
+    page.locator('#map').scroll_into_view_if_needed()
+    page.evaluate("window.scrollBy(0, document.querySelector('#map').getBoundingClientRect().top - 20)")
+    frame(page, 'results-map', 2)
     page.evaluate('window.scrollTo(0, 0)')
     page.click('#theme-toggle')
     shot(page, 'results-dark')
-    page.locator('#m-detection').scroll_into_view_if_needed()
-    page.evaluate('window.scrollBy(0, -60)')
-    shot(page, 'results-matrix-dark')
     page.click('#theme-toggle')
 
     # 5. the report
@@ -136,7 +147,7 @@ def test_main_flow(page):
     page.wait_for_timeout(800)
     frame(page, 'report-edited', 2)
     shot(page, 'report')
-    page.click('#report-form button[type=submit]:has-text("Save report")')
+    page.click('#report-form .sticky-save button')
     expect(page.locator('#saved-box')).to_be_visible()
     page.evaluate('window.scrollTo(0, 0)')
     page.wait_for_timeout(1000)
@@ -147,5 +158,5 @@ def test_the_short_table_of_the_report(page):
     """The report of the flow above, as it is printed."""
     page.goto(KASHIF + '/reports/report-ta505/preview')
     expect(page.locator('#r-detection')).to_contain_text(re.compile(r'\d of \d'))
-    page.evaluate("window.scrollBy(0, document.querySelector('#r-ways-line').getBoundingClientRect().top - 20)")
+    page.evaluate("window.scrollBy(0, document.querySelector('#r-detection').getBoundingClientRect().top - 20)")
     shot(page, 'report-table')

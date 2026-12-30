@@ -1,27 +1,38 @@
+{% import "_parts.html" as p %}
 {# Yes/No switch; still a real checkbox (value yes) so the form works without JavaScript #}
 {% macro toggle(name, on, label, extra='') %}<label class="switch" title="{{ label }}"><input type="checkbox" name="{{ name }}" value="yes" {% if on %}checked{% endif %} {{ extra }} aria-label="{{ label }}"><span class="track" aria-hidden="true"></span><span class="yes" aria-hidden="true">Yes</span><span class="no" aria-hidden="true">No</span></label>{% endmacro %}
 
-{# beside every visibility number that comes from log sources nobody reviewed; state = (log sources used here, how many of them nobody reviewed) #}
-{% macro logs_based(state, your='your') %}{% set used, n, every = state %}{% if used < every %}{{ used }} of {{ your }} {{ every }} log sources matter for this threat{% else %}{{ used }} log source{{ 's' if used != 1 }}{% endif %}{% if n %}, {% if used == 1 %}not reviewed yet{% elif n == used %}none of them reviewed yet{% else %}{{ n }} of them not reviewed yet{% endif %}{% endif %}{% endmacro %}
-{% macro starting(state, cls='small starting-note') %}{% if state[1] or state[0] < state[2] %}<p class="{{ cls }}">{% if state[0] == state[2] %}Based on {% endif %}{{ logs_based(state) }}{% if state[1] %}: this is what you could see if every one of them is really collected{% endif %}.</p>{% endif %}{% endmacro %}
+{# beside every number that comes from logs nobody reviewed; state = (log sources used here, how many of them nobody reviewed, all) #}
+{% macro logs_based(state, begin='') %}<span data-k="logs_not_reviewed">{{ state[1] }}</span> of <span data-k="logs_used">{{ state[0] }}</span>{% endmacro %}
+{% macro starting(state, url='', cls='starting-note') %}{% if state[1] %}<p class="{{ cls }}">Logs not reviewed: {{ logs_based(state) }}{% if url %} <a class="ghost" href="{{ url }}">Review</a>{% endif %}</p>{% endif %}{% endmacro %}
+
+{# the figures of the map, of its table, of a result and of steps 2 and 3, from the same counts (services/states.py). url + key = the list #}
+{% macro sight(n, url='', rule=True, after=()) %}{{ p.figures([
+  {'value': n.well, 'label': words.WELL.label, 'k': 'well', 'url': url ~ 'well' if url else ''},
+  {'value': n.little, 'label': words.LITTLE.label, 'k': 'little', 'url': url ~ 'little' if url else ''},
+  {'value': n.dark, 'label': words.DARK.label, 'k': 'dark', 'url': url ~ 'dark' if url else ''}] + ([
+  {'value': n.with_rule, 'label': words.WATCH.label, 'k': 'with_rule', 'url': url ~ 'with_rule' if url else ''}] if rule else []), n.techniques, after=after) }}
+{% set more = [] %}{% for k, w in [('some', words.SOME.label), ('cannot', 'Rules without logs'), ('records', words.RECORDS.label), ('no_score', words.UNSAVED.label)] if n[k] and (rule or k == 'some') %}{% set _ = more.append((k, w)) %}{% endfor %}
+{% if more %}<p class="figs2">{% for k, w in more %}{% if url %}<a href="{{ url }}{{ k }}">{{ w }}</a>{% else %}{{ w }}{% endif %} <b data-k="{{ k }}">{{ n[k] }}</b>{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}{% endmacro %}
 
 {# results that an older version of Kashif made from incomplete ATT&CK data (engine/dettect_fast.py) #}
-{% macro old_visibility(run_id) %}{% if by_old_loader(run_id) %}<div class="box warn" id="old-visibility">An earlier version of Kashif made these results. It could show the visibility of some network techniques (at most 41) one point too low. {{ caller() }}</div>{% endif %}{% endmacro %}
+{% macro old_visibility(run_id) %}{% if by_old_loader(run_id) %}{% set more = caller() %}{% call p.old_numbers('calculated by an older version', id='old-visibility') %}{{ more }}{% endcall %}{% endif %}{% endmacro %}
 
 {# one system row; i = index (number or "__I__" in templates); edit = file page (rename/remove) #}
 {% macro system_row(i, s, platforms, edit=False) %}
 <div class="sysrow" data-sys>
   <label>Machine group
-    <input type="text" name="sys-{{ i }}-name" value="{{ s.name }}" placeholder="e.g. office-workstations" aria-label="Name of the machine group">
+    <input type="text" name="sys-{{ i }}-name" value="{{ s.name }}" placeholder="office-workstations" aria-label="Name of the machine group">
     {% if edit %}<input type="hidden" name="sys-{{ i }}-orig" value="{{ s.orig }}">{% endif %}
   </label>
-  <div>
-    <span class="help">Platforms. Leave empty to include every platform.</span>
+  <details class="platforms"{% if not s.name or not s.platforms %} open{% endif %}>
+    <summary>Platforms: <span data-platforms-said>{{ s.platforms|join(', ') or 'every platform' }}</span></summary>
+    <span class="help">Empty: every platform</span>
     <div class="chips">
       {% set ticked = s.platforms|map('lower')|list %}
       {% for p in platforms %}<label class="chip"><input type="checkbox" name="sys-{{ i }}-platform" value="{{ p }}" {% if p|lower in ticked %}checked{% endif %}> {{ p }}</label>{% endfor %}
     </div>
-  </div>
+  </details>
   <div>
     {% if edit and s.orig %}
     <label class="chip"><input type="checkbox" name="sys-{{ i }}-remove" value="yes" {% if s.remove %}checked{% endif %}> Remove</label>
@@ -32,33 +43,17 @@
 </div>
 {% endmacro %}
 
-{# one data-source entry row; k = index or "__K__"; systems = names usable in applicable_to.
-   Compact row (name, systems, products, enabled, quality badge) that opens to edit the rest.
-   Every field stays inside the same <tr data-entry>, so saving and the checks work exactly as before. #}
-{% macro entry_row(k, e, systems, dims, qt, pg) %}
-{% set at_low = e.applicable_to|map('lower')|list %}
-<tr data-entry data-ds="{{ e.ds }}" class="{{ 'is-removed' if e.remove }}">
-  <td class="dsname"><input type="hidden" name="e-{{ k }}-ds" value="{{ e.ds }}"><input type="hidden" name="e-{{ k }}-src" value="{{ e.src }}"><span data-dsname>{{ e.ds|ds }}</span></td>
-  <td class="applies"><span class="cell-label">Machine groups</span>
-    <label><input type="checkbox" name="e-{{ k }}-applicable_to" value="all" {% if 'all' in at_low %}checked{% endif %} data-all> all</label>
-    {% for s in systems %}<label><input type="checkbox" name="e-{{ k }}-applicable_to" value="{{ s }}" {% if s|lower in at_low %}checked{% endif %}> {{ s }}</label>{% endfor %}
-    {% for a in e.applicable_to %}{% if a|lower != 'all' and a|lower not in systems|map('lower')|list %}<label title="not a machine group of this file"><input type="checkbox" name="e-{{ k }}-applicable_to" value="{{ a }}" checked> {{ a }} ⚠</label>{% endif %}{% endfor %}
-  </td>
-  <td class="products" data-products><span class="cell-label">Products</span>
-    <ul class="pchips" data-chips aria-label="Products">{% for p in e.products %}<li><span>{{ p }}</span><button type="button" class="x" data-chip-remove aria-label="Remove {{ p }}">×</button></li>{% endfor %}</ul>
-    <select data-product-pick aria-label="Add a product" class="js-only">
-      <option value="">+ add product…</option>
-      {% for group, items in pg(e.ds) %}<optgroup label="{{ group }}">{% for p in items %}<option>{{ p }}</option>{% endfor %}</optgroup>{% endfor %}
-      <option value="__other__">Other (type your own)…</option>
-    </select>
-    <span class="other" data-other hidden><input type="text" list="known-products" placeholder="Product name" aria-label="Other product" data-other-input><button type="button" class="btn secondary small" data-other-add>Add</button></span>
-    <textarea name="e-{{ k }}-products" rows="1" aria-label="Products (one per line)" data-products-raw>{{ e.products|join('\n') }}</textarea>
-  </td>
-  <td class="en"><span class="cell-label">Enabled</span>{{ toggle('e-' ~ k ~ '-enabled', e.enabled, 'Enabled', 'data-enabled') }}</td>
-  <td class="qsum">{% set q = namespace(t=0, any=False) %}{% for d in dims %}{% set v = (e.dq[d]|string)|int(0) %}{% set q.t = q.t + v %}{% if v > 0 %}{% set q.any = True %}{% endif %}{% endfor %}
-    <span class="qbadge {{ 'q-none' if not q.any else ('q-ok' if q.t / dims|length >= 2.5 else '') }}" data-qbadge title="Average of the five data-quality scores (0–5)">{{ ('Quality ' ~ ('%.1f'|format(q.t / dims|length)) ~ '/5') if q.any else 'Quality: not scored' }}</span>{% if e.start %} <span class="muted small" data-start>not reviewed</span>{% endif %}
-    <input type="checkbox" class="more-toggle" id="more-{{ k }}" aria-controls="more-panel-{{ k }}">
-    <label for="more-{{ k }}" class="btn secondary small" data-more>Edit quality ▾</label></td>
+{# one log on its machine groups; k = index or "__K__"; systems = names usable in applicable_to. The row says what is there; "Open" shows
+   every field of it (a checkbox and CSS, so it works without JavaScript too). All fields stay inside the same <tr data-entry>. #}
+{% macro entry_row(k, e, systems, dims, qt, pg, errors=()) %}
+{% set at_low = e.applicable_to|map('lower')|list %}{% set q = namespace(t=0) %}{% for d in dims %}{% set q.t = q.t + (e.dq[d]|string)|int(0) %}{% endfor %}
+<tr data-entry data-ds="{{ e.ds }}" class="{{ 'is-removed' if e.remove }}{{ ' here' if e.here }}">
+  <td class="dsname">{% if e.here %}<span id="here"></span>{% endif %}<input type="hidden" name="e-{{ k }}-ds" value="{{ e.ds }}"><input type="hidden" name="e-{{ k }}-src" value="{{ e.src }}"><b data-dsname>{{ e.ds|ds }}</b>{% if not e.src %}<small class="mid" data-from>Usual source: <span>{{ usual_from(e.ds) if e.ds }}</span></small>{% endif %}<span class="group-msg" data-group-msg></span></td>
+  <td data-said-groups>{{ 'all' if 'all' in at_low else e.applicable_to|join(', ') }}</td>
+  <td data-said-products>{{ e.products|map('product')|join(', ') or '–' }}</td>
+  <td><span class="quality" data-said-quality>{% for d in dims %}<b title="{{ qt[d].title }}: {{ e.dq[d] }}">{{ e.dq[d] }}</b>{% endfor %}</span></td>
+  <td>{% if not q.t %}No quality{% elif e.start %}<span data-start>{{ p.tag('Not reviewed') }}</span>{% else %}Reviewed{% endif %}</td>
+  <td class="right"><input type="checkbox" class="more-toggle" id="more-{{ k }}" aria-controls="more-panel-{{ k }}"{% if e.here or (errors and not e.applicable_to and not e.remove) %} checked{% endif %}><label for="more-{{ k }}" class="ghost" data-more>Open</label></td>
   <td class="more" data-more-panel id="more-panel-{{ k }}">
     <div class="more-grid">
       {% for d in dims %}{% set cur = e.dq[d] %}{% set ns = namespace(sel='') %}
@@ -70,43 +65,62 @@
       </select></label>{% endfor %}
       <label>Registered<input type="text" class="date" name="e-{{ k }}-date_registered" value="{{ e.date_registered }}" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" maxlength="10" aria-label="Date registered"></label>
       <label>Connected<input type="text" class="date" name="e-{{ k }}-date_connected" value="{{ e.date_connected }}" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" maxlength="10" aria-label="Date connected"></label>
-      <label title="Analysts can search and build rules on this data (e.g. it is in the SIEM). It does not change the scores.">Available for analytics ⓘ {{ toggle('e-' ~ k ~ '-analytics', e.analytics, 'Available for data analytics') }}</label>
-      <label class="wide">Comment<textarea name="e-{{ k }}-comment" rows="1" aria-label="Comment">{{ e.comment }}</textarea></label>
-      <label class="rm"><input type="checkbox" name="e-{{ k }}-remove" value="yes" {% if e.remove %}checked{% endif %} data-remove aria-label="Remove entry"> Remove this entry</label>
+      <label title="The data can be searched and used for rules, for example in the SIEM. It does not change the scores.">Available for analytics ⓘ {{ toggle('e-' ~ k ~ '-analytics', e.analytics, 'Available for data analytics') }}</label>
+      <label class="wide">Comment<textarea name="e-{{ k }}-comment" rows="1" aria-label="Comment">{{ e.comment|no_start }}</textarea><input type="hidden" name="e-{{ k }}-comment-was" value="{{ e.comment }}"></label>
     </div>
+    <div class="more-two"><div class="applies"><span class="cell-label">Machine groups</span>{% if errors and not e.applicable_to and not e.remove %}<p class="field-error" role="alert">Choose at least one machine group</p>{% endif %}
+    <label><input type="checkbox" name="e-{{ k }}-applicable_to" value="all" {% if 'all' in at_low %}checked{% endif %} data-all> all</label>
+    {% for s in systems %}<label><input type="checkbox" name="e-{{ k }}-applicable_to" value="{{ s }}" {% if s|lower in at_low %}checked{% endif %}> {{ s }}</label>{% endfor %}
+    {% for a in e.applicable_to %}{% if a|lower != 'all' and a|lower not in systems|map('lower')|list %}<label title="not a machine group of this file"><input type="checkbox" name="e-{{ k }}-applicable_to" value="{{ a }}" checked> {{ a }} ⚠</label>{% endif %}{% endfor %}
+    </div>
+    <div class="products" data-products><span class="cell-label">Products</span>
+    <ul class="pchips" data-chips aria-label="Products">{% for x in e.products %}<li><span data-name="{{ x }}">{{ p.product(x) }}</span><button type="button" class="x" data-chip-remove aria-label="Remove {{ x|product }}">×</button></li>{% endfor %}</ul>
+    <select data-product-pick aria-label="Add a product" class="js-only">
+      <option value="">+ add product…</option>
+      {% for group, items in pg(e.ds) %}<optgroup label="{{ group }}">{% for x in items %}<option value="{{ x }}">{{ x|product }}</option>{% endfor %}</optgroup>{% endfor %}
+      <option value="__other__">Other (type your own)…</option>
+    </select>
+    <span class="other" data-other hidden><input type="text" list="known-products" placeholder="Product name" aria-label="Other product" data-other-input><button type="button" class="btn secondary small" data-other-add>Add</button></span>
+    <textarea name="e-{{ k }}-products" rows="1" aria-label="Products (one per line)" data-products-raw>{{ e.products|join('\n') }}</textarea>
+    </div></div>
+    <div class="tools"><span class="inline-l">Collected {{ toggle('e-' ~ k ~ '-enabled', e.enabled, 'Enabled', 'data-enabled') }}</span>
+      <span data-k="quality_average" data-t="{{ e.ds }}" class="qbadge{{ ' q-none' if not q.t }}" data-qbadge title="Average of the five scores (0–5)">{{ ('Quality ' ~ ('%.1f'|format(q.t / dims|length)) ~ '/5') if q.t else 'Quality: not scored' }}</span>
+      {% if e.start %}<button class="ghost" name="keep" value="{{ e.src or 'new-' ~ k }}" type="submit">Mark as reviewed</button>{% endif %}
+      <button type="button" class="link js-only" data-add-entry="{{ e.ds }}">Add row for other machines</button>
+      <label class="inline-l"><input type="checkbox" name="e-{{ k }}-remove" value="yes" {% if e.remove %}checked{% endif %} data-remove aria-label="Remove entry"> Remove row</label></div>
   </td>
 </tr>
 {% endmacro %}
 
 {# The ways of one technique in a run or an assessment, in up to three labelled lines. on = say so when there are none: 'none' (MITRE
    lists no way for it) or true (not reviewed). #}
-{% macro ways(w, on=True, cls='small', where='here', unchecked='not reviewed') %}{% if w and w.not_counted is defined %}<div class="{{ cls }} ways-line">{% for x in ways_lines(w, where) %}<div class="w-{{ x.kind }}"><b>{{ x.label }}{% if x.by %}, all by {{ x.by }}{% endif %}:</b> {{ x.ways|join('; ')|hyphens }}</div>{% endfor %}</div>
+{% macro ways(w, on=True, cls='small', where='here', unchecked='not reviewed') %}{% if w and w.not_counted is defined %}<div class="{{ cls }} ways-line">{% for x in ways_lines(w, where) %}<div class="w-{{ x.kind }}"><b>{{ x.label }}{% if x.by %} · {{ x.by }}{% endif %}:</b> {{ x.ways|join('; ')|hyphens }}</div>{% endfor %}</div>
 {%- elif w %}{# a run from before there were two reasons keeps its words #}<div class="{{ cls }} muted ways-line"><b>{% if w.applicable %}{{ w.covered }} of {{ w.applicable }} way{{ 's' if w.applicable != 1 }} {{ 'has' if w.covered == 1 or w.applicable == 1 else 'have' }} a rule{% else %}no applicable way{% endif %}.</b> {{ w.text }}</div>
-{%- elif on == 'none' %}<div class="{{ cls }} muted ways-line">MITRE lists no ways</div>
+{%- elif on == 'none' %}<div class="{{ cls }} muted ways-line">No ways listed</div>
 {%- elif on %}<div class="{{ cls }} muted ways-line">Ways: {{ unchecked }}</div>{% endif %}{% endmacro %}
 
-{# the two short cells of the report: which rule, and how many of the counted ways it catches #}
-{% macro rule_cell(x) %}{% if x.basis %}{{ x.basis|join('; ') }}{% elif x.limited %}{{ x.limited.rules|join('; ') }} ({{ 'not in the score yet' if x.limited.all else 'only on ' ~ x.limited.groups|join(', ') }}){% elif x.detection > 0 %}Set by hand, no rule named{% else %}No rule{% endif %}{% endmacro %}
-{% macro ways_cell(x) %}{% if x.ways and x.ways.applicable %}{{ x.ways.covered }} of {{ x.ways.applicable }}{% elif x.no_ways or (x.ways and x.ways.list is defined and not x.ways.list) %}MITRE lists none{% elif x.ways %}None counted{% else %}Not checked yet{% endif %}{% endmacro %}
+{# the two short cells of the report: which rule, and how many of the counted ways it covers #}
+{% macro rule_cell(x) %}{% if x.basis %}{{ x.basis|join('; ') }}{% elif x.limited %}{{ x.limited.rules|join('; ') }} ({{ 'not in the score yet' if x.limited.all else x.limited.groups|join(', ') ~ ' only' }}){% elif x.detection > 0 %}By hand{% else %}No rule{% endif %}{% endmacro %}
+{% macro ways_cell(x) %}{% if x.ways and x.ways.applicable %}{{ x.ways.covered }} of {{ x.ways.applicable }}{% elif x.no_ways or (x.ways and x.ways.list is defined and not x.ways.list) %}None listed{% elif x.ways %}None counted{% else %}{{ words.NOT_ANSWERED.label }}{% endif %}{% endmacro %}
 
 {# how many techniques of a run were reviewed, of those that have ways #}
-{% macro ways_of(w, total) %}{% set n = w.of if w.of is defined else total %}{{ w.reviewed }} of {{ n }} technique{{ 's' if n != 1 }} reviewed{% if w.none %}; MITRE lists no ways for {{ w.none }} more{% endif %}{% endmacro %}
+{% macro ways_of(w, total) %}{% set n = w.of if w.of is defined else total %}<span data-k="ways_reviewed">{{ w.reviewed }} of {{ n }}</span> technique{{ 's' if n != 1 }} reviewed{% if w.none %}; no ways listed for {{ w.none }}{% endif %}{% endmacro %}
 
-{# the count of ways, beside the score #}
-{% macro ways_badge(w, where='here') %}{% if w and w.not_counted is defined %} <span class="badge ways-count {{ 'ok-b' if w.applicable and w.covered == w.applicable }}" title="Known ways of this technique that have a rule. A guide beside the score, not part of it.">{{ ways_tally(w, where) if w.applicable or w.not_counted else 'no way listed' }}</span>{% endif %}{% endmacro %}
+{# the count of ways, beside the score. data-k names a number for the tests: the same name for the same number on every page #}
+{% macro ways_badge(w, where='here', tid='') %}{% if w and w.not_counted is defined %} <span class="badge ways-count {{ 'ok-b' if w.applicable and w.covered == w.applicable }}">{% if w.applicable or w.not_counted %}{% set n = w.covered ~ ' of ' ~ w.applicable %}<span data-k="ways" data-t="{{ tid }}">{{ n }}</span>{{ ways_tally(w, where)[n|length:] }}{% else %}no way listed{% endif %}</span>{% endif %}{% endmacro %}
 
 {# "What happens" of one way: its steps, and the logs it leaves traces in #}
-{% macro what_happens(w) %}{% if w.steps %}<details class="small steps"><summary>What happens</summary>{% for s in w.steps %}{% if not loop.first %}<p class="muted">Or, as MITRE also describes it:</p>{% endif %}<ol>{% for x in s %}<li>{{ x }}</li>{% endfor %}</ol>{% endfor %}<p class="way-logs"><b>Where it leaves traces:</b> {{ w.logs|join(', ') or 'MITRE names none' }}</p></details>{% endif %}{% endmacro %}
+{% macro what_happens(w) %}{% if w.steps %}<details class="small steps"><summary>What happens</summary>{% for s in w.steps %}{% if not loop.first %}<p class="muted">Or:</p>{% endif %}<ol>{% for x in s %}<li>{{ x }}</li>{% endfor %}</ol>{% endfor %}<p class="way-logs"><b>Logs:</b> {{ w.logs|join(', ') or 'none listed' }}</p></details>{% endif %}{% endmacro %}
 
 {# the score of each machine group beside the one number DeTT&CT gives, e.g. "2 (workstations 3, servers 1)" #}
-{% macro per_group(xs, cls='small muted') %}{% set text = groups_text(xs) %}{% if text %}<div class="{{ cls }} per-group">({{ text }})</div>{% endif %}{% endmacro %}
+{% macro per_group(xs, cls='small muted', k='', tid='') %}{% set text = groups_text(xs) %}{% if text %}<div class="{{ cls }} per-group"{% if k %} data-k="{{ k }}" data-t="{{ tid }}"{% endif %}>({{ text }})</div>{% endif %}{% endmacro %}
 
 {# machine groups without any log source, beside every number about visibility #}
-{% macro no_logs(res, cls='small') %}{% for name in res.no_logs or [] %}<p class="{{ cls }} no-logs"><b>{{ name }}</b>: no log sources, not included in this number.</p>{% endfor %}{% endmacro %}
+{% macro no_logs(res, cls='small') %}{% for name in res.no_logs or [] %}<p class="{{ cls }} no-logs">No logs: <b>{{ name }}</b></p>{% endfor %}{% endmacro %}
 
 {# techniques that can only happen on machines the user has not registered #}
-{% macro left_out(res, cls='box info', link=True) %}{% set text = left_out_text(res) %}{% if text %}<div class="{{ cls }}" id="left-out-techniques">{{ text }}{% if link %} <a href="/datasources">Your log sources and machine groups</a>{% endif %}</div>{% endif %}{% endmacro %}
+{% macro left_out(res, cls='box info', link=True) %}{% set text = left_out_text(res) %}{% if text %}<div class="{{ cls }}" id="left-out-techniques">{{ text }}{% if link %} <a class="ghost" href="/datasources">Log sources</a>{% endif %}</div>{% endif %}{% endmacro %}
 
 {# what stands under a detection score: the groups, a rule for some machines only, and where the score came from #}
-{% macro det_detail(x, cls='small muted') %}{{ per_group(x.detection_groups, cls) }}{% if x.limited and x.detection <= 0 %}<div class="{{ cls }} limited">{{ limited_text(x) }}: {{ x.limited.rules|join('; ') }}</div>{% endif %}
-{%- if x.score_from == 'rules' %}<div class="{{ cls }} score-from">from {{ 'the highest-scored rule of each machine group' if x.detection_groups else 'the rule' if x.basis|length == 1 else 'the highest-scored rule' }}{% if x.detection == 0 %}: logged only, no alert{% endif %}</div>{% elif x.score_from == 'hand' %}<div class="{{ cls }} score-from">set by hand</div>{% endif %}{% endmacro %}
+{% macro det_detail(x, cls='small muted') %}{{ per_group(x.detection_groups, cls, 'detection_groups', x.id) }}{% if x.limited and x.detection <= 0 %}<div class="{{ cls }} limited">{{ limited_text(x) }}: {{ x.limited.rules|join('; ') }}</div>{% endif %}
+{%- if x.score_from == 'rules' %}<div class="{{ cls }} score-from">from {{ 'the highest rule of each machine group' if x.detection_groups else 'the rule' if x.basis|length == 1 else 'the highest rule' }}{% if x.detection == 0 %}: records only{% endif %}</div>{% elif x.score_from == 'hand' %}<div class="{{ cls }} score-from">by hand</div>{% endif %}{% endmacro %}

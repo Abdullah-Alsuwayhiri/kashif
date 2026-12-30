@@ -1,24 +1,15 @@
 {% extends "base.html" %}
 {% import "_guide.html" as g %}
-{% block title %}Fill {{ name }}{% endblock %}
+{% block title %}Import {{ name }}{% endblock %}
 {% block body %}
-<p class="crumbs"><a href="/">Home</a> / <a href="/datasources/{{ name }}">{{ name }}</a> / fill</p>
-<h1>Fill “{{ name }}”</h1>
+<p class="crumbs"><a href="/datasources">Log sources</a> / <a href="/datasources/{{ name }}">{{ name }}</a></p>
+<h1>Edit in the DeTT&amp;CT Editor</h1>
 {% include "_messages.html" %}
-<ol class="steps">
-  <li><a class="btn secondary" href="/datasources/{{ name }}/download">1. Download the current file</a>
-      <span class="help">Saves <code>{{ name }}.yaml</code> to your computer.</span></li>
-  <li>{% if edition.features.editor %}<a class="btn secondary" href="{{ links.editor }}" target="_blank" rel="noopener">2. Open the DeTT&amp;CT Editor ↗</a>{% else %}<b>2. Edit it in the DeTT&amp;CT Editor</b> (bundled in the Full edition; any copy of the editor works){% endif %}
-      <span class="help">Data sources page → <em>Select YAML file</em> → pick the downloaded file. For each data source fill products,
-      dates, “available for data analytics” and the five data-quality scores (0–5). Then click <em>Save YAML file</em>.</span></li>
-  <li>
-    <form method="post" action="/datasources/{{ name }}/import" enctype="multipart/form-data" class="inline">
-      <label>3. Import the saved file
-        {{ g.file('.yaml,.yml') }}
-      </label>
-      <button class="btn" type="submit">Check file</button>
-    </form>
-    <span class="help">Kashif checks the names and the format, runs the DeTT&amp;CT health check and shows what changed before saving.
-    Nothing is saved until you confirm.</span></li>
+<ol class="next">
+  <li><div>1. Download {{ name }}.yaml</div><a class="ghost do" href="/datasources/{{ name }}/download">Download</a></li>
+  <li><div>2. Change it in the Editor{% if not edition.features.editor %} <small>part of the Full edition</small>{% endif %}</div>{% if edition.features.editor %}<a class="ghost do" href="{{ links.editor }}" target="_blank" rel="noopener">Open Editor ↗</a>{% endif %}</li>
+  <li><div>3. Import the saved file
+    <form method="post" action="/datasources/{{ name }}/import" enctype="multipart/form-data" class="inline"><label>File{{ g.file('.yaml,.yml') }}</label>
+      <button class="btn" type="submit">Check file</button></form></div></li>
 </ol>
 {% endblock %}

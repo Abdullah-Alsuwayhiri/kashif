@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_guide.html" as g %}
+{% block title %}New threat{% endblock %}
+{% import "_parts.html" as p %}
+{% macro way(key, title, line, url, help='') %}<li><div><b>{{ title }}</b>{% if help %} {{ p.q(title, help) }}{% endif %}<small>{{ line }}</small></div><a class="ghost" href="{{ url }}" id="from-{{ key }}" aria-label="{{ title|striptags }}">Choose</a></li>{% endmacro %}
+{% block body %}
+<p class="crumbs">{% if to_assess %}<a href="/assessments">Assessments</a> / <a href="/assess">New assessment</a>{% else %}<a href="/threats">Threats</a>{% endif %} / {% if source %}<a href="/threats/new">New threat</a>{% else %}New threat{% endif %}</p>
+{% if not source %}{# the same four choices for a threat alone and for the first step of an assessment #}
+<h1>New threat</h1>
+<ol class="choices" id="threat-sources">
+{{ way('techniques', 'Custom threat', 'Name and techniques', '/assess/new/build' if to_assess else '/threats/new?from=techniques') }}
+{{ way('attack', 'ATT&amp;CK group or campaign'|safe, 'OilRig, TA505, SolarWinds Compromise', '/assess/new/attack' if to_assess else '/threats/new?from=attack') }}
+{{ way('report', 'Threat report', 'PDF, text, Navigator, STIX, MISP', '/assess/new/report' if to_assess else '/assess/new/report?only=threat', 'Threat reports without technique IDs are not read.') }}
+{{ way('file', 'DeTT&amp;CT file'|safe, 'YAML', '/assess/new/upload' if to_assess else '/threats/new?from=file') }}
+</ol>
+{% elif source == 'attack' %}<h1 id="attack">ATT&amp;CK group or campaign</h1>
+<div class="tools"><input class="txt find" type="search" id="actor-q" placeholder="Name, alias or ID: OilRig, APT34, G0049" aria-label="Search groups and campaigns">
+  <span class="mid" id="actor-count" role="status"></span>
+  <button type="button" class="go js-only" id="actor-build" disabled>Next</button></div>
+<div class="actor-box"><table id="actors"><thead><tr><th></th><th>ID</th><th>Name</th><th>Also known as</th><th class="r">Techniques</th></tr></thead><tbody>
+{% for a in actors %}<tr data-q="{{ (a.id ~ ' ' ~ a.name ~ ' ' ~ a.aliases|join(' '))|lower }}"><td><input type="checkbox" value="{{ a.id }}" aria-label="Pick {{ a.name }}"></td>
+<td><span class="id">{{ a.id }}</span> <span class="mid">{{ a.kind }}</span></td><td>{{ a.name }}</td><td class="small">{{ a.aliases|join(', ') }}</td><td class="r num">{{ a.techniques|length }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<h1 id="import">DeTT&amp;CT file</h1>
+{% include "_messages.html" %}
+<form method="post" action="/threats/import" enctype="multipart/form-data" id="import-form" class="card">
+  <label>File (YAML){{ g.file('.yaml,.yml', label='Threat file') }}</label>
+  <label>Name (optional)<input type="text" name="name" placeholder="Name of the file"></label>
+  <button class="go" type="submit">Upload</button></form>
+<p>Example: <a href="/assess/example-threat.yaml">YAML</a></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if source == 'attack' %}<script src="{{ static_url('picks.js') }}"></script>{% endif %}{% endblock %}

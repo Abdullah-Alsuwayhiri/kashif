@@ -1,6 +1,6 @@
 {# Published rules that look for the same thing as one way. An example to compare with, nothing is counted. #}
-{% if found %}<p class="small muted">Examples to compare your rule with. Chosen because they look for the same as your rule in this way. Read them before you rely on them.</p>
-{% for r in found %}<div class="rv-pub"><p><b>{{ r.title }}</b> <span class="muted small">{{ r.source }}{% if r.author %}, by {{ r.author }}{% endif %}; {{ r.licence }}</span><br><span class="small">Words that tell what it looks for: {% for x in r.words %}<mark>{{ x }}</mark> {% endfor %}</span></p>
+{% if found %}<p class="small muted">{{ words.NOT_TESTED if words.NOT_TESTED is string else "Not tested" }}</p>
+{% for r in found %}<div class="rv-pub"><p><b>{{ r.title }}</b> <span class="muted small">{{ r.source }}{% if r.author %}, by {{ r.author }}{% endif %}; {{ r.licence }}</span><br><span class="small">Same words: {% for x in r.words %}<mark>{{ x }}</mark> {% endfor %}</span></p>
 <pre class="out" tabindex="0">{{ r.looks_for }}</pre></div>{% endfor %}
-{% else %}<p class="small">No public rule ({{ names }}) is close enough to your rule in this way.</p>{% endif %}
-<p class="small"><a href="/sigma?t={{ tid }}" target="_blank" rel="noopener">All public rules for {{ tid }}</a> (new tab)</p>
+{% else %}<p class="small">No similar rule ({{ names }})</p>{% endif %}
+<p class="small"><a href="/sigma?t={{ tid }}" target="_blank" rel="noopener">Published rules for {{ tid }}</a> (new tab)</p>

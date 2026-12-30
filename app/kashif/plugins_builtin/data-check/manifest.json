@@ -1,0 +1,15 @@
+{
+  "id": "data-check",
+  "name": "Data check",
+  "version": "1.0.0",
+  "author": "Kashif",
+  "licence": "GPL-3.0-only, like Kashif",
+  "about": "Rules, scores and logs that do not fit together.",
+  "needs": {"interface": "1.0", "data": "1.0", "experimental": true},
+  "kind": "report",
+  "reads": ["log_sources", "rules", "ways", "scores", "reference.attack"],
+  "proposes": [],
+  "takes": [],
+  "params": [{"name": "environment", "type": "environment", "label": "Logs and rules"}],
+  "limits": {"seconds": 30}
+}

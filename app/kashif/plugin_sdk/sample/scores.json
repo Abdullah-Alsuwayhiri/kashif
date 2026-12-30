@@ -1,0 +1,962 @@
+{
+ "data": "1.0",
+ "pairs": [
+  {
+   "log_sources": "sample-logs",
+   "rules": "sample-rules",
+   "machine_groups": [
+    "workstations",
+    "servers"
+   ],
+   "made": {
+    "from": "assessment",
+    "at": "2026-01-02T08:00:00+00:00",
+    "log_sources_changed_since": false,
+    "rules_changed_since": false
+   },
+   "techniques": [
+    {
+     "id": "T1059",
+     "visibility": 4,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 4,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1059.001",
+     "visibility": 4,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 4,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 0,
+        "rules": [
+         [
+          "SIEM",
+          "PowerShell is written down"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Command Execution",
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1059.003",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 2,
+        "rules": [
+         [
+          "SIEM",
+          "Shell"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1105",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 3,
+        "rules": [
+         [
+          "SIEM",
+          "Download of a tool"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      },
+      {
+       "group": "servers",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 3,
+        "rules": [
+         [
+          "SIEM",
+          "Download of a tool"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1003.001",
+     "visibility": 4,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 4,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": true,
+        "score": 4,
+        "by_hand": false
+       },
+       "from_rules": {
+        "score": 4,
+        "rules": [
+         [
+          "SIEM",
+          "LSASS on workstations"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      },
+      {
+       "group": "servers",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1021.002",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 2,
+        "rules": [
+         [
+          "SIEM",
+          "Share on workstations"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      },
+      {
+       "group": "servers",
+       "visibility": {
+        "score": 0,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Network Share Access"
+        ],
+        "collected": []
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1566.001",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "File Creation"
+        ],
+        "collected": [
+         "File Creation"
+        ]
+       }
+      },
+      {
+       "group": "servers",
+       "visibility": {
+        "score": 0,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "File Creation"
+        ],
+        "collected": []
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1047",
+     "visibility": 2,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 2,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 2,
+        "rules": [
+         [
+          "SIEM",
+          "WMI"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Command Execution",
+         "Module Load",
+         "OS API Execution",
+         "Script Execution"
+        ],
+        "collected": [
+         "Command Execution",
+         "Module Load"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1055",
+     "visibility": 2,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 2,
+        "by_hand": true
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 2,
+        "rules": [
+         [
+          "SIEM",
+          "Injection"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "OS API Execution",
+         "Script Execution"
+        ],
+        "collected": []
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1112",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 3,
+        "rules": [
+         [
+          "SIEM",
+          "Registry"
+         ]
+        ]
+       },
+       "logs": {
+        "known": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1053.005",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": true,
+        "score": 3,
+        "by_hand": true
+       },
+       "from_rules": {
+        "score": 2,
+        "rules": [
+         [
+          "SIEM",
+          "Task"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Command Execution",
+         "Process Creation"
+        ],
+        "collected": [
+         "Command Execution",
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1204.002",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 3,
+        "rules": [
+         [
+          "SIEM",
+          "Document opened"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "File Creation"
+        ],
+        "collected": [
+         "File Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1486",
+     "visibility": 0,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 0,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 4,
+        "rules": [
+         [
+          "SIEM",
+          "Mass encryption"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Cloud Storage Modification",
+         "File Modification"
+        ],
+        "collected": []
+       }
+      },
+      {
+       "group": "servers",
+       "visibility": {
+        "score": 0,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 4,
+        "rules": [
+         [
+          "SIEM",
+          "Mass encryption"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Cloud Storage Modification",
+         "File Modification"
+        ],
+        "collected": []
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1071",
+     "visibility": 1,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 1,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1091",
+     "visibility": 4,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 4,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1083",
+     "visibility": 1,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 1,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Command Execution",
+         "OS API Execution",
+         "Script Execution"
+        ],
+        "collected": [
+         "Command Execution"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1190",
+     "visibility": 0,
+     "groups": [
+      {
+       "group": "servers",
+       "visibility": {
+        "score": 0,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Application Log Content",
+         "File Modification"
+        ],
+        "collected": []
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1078",
+     "visibility": 0,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 0,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Logon Session Creation",
+         "User Account Authentication"
+        ],
+        "collected": []
+       }
+      },
+      {
+       "group": "servers",
+       "visibility": {
+        "score": 0,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Logon Session Creation",
+         "User Account Authentication"
+        ],
+        "collected": []
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1070",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": 3,
+        "rules": [
+         [
+          "SIEM",
+          "Clean-up on workstations"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      },
+      {
+       "group": "servers",
+       "visibility": {
+        "score": 1,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "OS API Execution",
+         "Process Creation",
+         "Script Execution"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1018",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": {
+        "score": -1,
+        "rules": [
+         [
+          "SIEM",
+          "Scan"
+         ]
+        ]
+       },
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1082",
+     "visibility": 4,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 4,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1016",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1033",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1057",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "T1007",
+     "visibility": 3,
+     "groups": [
+      {
+       "group": "workstations",
+       "visibility": {
+        "score": 3,
+        "by_hand": false
+       },
+       "detection": {
+        "saved": false
+       },
+       "from_rules": null,
+       "logs": {
+        "known": true,
+        "needed": [
+         "Process Creation"
+        ],
+        "collected": [
+         "Process Creation"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "cannot_fire": [
+    {
+     "rule": [
+      "SIEM",
+      "Mass encryption"
+     ],
+     "technique": "T1486",
+     "machine_groups": [
+      "workstations",
+      "servers"
+     ]
+    },
+    {
+     "rule": [
+      "SIEM",
+      "Process list on kiosks"
+     ],
+     "technique": "T1057",
+     "machine_groups": [
+      "kiosks"
+     ]
+    }
+   ],
+   "cannot_happen": 7,
+   "counts": {
+    "techniques": 25,
+    "dark": 3,
+    "some": 2,
+    "seen": 20,
+    "you_see": 22,
+    "well": 18,
+    "little": 4,
+    "watch": 10,
+    "records": 1,
+    "cannot": 2,
+    "unsaved": 1,
+    "no_rule": 9
+   }
+  }
+ ]
+}

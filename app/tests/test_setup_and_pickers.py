@@ -28,52 +28,46 @@ def empty_set(client, name='zero'):
     client.post('/datasources/upload', files={'file': (f'{name}.yaml', dsf.dump(doc).encode())})
 
 
-def test_c_setup_checklist_then_status_bar(client, data_dir):
+def test_c_home_leads_from_nothing_to_a_set_that_can_be_calculated(client, data_dir):
     t = text(client.get('/'))
-    assert 'id="setup"' in t and 'Add your log sources' in t and 'required' in t and 'optional' in t
-    assert 'main-goals dimmed' in t and 'Needs log sources first' in t
+    assert 'id="say-logs"' in t and 'id="map-table"' not in t
     empty_set(client)
-    t = text(client.get('/'))
-    assert 'id="setup"' in t and 'zero' in t and 'Fill in zero' in t  # a set without scores is not "set up"
+    t = text(client.get('/'))  # a set without scores is not enough
+    assert 'The logs have no quality scores' in t and 'href="/datasources/zero?then=/"' in t
+    assert 'action="/map/calculate"' not in t
     client.post('/datasources/upload', files={'file': ('t2.yaml', open(T2, 'rb').read())})
-    t = text(client.get('/'))
-    assert (
-        'id="setup"' not in t
-        and 'id="env-bar"' in t
-        and re.search(r'1</span> log-source set ready', t)
-        and re.search(r'1</span> not scored yet', t)
-    )
-    assert 'dimmed' not in t
+    t = text(client.get('/'))  # the one with scores is shown, also when the other comes first by name
+    assert '<b>t2</b>' in t and 'action="/map/calculate"' in t and 'have no quality scores' not in t
 
 
 def test_d_picker_warns_on_all_zero_sets_and_refuses_them(client, data_dir):
     empty_set(client)
     client.post('/datasources/upload', files={'file': ('t2.yaml', open(T2, 'rb').read())})
     t = text(client.get('/coverage'))
-    assert 'class="pick empty-set" data-name="zero"' in t and 'no quality scores yet' in t
+    assert 'class="pick empty-set" data-name="zero"' in t and 'no quality' in t
     assert 'href="/datasources/zero?then=/coverage"' in t
     assert re.search(r'value="t2"[^>]*\n?\s*checked', client.get('/coverage').text)  # only complete set: preselected
-    assert 'Ready' in t and '+ New log sources' in t
+    assert 'New log sources</a>' in t
     r = client.post('/coverage', data={'file': 'zero'})
-    assert r.status_code == 422 and 'has no quality scores yet' in text(r)
+    assert r.status_code == 422 and 'No quality scores: ' in text(r)
     aid = wz.create(common.S(), 'X', {'kind': 'scenario', 'scenario': 'x'})
     r = client.post(f'/assess/{aid}/logs', data={'file': 'zero'})
-    assert r.status_code == 422 and 'Fill it in' in text(r)
+    assert r.status_code == 422 and 'Add quality scores' in text(r)
     # "Fill it in" returns to the same step
     p = client.get(f'/datasources/zero?then=/assess/{aid}/logs%3Fchange%3D1')
     assert f'href="/assess/{aid}/logs?change=1"' in p.text
 
 
 def test_d_empty_state(client):
-    assert 'No log sources yet' in text(client.get('/coverage'))
+    assert 'No log sources' in text(client.get('/coverage'))
 
 
 def test_e_draft_running_done_and_discard(client, data_dir):
     client.post('/datasources/upload', files={'file': ('t2.yaml', open(T2, 'rb').read())})
     r = client.post('/assess/new/attack', data={'actor': ['G0130']}, follow_redirects=False)
     aid = r.headers['location'].split('/')[2]
-    t = text(client.get('/'))
-    assert 'Ajax Security Team' in t and 'st-draft' in t and 'Discard draft' in t
+    t = text(client.get('/assessments'))
+    assert 'Ajax Security Team' in t and 'no result yet' in t and f'/items/assessments/{aid}/delete' in t
     r = client.post(f'/assess/{aid}/discard', follow_redirects=False)
     assert r.status_code == 303 and wz.get(common.S(), aid) is None
     assert 'Draft discarded' in text(client.get(r.headers['location']))
@@ -86,11 +80,11 @@ def test_e_cannot_discard_a_done_assessment(client, data_dir, monkeypatch):
     assert client.post(f'/assess/{aid}/discard').status_code == 409
 
 
-def test_f_home_hierarchy_no_unexplained_highlight(client):
+def test_f_home_has_one_main_button_per_place(client):
     t = client.get('/').text
-    assert 'choice primary' not in t
-    assert t.index('id="goal-assess"') < t.index('id="goal-logs"') < t.index('id="goal-reports"')
-    assert 'class="tool"' in t
+    main = t[t.index('<main') : t.index('</main>')]
+    assert re.findall(r'class="go"[^>]*>([^<]+)<', main) == ['Add log sources']
+    assert main.index('id="map"') < main.index('id="do-next"') and 'id="assessments"' not in main
 
 
 def test_g_editor_compact_rows_same_fields(client, data_dir):
@@ -129,7 +123,7 @@ def test_g_products_ordered_by_log_source():
 
 def test_h_coverage_scope_explained():
     src = open(os.path.join(os.path.dirname(main.__file__), 'templates', 'cov_result.html')).read()
-    assert 'id="cov-scope"' in src and 'that apply to' in src
+    assert 'cov-scope' in src
 
 
 def test_i_rules_applies_to_does_not_raise_all_systems():

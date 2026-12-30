@@ -5,6 +5,7 @@ import html
 import os
 import re
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -84,15 +85,12 @@ def test_generated_text_deterministic_from_data(env):
     a, b = rpt.generated(res), rpt.generated(res)
     assert a == b
     t = res['totals']
-    assert f'Average visibility is {t["visibility_pct"]}% of the maximum score.' in a['visibility_lead']
-    assert (
-        f'Average detection is {t["detection_pct"]}% of the maximum score (no detection counts as 0).'
-        in a['detection_lead']
-    )
+    assert f'Average visibility: {t["visibility_pct"]}% of the maximum score.' in a['visibility_lead']
+    assert f'Average score: {t["detection_pct"]}% of the maximum (no score counts as 0).' in a['detection_lead']
     vnd = [x['id'] for x in res['techniques'] if x['visibility'] > 0 and x['detection'] <= 0]
     assert vnd and all(x in a['detection_lead'] for x in vnd[:3])
-    assert 'weakest tactic' in a['detection_lead']
-    assert '1 score was set by hand instead of the automatic value' in a['visibility_lead']
+    assert 'Lowest score: ' in a['detection_lead']
+    assert 'Scores by hand: 1, with the reason' in a['visibility_lead']
     for bad in (' 1 score were', ' 1 technique lack ', ' 1 technique have ', ' 1 techniques'):
         assert all(bad not in ' ' + x for x in a.values()), bad
     for txt in a.values():
@@ -108,18 +106,19 @@ def test_report_created_with_generated_sections(env):
         'FIN7 (MITRE G0046) - email slice',
         'Wizard Spider (MITRE G0102) - email slice',
     ]
-    assert doc['gaps'] and any('No rule' in r['gap'] for r in doc['gaps'])
+    assert doc['gaps'] and any('no rule' in r['gap'] for r in doc['gaps'])
 
 
 def test_my_reports_rows(env):
     """Named buttons, a link back to the results, and "Delete" at the far end."""
     c, _, rid = env
     row = lambda: html.unescape(c.get('/reports').text).split('<tbody>')[1].split('</tr>')[0]
-    assert 'Results of this assessment' not in row()  # made from a run, without a guided assessment
+    back = lambda: html.unescape(c.get('/reports/email-report').text)
+    assert 'id="back-to-results"' not in back()  # made from a run, without a guided assessment
     aid = wz.create(common.S(), 'T', {'kind': 'scenario', 'scenario': 'email-groups'})
     wz.save(common.S(), aid, {**wz.get(common.S(), aid), 'run': rid}, 'x')
-    assert f'<a href="/assess/{aid}/results">Results of this assessment</a>' in row()
-    assert '>Download HTML</a>' in row() and row().rstrip().endswith('>Delete</a></div></td>')
+    assert re.search(rf'href="/assess/{aid}/results"[^>]*>Result</a>', back())
+    assert '>Download</a>' in row() and row().rstrip().endswith('>Delete</a></div></details></div></td>')
 
 
 def test_preview_layout_numbers_and_override(env):
@@ -128,13 +127,13 @@ def test_preview_layout_numbers_and_override(env):
     ids = re.findall(r'<section id="(r-[a-z]+)"', t)
     assert ids == [
         'r-purpose',
-        'r-summary',
         'r-threat',
         'r-visibility',
         'r-quality',
         'r-detection',
         'r-gaps',
-    ]  # TEMPLATE order
+        'r-maps',  # the three maps stand at the end since 1.2.0
+    ]  # TEMPLATE order; what a generated summary says stands on page 1
     drawings = re.findall(r'<svg viewBox=[^>]* aria-label="([^"]*)"', t)  # a tall matrix goes on in a second drawing
     assert len([x for x in drawings if not x.endswith(', continued')]) == 3, drawings  # threat, visibility, detection
     assert t.count('<svg class="qdot"') == 5 * len(
@@ -142,8 +141,8 @@ def test_preview_layout_numbers_and_override(env):
     )  # the figure of data quality is a table
     res = res_of(d, rid)
     auto = next(x['auto'] for x in res['techniques'] if x['id'] == 'T1566.001')
-    assert f'set by hand (automatic {auto}): Only part of the mail flow is logged' in t
-    assert f'Average visibility is {res["totals"]["visibility_pct"]}%' in t
+    assert f'by hand (automatic {auto}): Only part of the mail flow is logged' in t
+    assert f'Average visibility: {res["totals"]["visibility_pct"]}%' in t
     for x in res['techniques']:
         assert x['id'] in t
     assert '[DeTT&CT data source]' not in t and '(DeTT&CT)' not in t
@@ -166,7 +165,7 @@ def test_edit_reset_groups_gaps_and_versions(env):
     assert doc['groups'][0]['who'] == 'North Korean state group'
     assert len(doc['gaps']) == n and doc['gaps'][-1]['gap'] == 'Proxy without SSL inspection'
     t = html.unescape(c.get('/reports/email-report').text)
-    assert 'edited' in t and 'generated text' in t
+    assert 'edited' in t and 'Automatic text' in t
     assert 'Our own purpose sentence.' in html.unescape(c.get('/reports/email-report/preview').text)
     r = c.post('/reports/email-report/reset/purpose', follow_redirects=False)
     doc = rpt.load((d / 'reports' / 'email-report.yaml').read_text())
@@ -182,7 +181,7 @@ def test_tool_name_warning_never_changes_text(env):
     f = set_field(f, 'text-purpose', 'Rules run in Splunk.')
     c.post('/reports/email-report', data=as_dict(f))
     t = html.unescape(c.get('/reports/email-report').text)
-    assert 'Check: the report mentions Splunk' in t
+    assert 'Tool names in the text: Splunk' in t
     assert 'Rules run in Splunk.' in html.unescape(c.get('/reports/email-report/preview').text)
 
 
@@ -191,7 +190,7 @@ def test_exports(env):
     r = c.get('/reports/email-report/export.html')
     assert r.headers['content-disposition'] == 'attachment; filename="email-report.html"'
     assert r.text.startswith('<!doctype html>') and '<link rel="stylesheet"' not in r.text  # self-contained
-    assert 'IBM Plex Sans' in r.text and 'base64,' in r.text  # fonts inlined
+    assert 'Schibsted Grotesk' in r.text and 'base64,' in r.text  # fonts inlined
     assert 'id="report-credit"' not in r.text  # Off by default
 
 
@@ -233,7 +232,7 @@ def test_pdf_lite_print_page_and_full_pdf_service(env, monkeypatch):
 
 def test_author_credit_in_report_only_when_enabled(env):
     c, d, rid = env
-    assert 'Built by Abdullah Alsuwayhiri' in c.get('/').text  # footer of every page
+    assert 'Abdullah Alsuwayhiri' in c.get('/settings').text  # About
     c.post('/settings/reports', data={'author_credit': 'on'})
     assert 'id="report-credit"' in c.get('/reports/email-report/preview').text
     c.post('/settings/reports', data={})
@@ -302,7 +301,6 @@ def test_the_report_says_what_a_way_is_and_shows_no_empty_table():
     empty = of({'name': 'Paper Fox', 'who': '', 'why': '', 'source': 'a report'})
     assert '<table>' not in empty and '<b>Paper Fox</b> (source: a report)' in empty
     assert '<table>' in of({'name': 'Paper Fox', 'who': 'A group', 'why': '', 'source': ''})
-    line = between(
-        '{% if res.ways and res.ways.reviewed %}<p class="note" id="r-way">', '{% if logs_state[1] %}<p class="note">'
-    )
-    assert 'A way is one method' in show(line, res={'ways': {'reviewed': 3}}) and not show(line, res={}).strip()
+    line = between('{% if res.ways and res.ways.reviewed %}<p class="mid" id="r-way">', '</section>\n</section>')
+    ways = SimpleNamespace(WAYS=SimpleNamespace(label='Ways', means='One technique can be done in several ways.'))
+    assert 'several ways' in show(line, res={'ways': {'reviewed': 3}}, words=ways) and not show(line, res={}).strip()

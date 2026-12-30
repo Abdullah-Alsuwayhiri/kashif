@@ -59,18 +59,8 @@ def not_registered(techniques: Iterable[Mapping], total: int) -> str:
     others = [t for t in left if t not in before]
     out = []
     if others:
-        n, plats = len(others), sorted({p for t in others for p in t['platforms']}, key=str.casefold)
-        out.append(
-            f'{n} of {total} technique{"s" if total != 1 else ""} {"is" if n == 1 else "are"} for {listed(plats, "or")} and you '
-            f'have no such machines registered. If you do, add them.'
-        )
+        plats = sorted({p for t in others for p in t['platforms']}, key=str.casefold)
+        out.append(f'{len(others)} of {total}, for {listed(plats, "or")}: no such machine group')
     if before:
-        n = len(before)
-        out.append(
-            f'{n} of {total} technique{"s" if total != 1 else ""} {"happens" if n == 1 else "happen"} before an attacker reaches '
-            'your machines (ATT&CK platform PRE), so no machine group of yours can see '
-            f'{"it" if n == 1 else "them"}.'
-        )
-    if out:
-        out.append(f'{"It is" if len(left) == 1 else "They are"} not counted in the averages.')
-    return ' '.join(out)
+        out.append(f'{len(before)} of {total}, before an attacker reaches the machines (platform PRE)')
+    return 'Not counted: ' + '; '.join(out) if out else ''

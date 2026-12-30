@@ -20,6 +20,7 @@ from .engine import runs as runsmod
 from .engine import warm
 from .engine.core import verify_core
 from .services import plugins, rule_sources
+from .services.ext import runner
 from .storage import items as itm
 from .storage.repo import ChangedError, StoreError, UnreadableError
 from .storage.store import drop_expired
@@ -33,6 +34,8 @@ from .web import (
     guard,
     home,
     items,
+    parts,
+    plugin_pages,
     reports,
     review,
     rules,
@@ -58,11 +61,29 @@ def _clean_uploads(stop: threading.Event) -> None:
             return
 
 
+def _prepare() -> None:
+    """What every first page needs, in the order in which it is needed: the map, then the published rules, and beside them ATT&CK for
+    DeTT&CT's first calculation. The first page waits for the map (home.prepared), so nothing is loaded twice at the same time."""
+    s = common.S()
+    try:
+        if not os.environ.get('KASHIF_NO_WARM'):
+            home.prepare(s)
+    except Exception as e:  # the page itself says what is wrong
+        log.warning('The map could not be prepared: %s', type(e).__name__)
+    finally:
+        home.prepared.set()
+    warm.start(s)
+    if not os.environ.get('KASHIF_NO_WARM'):
+        rule_sources.warm(s.core)
+
+
 @asynccontextmanager
 async def _lifespan(app_: FastAPI) -> AsyncIterator[None]:
     for run_id in runsmod.mark_interrupted(common.S()):
         log.warning('Run %s was interrupted by a stop or restart', run_id)
-    warm.start(common.S(), rule_sources.warm)
+    runner.sweep()  # work folders of plugins that a sudden stop left behind
+    home.prepared.clear()
+    threading.Thread(target=_prepare, name='prepare', daemon=True).start()
     stop = threading.Event()
     threading.Thread(target=_clean_uploads, args=(stop,), name='old-uploads', daemon=True).start()
     yield
@@ -81,7 +102,7 @@ plugins.load_all()
 # Order matters where paths overlap: FastAPI serves the first route registered for a path.
 ROUTERS = (
     *(datasources, home, coverage, threats, techniques, tech_return, assess, assess_rules),
-    *(reports, runs, run_again, sigma, ways, review, rules, settings, items),
+    *(reports, runs, run_again, sigma, ways, review, rules, settings, items, parts, plugin_pages),
 )
 for r in ROUTERS:
     app.include_router(r.router)
@@ -195,6 +216,7 @@ AREAS = {
     'assess': 'Threat assessment',
     'coverage': 'Coverage',
     'reports': 'Reports',
+    'other-reports': 'Other reports',
     'runs': 'Runs',
     'sigma': 'Sigma suggestions',
     'settings': 'Settings',

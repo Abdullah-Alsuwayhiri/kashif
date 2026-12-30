@@ -1,0 +1,15 @@
+{
+ "data": "1.0",
+ "sets": [
+  {
+   "name": "sample-rules",
+   "rules": [
+    {
+     "tool": "SIEM",
+     "name": "Download of a tool",
+     "search_text": "an invented search"
+    }
+   ]
+  }
+ ]
+}

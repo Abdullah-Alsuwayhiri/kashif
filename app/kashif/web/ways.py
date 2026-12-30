@@ -13,7 +13,7 @@ from starlette.datastructures import FormData
 
 from ..engine.attack import attack
 from ..services import datasources as dsf
-from ..services import hints, machines, review, rulesets, ways_excel
+from ..services import hints, machines, review, rulesets, ways_excel, words
 from ..services import myrules as mr
 from ..services import threats as thr
 from ..services import ways as wy
@@ -39,12 +39,12 @@ from .forms import PageForm, PageRoute
 router = APIRouter(route_class=PageRoute)
 PER_PAGE = 40
 SHOW = {
-    'rules': 'only techniques I have rules for',
-    'threat': 'only the techniques of a threat',
-    'platforms': 'techniques on my platforms',
-    'open': 'only techniques I have not reviewed',
-    'partly': 'only techniques with a way that is not (fully) covered',
-    'all': 'all techniques',
+    'rules': 'With a rule',
+    'threat': 'Threat',
+    'platforms': 'Platforms in use',
+    'open': 'Not reviewed',
+    'partly': 'Not covered',
+    'all': 'All',
 }
 
 
@@ -275,7 +275,7 @@ def _merged(posted: dict[str, list[dict]]) -> dict[str, list[dict]]:
 
 def _message(out: wy.Outcome, how: str) -> str:
     head = f'{how}: {", ".join(out.changed[:5])}' + (f' (+{len(out.changed) - 5} more)' if len(out.changed) > 5 else '')
-    return head + (f'; {len(out.new_rules)} new rule(s)' if out.new_rules else '')
+    return head + (f'; {words.many(len(out.new_rules), "new rule")}' if out.new_rules else '')
 
 
 @router.post('/rules/ways', response_class=HTMLResponse)
@@ -299,8 +299,8 @@ def _save(request: Request, form: FormData, name: str, f: dict, page: int) -> Re
     posted = _posted(form)
     if (form.get('base') or '') != base_of(name):
         msg = (
-            'This rule set was changed in another window since you opened this page. Nothing was saved; '
-            'the choices you changed are still below. Check them and press Save again.'
+            'Not saved: the rule set was changed in another window. The changes on this page are kept. '
+            'Check them and save again.'
         )
         return _page(request, name, f, page, 409, posted, errors=[msg])
     out = wy.apply(S().core, attack(S().core), my_rules(name), rulesets.read_ways(S(), name), _merged(posted))
@@ -387,14 +387,16 @@ def ways_upload_confirm(
         raise HTTPException(410, str(e)) from None
     doc = json.loads(text)
     if 'posted' not in doc:  # checked by an older version, in the minute of the update
-        raise HTTPException(410, 'Upload the file again: Kashif was updated since it was checked.')
+        raise HTTPException(410, 'Upload the file again: the program was updated since it was checked.')
     out = wy.apply(S().core, attack(S().core), my_rules(name), rulesets.read_ways(S(), name), doc['posted'])
     if out.errors:
         raise HTTPException(409, 'The file no longer fits this rule set. Nothing was saved; upload it again.')
     texts = {mr.key({'system': a, 'name': b}): t for a, b, t in doc['looks']}
     if out.changed or texts:
         rules = [{**r, mr.LOOKS: texts[mr.key(r)]} if mr.key(r) in texts else r for r in out.rules]
-        message = _message(out, 'Upload ways') if out.changed else f'Upload what {len(texts)} rule(s) look for'
+        message = (
+            _message(out, 'Upload ways') if out.changed else f'Upload what {words.many(len(texts), "rule")} look for'
+        )
         save_rules(rules, message, name, ways=out.ways)
     rs.drop_pending(token)
     return RedirectResponse(f'/rules/ways?set={quote(name)}&saved={len(out.changed)}', status_code=303)

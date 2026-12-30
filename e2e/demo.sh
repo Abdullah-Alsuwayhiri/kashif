@@ -24,7 +24,7 @@ for p in sorted(glob.glob('/in/frame-*.png')):
     frames.append(im.quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
     durations.append(hold * SLOT)
 frames[0].save('/img/demo.gif', save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True)
-for name in ('results-light', 'results-dark', 'detection-step', 'report', 'question', 'report-table'):
+for name in ('map', 'results-light', 'results-dark', 'detection-step', 'report', 'question', 'report-table'):
     im = Image.open(f'/in/{name}.png').convert('RGB')
     im.save(f'/img/{name}.png', optimize=True)
 for f in sorted(os.listdir('/img')):

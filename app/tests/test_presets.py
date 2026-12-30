@@ -54,7 +54,7 @@ def test_fill_all_log_sources_of_one_product(client, data_dir, cat):
         },
     )
     page = client.get('/datasources/bulk').text
-    assert 'id="fill-product"' in page and f'{len(names)} not reviewed' in page
+    assert 'id="fill-product"' in page and f'{len(names)}' in page.split('id="fill-product"')[1].split('</details>')[0]
     base = page.split('name="base" value="')[1].split('"')[0]
     form = {
         'base': base,
@@ -119,7 +119,7 @@ def test_a_long_list_of_changes_is_folded(client, cat):
     base = client.get('/datasources/fold').text.split('name="base" value="')[1].split('"')[0]
     scores = {f'dq_{d}': '3' for d in dsf.DQ_DIMENSIONS}
     r = client.post('/datasources/fold/fill-product', data={'base': base, 'product': SYSMON, **scores})
-    assert r.status_code == 200 and 'values changed</summary>' in r.text
+    assert r.status_code == 200 and 'Changes: ' in r.text
 
 
 def test_bulk_boxes_start_on_what_the_log_sources_have_now():
@@ -145,7 +145,7 @@ def test_bulk_form_is_folded_and_shows_the_present_scores(client, cat):
     client.post('/datasources/new', data={**form, 'quality': '4'})
     page = client.get('/datasources/now').text
     part = page.split('id="fill-product"')[1].split('</details>')[0]
-    assert part.startswith(' >') and 'Change the quality of one product’s log sources at once</summary>' in part
+    assert part.startswith(' >') and 'Change scores by product</summary>' in part
     assert (
         part.count('selected>4 – Very good') == len(dsf.DQ_DIMENSIONS) and 'not scored' not in page.split('<script')[0]
     )

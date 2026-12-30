@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_parts.html" as p %}
+{% block title %}Upload {{ filename }}{% endblock %}
+{% block body %}
+{% set new_n, changed_n, wrong_n = plan.new|length, plan.changed|length, plan.wrong|length %}
+<p class="crumbs"><a href="/datasources">Log sources</a> / {% if new %}{{ set_name }} (new){% else %}<a href="/datasources/{{ set_name }}">{{ set_name }}</a>{% endif %}</p>
+<h1>Upload log sources</h1>
+<div class="formula"><span>File: <b>{{ filename }}</b></span><span>{{ 'New set' if new else 'Set' }}: <b>{{ set_name }}</b></span></div>
+{{ p.figures([{'value': new_n, 'label': 'Added', 'k': 'new_logs'}, {'value': changed_n, 'label': 'Changed', 'k': 'changed_logs'}, {'value': plan.same, 'label': 'Unchanged', 'k': 'same_logs'}]) }}
+<p>{{ 'Not saved yet' if token else 'No changes' }}</p>
+{% if plan.reviewed or plan.partly %}<p id="review-says">{% if plan.reviewed %}Reviewed after saving: <b data-k="now_reviewed">{{ plan.reviewed }}</b>{% endif %}{% if plan.reviewed and plan.partly %} · {% endif %}{% if plan.partly %}Some scores empty, stay not reviewed: <b data-k="partly">{{ plan.partly|length }}</b>{% endif %}</p>{% endif %}
+{% if wrong_n %}{% call p.note(true) %}<p>Rows with errors: <b data-k="wrong_rows">{{ wrong_n }}</b> <a class="ghost" href="/datasources/upload/left-out/{{ left }}.xlsx" id="left-out">Download as Excel</a></p>{% endcall %}
+{% set rows = [] %}{% for r in plan.wrong %}{% set _ = rows.append([r.row, r.cells[0] or '–', r.cells[1] or '–', r.why]) %}{% endfor %}{{ p.table(['Row in the file', 'Log', 'Machine group', 'Problem'], rows, id='wrong') }}{% endif %}
+{% if plan.groups %}<ul id="groups">{% for g in plan.groups %}<li>{{ g }}</li>{% endfor %}</ul>{% endif %}
+{% if plan.notes %}{% call p.note() %}{% if plan.notes|length > 6 %}<details><summary>Notes: {{ plan.notes|length }}</summary>{% endif %}{% for n in plan.notes %}<p>{{ n }}</p>{% endfor %}{% if plan.notes|length > 6 %}</details>{% endif %}{% endcall %}{% endif %}
+{% if plan.changed %}<h2>Changed</h2>
+{% set rows = [] %}{% for r in plan.changed %}{% set what %}{% for w in r.what %}<div>{{ w.what }}: {{ w.old }} → <b>{{ w.new }}</b></div>{% endfor %}{% endset %}{% set _ = rows.append([r.log, r.group, what, r.state]) %}{% endfor %}{{ p.table(['Log', 'Machine group', 'Now → after', 'Review'], rows, id='changed') }}{% endif %}
+{% if plan.new %}<h2>Added</h2>
+{% set rows = [] %}{% for r in plan.new %}{% set _ = rows.append([r.log, r.group, r.products|join(', ') or '–', r.scores|join(' '), r.state]) %}{% endfor %}{{ p.table(['Log', 'Machine group', 'Product', 'Quality', 'Review'], rows, id='new') }}{% endif %}
+{% if plan.missing %}<details class="fold" id="missing"><summary>Not in the file, unchanged: {{ plan.missing|length }}</summary><ul>{% for x in plan.missing %}<li>{{ x }}</li>{% endfor %}</ul></details>{% endif %}
+<div class="wizard-nav upload-foot"><a class="ghost" href="/datasources/upload{{ '' if new else '?into=' ~ set_name }}">Choose another file</a>
+{% if token %}<form method="post" action="/datasources/upload/{{ token }}"><button class="go" type="submit" id="excel-save">{% if wrong_n %}Save without {{ wrong_n }} row{{ wrong_n|s }}{% else %}Save{% endif %}</button></form>{% else %}<a class="go" href="/datasources{{ '' if new else '/' ~ set_name }}">Open {{ 'log sources' if new else set_name }}</a>{% endif %}</div>
+{% endblock %}

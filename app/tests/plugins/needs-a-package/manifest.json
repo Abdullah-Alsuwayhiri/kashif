@@ -1,0 +1,23 @@
+{
+  "id": "needs-a-package",
+  "name": "Needs a package",
+  "version": "1.0.0",
+  "author": "Nobody",
+  "licence": "none",
+  "about": "Imports a package that is installed for Kashif.",
+  "needs": {
+    "interface": "1.0",
+    "data": "1.0",
+    "experimental": true
+  },
+  "kind": "report",
+  "reads": [
+    "rules"
+  ],
+  "proposes": [],
+  "takes": [],
+  "params": [],
+  "limits": {
+    "seconds": 10
+  }
+}

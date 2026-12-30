@@ -12,9 +12,10 @@ from ruamel.yaml import YAML
 from kashif.engine import runs as runsmod
 from kashif.engine.attack import attack
 from kashif.services import assessment as asm
-from kashif.services.matrix import _rgb, cell_colours, contrast, level
+from kashif.services.matrix import level
 from kashif.web import common
 from tests.conftest import CORE, FIXTURES
+from tests.test_look import contrast, matrix_colours
 
 GOLD = os.path.join(FIXTURES, 'golden', 'assessment')
 
@@ -116,10 +117,10 @@ def test_result_page(client, data_dir, sync_runs, monkeypatch):
     t = html.unescape(client.get(f'/runs/{rid}').text)
     assert t.count('class="matrix-svg') == 3
     for title in ('Threat profile', 'Visibility', 'Detection'):
-        assert f'<text class="tx" x="10" y="26" font-size="16" font-weight="600" fill="#141C24">{title}</text>' in t
-    assert 'Spearphishing Attachment' in t and 'Make report from this run' in t
+        assert f'<text class="tx" x="10" y="26" font-size="16" font-weight="600">{title}</text>' in t
+    assert 'Spearphishing Attachment' in t and 'Create report' in t
     assert t.count('#layerURL=') >= 3  # one per matrix (Full edition)
-    assert 'Commands executed' in t
+    assert 'Commands (' in t
 
 
 def test_attack_groups_and_all_modes(client, data_dir, sync_runs):
@@ -149,11 +150,12 @@ def test_form_validation(client, data_dir):
 
 
 def test_matrix_cells_readable():
+    colours = matrix_colours()
     for kind, top in (('t', 4), ('t', 9), ('v', 4), ('d', 5)):
         for v in range(-1, top + 1):
             lv = level(kind, v, top)
-            fill, text = cell_colours(kind, lv)
-            assert contrast(_rgb(fill), _rgb(text)) >= 4.5, (kind, v, fill, text)
+            fill, text = colours[kind, str(lv)]
+            assert contrast(fill, text) >= 4.5, (kind, v, fill, text)
     assert [level('v', v, 4) for v in range(5)] == [0, 1, 2, 3, 5]
     assert [level('d', v, 5) for v in range(-1, 6)] == ['n', 0, 1, 2, 3, 4, 5]
     assert [level('t', v, 4) for v in range(1, 5)] == [2, 3, 4, 5]

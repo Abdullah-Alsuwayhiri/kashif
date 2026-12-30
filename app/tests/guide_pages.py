@@ -25,23 +25,23 @@ SHOTS = {
     'logs': (
         """() => { const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); };
         set(document.querySelector('#dsform [name=name]'), 'head-office');
-        document.querySelectorAll('.suggest [data-suggest-name]').forEach((b, i) => { if (i < 2) b.click(); });
+        document.querySelectorAll('[data-suggest-name]').forEach((b, i) => { if (i < 1) b.click(); });
         ['WinEventLog:Security', 'WinEventLog:Sysmon'].forEach(n => document.querySelector(`[name=preset][value="${n}"]`).click());
         set(document.getElementById('q'), 'exec');
         if (document.activeElement) document.activeElement.blur(); }""",
         [['#systems'], ['#presets'], ['#starting']],
     ),
-    'rules': ('', [['.set-line'], ['#rules-upload'], ['#next-go']]),
+    'rules': ('', [['#rule-sets'], ['#rules-upload'], ['#next-go']]),
     'yesno': ('', [['.rv-one .rv-mine'], ['.rv-one .rv-way1'], ['.rv-one .rv-yn']]),
     'questions': (
         "() => document.querySelector('.rv-way [name^=catch]').click()",
-        [['.rv-head'], ['#rv-q'], ['.rv-way .rv-pick'], ['.rv-way .rv-more summary']],
+        [['#rv-rule'], ['#rv-q'], ['.rv-way .rv-q'], ['.rv-way .rv-more summary']],
     ),
     'detection': (
         '',
         [
-            ['[data-score-help=detection]', '#det-table select.det'],
-            ['#det-table .ways-d', '#det-table .ways-change'],
+            ['.dt.now h3 [data-score-help=detection]', '.dt.now .scale'],
+            ['.dt.now .dt-ways'],
             ['#save-detection'],
         ],
     ),
@@ -99,7 +99,7 @@ def make(c) -> dict[str, str]:
 
 def _rules_of(css: str, page: str) -> str:
     """The rules of the stylesheet that can touch this page: all their classes and ids are in it."""
-    words = {w for v in re.findall(r'(?:class|id)="([^"]*)"', page) for w in v.split()}
+    words = {'k'} | {w for v in re.findall(r'(?:class|id)="([^"]*)"', page) for w in v.split()}
     out = []
     for head, body in re.findall(r'([^{}]+)\{([^{}]*)\}', re.sub(r'/\*.*?\*/', '', css, flags=re.S)):
         if any(set(re.findall(r'[.#]([A-Za-z][\w-]*)', s)) <= words for s in head.split(',')):
@@ -129,7 +129,10 @@ if __name__ == '__main__':
 
     from kashif.services.guide import FOLDER
 
-    with httpx.Client(base_url=sys.argv[1], timeout=120) as http, open(f'{FOLDER}/../style.css', encoding='utf-8') as f:
+    with (
+        httpx.Client(base_url=sys.argv[1], timeout=120) as http,
+        open(f'{FOLDER}/../kashif.css', encoding='utf-8') as f,
+    ):
         style, urls = f.read(), make(http)
         out = {
             n: {'url': u, 'page': fingerprint(http.get(u).text, style), 'before': SHOTS[n][0], 'points': SHOTS[n][1]}

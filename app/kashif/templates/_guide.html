@@ -1,50 +1,12 @@
-{% import "_icons.html" as i %}
-{% import "_tour.html" as tour %}
-{# Building blocks: page head with "what this step does", wizard bar, choice cards. #}
-{% macro head(title, does, crumbs=None, help='', asked=False) %}
+{# The head of a page with one line on what it does, and the file picker. #}
+{% macro head(title, does, crumbs=None) %}
 <div class="page-head">
-  {% if crumbs %}<p class="crumbs">{% for label, url in crumbs %}<a href="{{ url }}">{{ label }}</a> / {% endfor %}</p>{% endif %}
-  <h1>{{ title }}{% if help %} {{ tour.button(help, asked) }}{% endif %}</h1>
-  <p class="does" data-does>{{ does }}</p>
+  {% if crumbs %}<p class="crumbs">{% for label, url in crumbs %}<a href="{{ url }}">{{ label }}</a> / {% endfor %}{{ title }}</p>{% endif %}
+  <h1>{{ title }}</h1>
+  {% if does %}<p class="does" data-does>{{ does }}</p>{% endif %}
 </div>
-{% if help %}{{ tour.window(help, asked) }}{% endif %}
-{% endmacro %}
-
-{% macro bar(steps, now, done, base='') %}
-<ol class="wizard-bar" aria-label="Progress">
-{% for key, label in steps %}{% set st = 'now' if key == now else ('done' if done.get(key) else '') %}
-  <li class="{{ st }}" {% if key == now %}aria-current="step"{% endif %}>
-    {% if base and (done.get(key) or key == now) and key != now %}<a href="{{ base }}/{{ key }}">{% endif %}
-    <span class="wn">{{ '✓' if st == 'done' else loop.index }}</span>{{ label }}
-    {% if base and (done.get(key) or key == now) and key != now %}</a>{% endif %}
-  </li>
-{% endfor %}
-</ol>
-{% endmacro %}
-
-{% macro choice(url, icon, title, line, when='', need='', get='', state='', primary=False, id='', go='Start') %}
-<a class="choice{{ ' primary' if primary }}" href="{{ url }}" {% if id %}id="{{ id }}"{% endif %}>
-  {% if icon in ('threat', 'coverage', 'logs', 'rules') %}<span class="c-icon" aria-hidden="true">{{ i.icon(icon) }}</span>{% endif %}
-  <span class="c-title">{{ title }}</span>
-  <p class="c-line">{{ line }}</p>
-  {% if when or need or get %}<dl>
-    {% if when %}<dt>When</dt><dd>{{ when }}</dd>{% endif %}
-    {% if need %}<dt>You need</dt><dd>{{ need }}</dd>{% endif %}
-    {% if get %}<dt>You get</dt><dd>{{ get }}</dd>{% endif %}
-  </dl>{% endif %}
-  {% if state %}<span class="c-state">{{ state }}</span>{% endif %}
-  {% if go %}<span class="c-go">{{ go }}</span>{% endif %}
-</a>
-{% endmacro %}
-
-{# The same actions on every list, in the same order: Open · Rename · Duplicate · Delete #}
-{% macro actions(kind, name, open_url, rename=True, duplicate=True) %}
-<span class="item-actions"><a class="btn small" href="{{ open_url }}">Open</a>
-  {% if rename %}<a href="/items/{{ kind }}/{{ name }}/rename">Rename</a>{% endif %}
-  {% if duplicate %}<form class="inline" method="post" action="/items/{{ kind }}/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>{% endif %}
-  <a class="danger-link" href="/items/{{ kind }}/{{ name }}/delete">Delete</a></span>
 {% endmacro %}
 
 {# a file picker with the app's own words: the browser's own button can be in another language. The native control lies over the
    whole box, invisible, so click, keyboard and drag and drop are the browser's own. Without a script it is shown as it is. #}
-{% macro file(accept, multiple=False, required=True, label='', name='file', mb=5) %}<span class="filepick" data-filepick data-mb="{{ mb }}"><input type="file" name="{{ name }}" accept="{{ accept }}"{% if multiple %} multiple{% endif %}{% if required %} required{% endif %}{% if label %} aria-label="{{ label }}"{% endif %}><span class="btn secondary small fp-btn" aria-hidden="true">Choose {{ 'files' if multiple else 'a file' }}</span><span class="fp-name" data-fp-name data-none="{{ 'No files chosen. You can also drop them here.' if multiple else 'No file chosen. You can also drop it here.' }}" aria-live="polite">{{ 'No files chosen. You can also drop them here.' if multiple else 'No file chosen. You can also drop it here.' }}</span></span>{% endmacro %}
+{% macro file(accept, multiple=False, required=True, label='', name='file', mb=5) %}<span class="filepick" data-filepick data-mb="{{ mb }}"><input type="file" name="{{ name }}" accept="{{ accept }}"{% if multiple %} multiple{% endif %}{% if required %} required{% endif %}{% if label %} aria-label="{{ label }}"{% endif %}><span class="btn secondary small fp-btn" aria-hidden="true">Choose {{ 'files' if multiple else 'file' }}</span><span class="fp-name" data-fp-name data-none="{{ 'No files chosen' if multiple else 'No file chosen' }}" aria-live="polite">{{ 'No files chosen' if multiple else 'No file chosen' }}</span></span>{% endmacro %}

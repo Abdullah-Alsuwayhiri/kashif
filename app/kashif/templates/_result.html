@@ -1,0 +1,50 @@
+{# The pieces of a result: on step 4 and on the page of its calculation. Colours and words come from _parts.html. #}
+{% import "_parts.html" as p %}{% import "_macros.html" as m %}
+{% macro level(s, name) %}{% if s is none %}{{ words.NO_LOG }}{% else %}{{ s }} {{ name }}{% endif %}{% endmacro %}
+{# the strip on a cell: one piece per machine group, left to right. Grey = the technique cannot happen there #}
+{% macro strip(c, groups) %}{% set at = dict(c.row.visibility) %}{% for g in groups %}{{ 'v' ~ (at[g] or 0) if g in at else 'vn' }}{{ ' ' if not loop.last }}{% endfor %}{% endmacro %}
+{% macro says(c, group) %}{{ c.id }} {{ c.name }}. {% if group %}{{ group }}: {% if c.number is none %}{{ words.NO_LOG }}{% else %}visibility {{ c.number }} {{ levels.visibility[c.number] }}{% endif %}, {% if c.score >= 0 %}score {{ c.score }} {{ levels.detection[c.score] }}{% else %}no score{% endif %}.{% else %}{{ c.row.says }}{% endif %}{% endmacro %}
+{% macro map(field, group='', groups=(), compare=False) %}{% call(c) p.threat_field(field) %}{{ p.cell(c.id, c.name, c.ground, c.score, strip(c, groups).split(' ') if compare and c.row.visibility|map(attribute=1)|unique|list|length > 1 else (), c.best if c.best is not none else '–', says(c, group)) }}{% endcall %}{% endmacro %}
+
+{# the one table of a result: a line for each technique, and under it the rest (static/result.js opens it; without a script all are open).
+   cells = {id: threatmap.Cell}; published = {id: number of published rules} #}
+{% macro table(techniques, cells, groups, reviewed, one_group, only=none, published={}) %}{% set many = groups|length > 1 %}
+<div class="tw"><table class="results" id="tech-table"><thead><tr><th scope="col">Technique</th>{% for g in groups if many %}<th scope="col">{{ g }}</th>{% else %}<th scope="col">Visibility</th>{% endfor %}<th scope="col">Rule</th><th scope="col">{{ words.WAYS.label }} {{ p.q(words.WAYS.label, words.WAYS.means) }}</th></tr></thead><tbody>
+{% for x in techniques if only is none or x.id in only %}{% set c = cells.get(x.id) %}{% set at = dict(c.row.visibility) if c else {} %}
+<tr id="{{ x.id }}" class="line"><td data-head="Technique"><div><button type="button" class="opens js-only" aria-expanded="false" aria-controls="m-{{ x.id }}" aria-label="Details of {{ x.id }}"></button>{{ p.technique(x.id, x.name) }}</div></td>
+{% if not c %}<td{% if many %} colspan="{{ groups|length }}"{% endif %} data-head="Visibility"><div class="mid">Not counted, {{ x.platforms|join(', ') }}: no such machine group</div></td>
+{% elif many %}{% for g in groups %}<td data-head="{{ g }}"><div>{% if g in at %}{{ p.visibility(at[g]) }}{% else %}<span class="mid">Not applicable</span>{% endif %}</div></td>{% endfor %}
+{% else %}<td data-head="Visibility"><div>{{ p.visibility(x.visibility) }}</div></td>{% endif %}
+<td data-head="Rule"><div>{% for name, where in (c.row.named_by if c else []) %}<div>{{ name }}{% if where %} <small>({{ where }})</small>{% endif %}</div>{% else %}{{ x.basis|join('; ') or 'By hand' if x.detection > 0 else '–' }}{% endfor %}</div></td>
+<td data-head="{{ words.WAYS.label }}"><div>{% if x.ways and x.ways.applicable %}{{ p.part(x.ways.covered, x.ways.applicable, 'ways', x.id) }}{% elif x.ways %}none counted{% elif x.no_ways %}none listed{% else %}{{ words.NOT_ANSWERED.label|lower }}{% endif %}</div></td></tr>
+<tr class="rest" id="m-{{ x.id }}"><td colspan="{{ (groups|length if many else 1) + 3 }}"><dl class="more-of">
+  <dt>{{ 'Tactics' if (x.tactics or [])|length > 1 else 'Tactic' }}</dt><dd>{{ (x.tactics or [x.tactic])|join(', ') }}{% if not one_group %} · used by {{ x.groups|many('group') }}{% endif %}</dd>
+  <dt>{{ 'All machines together' if many else 'Visibility' }}</dt><dd><span data-k="visibility" data-t="{{ x.id }}">{{ x.visibility }}</span> {{ levels.visibility[x.visibility] }}{{ m.per_group(x.visibility_groups, 'small', 'visibility_groups', x.id) }}{% if x.override %}<small class="manual-note">by hand (automatic: {{ x.auto if x.auto is not none else 'none' }}): {{ x.override_reason }}</small>{% endif %}</dd>
+  <dt>Score</dt><dd>{% if x.detection >= 0 %}{{ p.pips(x.detection) }}<span data-k="detection" data-t="{{ x.id }}">{{ x.detection }}</span> {{ levels.detection[x.detection] }}{% else %}{{ words.NO_SCORE }}{% endif %}{{ m.det_detail(x, 'small') }}{% if x.det_comment %}<small>{{ x.det_comment }}</small>{% endif %}</dd>
+  {% if x.basis %}<dt>Based on</dt><dd>{{ x.basis|join('; ') }}</dd>{% endif %}
+  <dt>{{ words.WAYS.label }}</dt><dd>{% if x.ways and x.ways.list is defined %}<ul class="plain">{% for w in x.ways.list %}<li>{{ w.way|hyphens }} <small>{% if w.choice == 'rule' %}{{ w.rules|join(', ') }}{% if w.state|default('') == 'part' %} ({{ only_on(w.at) }}){% elif w.state|default('') == 'logged' %} (records only: not covered){% elif w.state|default('') == 'elsewhere' %} ({{ only_on(w.at) }}: not covered){% endif %}{% elif w.choice == 'na' %}Not applicable{% elif w.choice == 'other' %}Duplicate{% if w.repeats %} of {{ w.repeats }}{% endif %}{% else %}No rule{% endif %}</small></li>{% else %}<li>None listed</li>{% endfor %}</ul>{% else %}{{ m.ways(x.ways, 'none' if x.no_ways else reviewed, 'small') or words.NOT_ANSWERED.label }}{% endif %}</dd>
+  <dt>Missing logs</dt><dd data-k="logs_missing" data-t="{{ x.id }}">{{ x.missing|join(', ') or '–' }}</dd>
+  {% if published.get(x.id) %}<dt>Published rules</dt><dd><a href="/sigma?t={{ x.id }}">{{ published[x.id] }}</a></dd>{% endif %}</dl></td></tr>{% endfor %}
+</tbody></table></div>{% endmacro %}
+
+{# every technique in a table, with everything that is known about it #}
+{% macro techniques(techniques, one_group, reviewed, only=none) %}{% set lines, ids = [], [] %}
+{% for x in techniques if only is none or x.id in only %}{% set _ = ids.append(x.id) %}
+{% set what %}{{ p.technique(x.id, x.name, (x.tactics or [x.tactic])|join(', ')) }}{% if not one_group %}<small>used by {{ x.groups }} group{{ 's' if x.groups != 1 }}</small>{% endif %}{% endset %}
+{% set seen %}<span class="chip v{{ x.visibility }}" title="{% if vis_scale is defined %}{{ vis_scale[x.visibility].text }}&#10;{% endif %}{{ NO_QUALITY }}"><span data-k="visibility" data-t="{{ x.id }}">{{ x.visibility }}</span> {{ levels.visibility[x.visibility] }}</span>{{ m.per_group(x.visibility_groups, 'small', 'visibility_groups', x.id) }}{% if x.no_machines %}<small>not counted, {{ x.platforms|join(', ') }}: no such machine group</small>{% endif %}
+  {% if x.override %}<small class="manual-note">by hand (automatic: {{ x.auto if x.auto is not none else 'none' }}): {{ x.override_reason }}</small>{% endif %}{% endset %}
+{% set rules %}<span class="num"{% if det_scale is defined %} title="{{ det_scale[x.detection].text }}"{% endif %}>{{ p.pips(x.detection) }}{% if x.detection >= 0 %}<span data-k="detection" data-t="{{ x.id }}">{{ x.detection }}</span> {{ levels.detection[x.detection] }}{% else %}{{ words.NO_SCORE }}{% endif %}</span>{{ m.det_detail(x, 'small') }}{% endset %}
+{% set based %}{{ x.basis|join('; ') or 'No rule' }}{% if x.det_comment %}<small>{{ x.det_comment }}</small>{% endif %}{{ m.ways_badge(x.ways, tid=x.id) }}{{ m.ways(x.ways, 'none' if x.no_ways else reviewed, 'small', unchecked='not reviewed') }}{% endset %}
+{% set need %}<span data-k="logs_missing" data-t="{{ x.id }}">{{ x.missing|join(', ') or '–' }}</span>{% endset %}
+{% set _ = lines.append([what, seen, rules, based, need]) %}{% endfor %}
+{{ p.table(['Technique', 'Visibility', 'Score', 'Rule and ways', 'Missing logs'], lines, id='tech-table', ids=ids) }}{% endmacro %}
+
+{# DeTT&CT's three matrices, on white in both themes, as in the report #}
+{% macro matrices(svgs, open=False) %}<details class="tech" id="matrices"{% if open %} open{% endif %}><summary>Matrices (DeTT&amp;CT): threat, visibility, detection</summary>
+{% for key in ('threat', 'visibility', 'detection') %}<section class="matrix-sec" id="m-{{ key }}"><div class="k paper" data-theme="light">{{ svgs[key]|safe }}</div></section>{% endfor %}</details>{% endmacro %}
+{% macro facts(res, of='') %}{% set said = pct_result(res) %}{% set t = res.totals %}{% set w = res.ways %}
+{% set a = {'value': said.visibility, 'k': 'avg_visibility', 'label': 'Average visibility', 'counted': 'of the maximum score, 4' ~ of} %}
+{% set b = {'value': said.detection, 'k': 'avg_detection', 'label': 'Average score', 'counted': 'of the maximum score, 5; no score counts as 0' ~ of} %}
+{% if w and w.reviewed %}{% set all_ = w.of if w.of is defined else t.techniques %}{% set c = {'value': w.covered ~ ' of ' ~ w.applicable, 'k': 'ways_all', 'label': words.WAYS.label, 'counted': (words.SOME.label ~ ': ' ~ w.some ~ ' more. ' if w.some) ~ 'Reviewed: ' ~ w.reviewed ~ ' of ' ~ all_ ~ ' techniques' ~ of} %}
+{% else %}{% set c = {'value': t.techniques, 'k': 'techniques', 'label': 'Techniques', 'counted': 'Ways: not reviewed'} %}{% endif %}
+{{ p.facts([a, b, c]) }}{% endmacro %}

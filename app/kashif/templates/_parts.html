@@ -1,0 +1,95 @@
+{# The parts every page is made of. Their look is in static/kashif.css, the words for states in services/words.py.
+   A page writes no box of its own: what is missing here is added here. A plugin's answer is drawn with the same cells later. #}
+
+{# ---- frame #}
+{% macro top(place='') %}<header class="k-top"><div class="k-in"><a class="mark" href="/" aria-label="Kashif, the map"><i></i>Kashif</a>
+  <nav class="k-nav" aria-label="Main">{% for url, name in [('/', 'Map'), ('/datasources', 'Log sources'), ('/rules', 'Rules'), ('/threats', 'Threats'), ('/assessments', 'Assessments'), ('/reports', 'Reports'), ('/more', 'More')] %}
+    <a href="{{ url }}"{% if place == url %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}</nav>
+  <div class="k-right">{{ caller() if caller }}</div></div></header>{% endmacro %}
+
+{# ---- lines and boxes #}
+{# what a page is about: Logs: three · Rules: lab-rules · 30 Dec 2026 #}
+{% macro _line(logs, rules, threat, when) %}{% if threat %}<span>Threat: <b>{{ threat }}</b></span>{% endif %}{% if logs %}<span>Logs: <b>{{ logs }}</b></span>{% endif %}{% if rules %}<span>Rules: <b>{{ rules }}</b></span>{% endif %}{% if when %}<span>{{ when }}</span>{% endif %}{% endmacro %}
+{% macro formula(logs, rules='', threat='', when='') %}<div class="formula">{{ _line(logs, rules, threat, when) }}{{ caller() if caller }}</div>{% endmacro %}
+{# the same line with "Change": the form of the caller opens on a line of its own below #}
+{% macro change(logs, rules='', threat='', open=False, id='', when='') %}<details class="change"{% if open %} open{% endif %}{% if id %} id="{{ id }}"{% endif %}><summary><span class="formula">{{ _line(logs, rules, threat, '') }}<u>Change</u>{% if when %}<span>{{ when }}</span>{% endif %}</span></summary>{{ caller() }}</details>{% endmacro %}
+{% macro band(old=False, id='') %}<div class="band{{ ' old' if old }}" role="status"{% if id %} id="{{ id }}"{% endif %}>{{ caller() }}</div>{% endmacro %}
+{# the one warning about old numbers: what changed, and the button that calculates them again #}
+{% macro old_numbers(says, id='old-numbers') %}{% set button = caller() %}{% call band(True, id) %}<span><b>{{ words.OLD_NUMBERS.label }}:</b> {{ says }}</span>{{ button }}{% endcall %}{% endmacro %}
+{% macro undo(action, fields) %}<form method="post" action="{{ action }}">{% for k, v in fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button class="ghost" type="submit">Undo</button></form>{% endmacro %}
+{% macro note(warning=False) %}<div class="note{{ ' warning' if warning }}"><b><span aria-hidden="true">{{ '!' if warning else 'i' }}</span><span class="unseen">{{ 'Warning' if warning else 'Note' }}</span></b><div>{{ caller() }}</div></div>{% endmacro %}
+{% macro empty() %}<div class="empty">{{ caller() }}</div>{% endmacro %}
+{% macro explain(title) %}<details class="explain"><summary class="ghost">? Explain this page</summary><div class="panel"><h2>{{ title }}</h2>{{ caller() }}</div></details>{% endmacro %}
+{# a small "?" beside a word: a click opens one line #}
+{% macro q(word, text) %}<details class="q"><summary class="tip" aria-label="What is “{{ word }}”?">?</summary><span class="q-says"><b>{{ word }}</b> {{ text }}</span></details>{% endmacro %}
+
+{# ---- numbers: every number of a page has a name (k), and says what it belongs to (t) #}
+{% macro n(value, k, t='') %}<span class="num" data-k="{{ k }}"{% if t %} data-t="{{ t }}"{% endif %}>{{ value }}</span>{% endmacro %}
+{% macro num(value) %}<span class="num">{{ value }}</span>{% endmacro %}
+{# figures in a row: the number, and one to three words under it. items = {value, label, k, url}; of = the number they are part of #}
+{# "5 of 14" for a reader, 5/14 on the screen #}
+{% macro part(a, b, k='', t='') %}<span class="num"><span class="unseen"{% if k %} data-k="{{ k }}"{% endif %}{% if t %} data-t="{{ t }}"{% endif %}>{{ a }} of {{ b }}</span><span aria-hidden="true">{{ a }}/{{ b }}</span></span>{% endmacro %}
+{% macro _fig(f) %}{% if f.of is defined %}<dd>{{ part(f.value, f.of, f.k) }}</dd>{% else %}<dd{% if f.k %} data-k="{{ f.k }}"{% endif %}>{{ f.value }}</dd>{% endif %}{% endmacro %}
+{% macro figures(items, of=none, unit='techniques', id='', after=()) %}<dl class="figs"{% if id %} id="{{ id }}"{% endif %}>{% for f in items %}<div><dt>{% if f.url %}<a href="{{ f.url }}">{{ f.label }}</a>{% else %}{{ f.label }}{% endif %}</dt>{{ _fig(f) }}</div>{% endfor %}{% if of is not none %}<div class="of"><dt>{{ unit }}</dt><dd>of <span data-k="{{ unit }}">{{ of }}</span></dd></div>{% endif %}{% for f in after %}<div><dt>{{ f.label }}</dt>{{ _fig(f) }}</div>{% endfor %}</dl>{% endmacro %}
+{% macro facts(items) %}<div class="facts{% if items|length > 3 %} four{% endif %}">{% for f in items[:4] %}<div><b{% if f.k %} data-k="{{ f.k }}"{% endif %}>{{ f.value }}</b><span>{{ f.label }}</span><small>{{ f.counted }}</small></div>{% endfor %}</div>{% endmacro %}
+
+{# ---- cells. Each takes one value, or a list of [machine group, value] where the groups differ #}
+{% macro _each(v, cell) %}{% if v is sequence and v is not string and v is not mapping %}<dl class="per">{% for g, x in v %}<dt>{{ g }}</dt><dd>{{ cell(x) }}</dd>{% endfor %}</dl>{% else %}{{ cell(v) }}{% endif %}{% endmacro %}
+{% macro _visibility(s) %}{% if s is none %}<span class="chip v0">{{ words.NO_LOG }}</span>{% else %}<span class="chip v{{ s }}">{{ s }} {{ levels.visibility[s] }}</span>{% endif %}{% endmacro %}
+{% macro visibility(v) %}{{ _each(v, _visibility) }}{% endmacro %}
+{% macro pips(s) %}<span class="pips f{{ s if s is not none and s >= 0 else 'n' }}" aria-hidden="true">{% for i in range(1, 6) %}<i{% if s is not none and i <= s %} class="on"{% endif %}></i>{% endfor %}</span>{% endmacro %}
+{% macro _score(s, none_text) %}{% if s is none or s < 0 %}{{ pips(none) }}<span>{{ none_text }}</span>{% else %}<span class="num">{{ pips(s) }}{{ s }} {{ levels.detection[s] }}</span>{% endif %}{% endmacro %}
+{% macro _detection(s) %}{{ _score(s, words.NO_SCORE) }}{% endmacro %}
+{% macro detection(v) %}{{ _each(v, _detection) }}{% endmacro %}
+{% macro _rule_score(r) %}{% if r is none %}<span class="mid">no rule</span>{% else %}{{ _score(r.score, words.NO_SCORE) }}{% if r.rules %}<small>{% for tool, name in r.rules %}{{ tool ~ ': ' if tool }}{{ name }}{{ ', ' if not loop.last }}{% endfor %}</small>{% endif %}{% endif %}{% endmacro %}
+{% macro _only_score(r) %}{% if r is none %}<span class="mid">no rule</span>{% else %}{{ _score(r.score, words.NO_SCORE) }}{% endif %}{% endmacro %}
+{# the score alone, where the names of the rules stand beside it #}
+{% macro only_score(v) %}{{ _each(v, _only_score) }}{% endmacro %}
+{% macro rule_score(v) %}{{ _each(v, _rule_score) }}{% endmacro %}
+{% macro way_boxes(w) %}<span class="ways" aria-hidden="true">{% for i in range(w.covered) %}<i class="wbox y"></i>{% endfor %}{% for i in range(w.open or 0) %}<i class="wbox q"></i>{% endfor %}{% for i in range(w.all - w.covered - (w.open or 0)) %}<i class="wbox"></i>{% endfor %}</span>{% endmacro %}
+{% macro _ways(w) %}{{ way_boxes(w) }}<span>{% if w.answered %}{{ part(w.covered, w.all) }}{% else %}{{ words.NOT_ANSWERED.label|lower }}{% endif %}</span>{% endmacro %}
+{% macro ways(v) %}{{ _each(v, _ways) }}{% endmacro %}
+{% macro _quality(q) %}<span class="quality">{% for name, s in q %}<b{% if s is none %} class="no" title="{{ name }}: {{ words.NOT_REVIEWED.label|lower }}">?{% else %} title="{{ name }}: {{ s }}">{{ s }}{% endif %}</b>{% endfor %}</span>{% if q|map(attribute=1)|select('none')|list %}<small>{{ words.NOT_REVIEWED.label|lower }}</small>{% endif %}{% endmacro %}
+{% macro quality(v) %}{% if v and v[0][1] is sequence %}{{ _each(v, _quality) }}{% else %}{{ _quality(v) }}{% endif %}{% endmacro %}
+{% macro _attack_groups(c) %}{% if c %}<span class="chip g{{ 3 if c >= 3 else c }}">{{ c }}</span>{% else %}<span class="mid">0</span>{% endif %}{% endmacro %}
+{% macro attack_groups(v) %}{{ _each(v, _attack_groups) }}{% endmacro %}
+{% macro _published(c) %}<span class="num">{{ c }}</span> published rule{{ 's' if c != 1 }}{% endmacro %}
+{% macro published(v) %}{{ _each(v, _published) }}{% endmacro %}
+{% macro _count(c) %}<span class="num">{{ c }}</span>{% endmacro %}
+{% macro count(v) %}{{ _each(v, _count) }}{% endmacro %}
+{% macro technique(id, name, small='', url='') %}{% if url %}<a href="{{ url }}">{% endif %}<span class="id">{{ id }}</span> <b>{{ name }}</b>{% if url %}</a>{% endif %}{% if small %}<small>{{ small }}</small>{% endif %}{% endmacro %}
+{# a product: its plain name, and small beside it the name in the file where that is another one #}
+{% macro product(stored) %}{{ stored|product }}{% if stored|product|lower != stored|lower %} <span class="id mid">{{ stored }}</span>{% endif %}{% endmacro %}
+{% macro link(url, name) %}<a href="{{ url }}">{{ name }}</a>{% endmacro %}
+{% macro tag(text, level='information') %}<span class="tag {{ level }}"><span aria-hidden="true">{{ {'information': 'i', 'fine': '✓', 'warning': '!', 'bad': '×'}[level] }}</span> {{ text }}</span>{% endmacro %}
+
+{# ---- table: heads = the column heads; rows = lists of cells that are already drawn. stack: one block per row on a phone #}
+{% macro table(heads, rows, stack=True, id='', ids=()) %}{% set right = number_columns(rows) %}<div class="tw"><table{% if stack %} class="stack"{% endif %}{% if id %} id="{{ id }}"{% endif %}><thead><tr>{% for h in heads %}<th{% if loop.index0 in right %} class="r"{% endif %} scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>{% for r in rows %}<tr{% if ids %} id="{{ ids[loop.index0] }}"{% endif %}>{% for c in r %}<td{% if loop.index0 in right %} class="r"{% endif %} data-head="{{ heads[loop.index0]|striptags }}"><div>{{ c }}</div></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endmacro %}
+
+{# what can be done with one item of a list: behind three dots, "Delete" last. Deleting asks on a page of its own #}
+{% macro row_menu(kind, name, rename=True, duplicate=True, more=()) %}<details class="row-menu"><summary aria-label="More for {{ name }}">⋯</summary><div>{% for url, text in more %}<a href="{{ url }}">{{ text }}</a>{% endfor %}{{ caller() if caller }}{% if rename %}<a href="/items/{{ kind }}/{{ name }}/rename">Rename</a>{% endif %}{% if duplicate %}<form method="post" action="/items/{{ kind }}/{{ name }}/duplicate"><button type="submit">Duplicate</button></form>{% endif %}<a class="danger-link" href="/items/{{ kind }}/{{ name }}/delete">Delete</a></div></details>{% endmacro %}
+
+{# ---- choices #}
+{% macro switch(name, items) %}<span class="switch" role="group" aria-label="{{ name }}">{% for url, text, on in items %}<a href="{{ url }}"{% if on %} aria-current="true"{% endif %}>{{ text }}</a>{% endfor %}</span>{% endmacro %}
+{% macro tabs(name, items) %}<nav class="tabs" aria-label="{{ name }}">{% for url, text, on in items %}<a href="{{ url }}"{% if on %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}</nav>{% endmacro %}
+{% macro next(items, most=3) %}<ul class="next">{% for x in items[:most] %}<li><div>{{ x.fact }}</div>{% if x.url %}<a class="ghost do" href="{{ x.url }}" aria-label="{{ x.action }}: {{ x.fact }}">{{ x.action }}</a>{% endif %}</li>{% endfor %}</ul>{% endmacro %}
+{% macro scale(field, chosen, required=False, label='Score') %}<fieldset class="scale"><legend class="unseen">{{ label }}</legend>{% for s in range(-1, 6) %}<label data-name="{{ levels.detection[s] }}"><input type="radio" name="{{ field }}" value="{{ s }}"{% if s == chosen %} checked{% endif %}{% if required and loop.first %} required{% endif %}><b>{{ s if s >= 0 else '−' }}</b>{{ levels.detection[s] }}{% if s == 0 %}<small>{{ words.RECORDS.label|lower }}</small>{% endif %}{{ pips(s) }}</label>{% endfor %}</fieldset>{% endmacro %}
+
+{# ---- the map. look = the class of a square: its ground, and the foot when a rule names the technique #}
+{% macro look(ground, rule='') %}{{ ground }}{{ ' ft ' ~ rule if rule }}{% endmacro %}
+{% macro _entry(looks, text) %}<span>{% for c in looks %}<i class="{{ c }}"></i>{% endfor %}{{ text }}</span>{% endmacro %}
+{% macro legend(feet=True) %}<div class="legend">{{ _entry(['v0'], words.DARK.label) }}{{ _entry(['vp'], words.SOME.label) }}{{ _entry(['v1', 'v2'], '1–2 ' ~ words.LITTLE.label) }}{{ _entry(['v3', 'v4'], '3–4 ' ~ words.WELL.label) }}
+  {% if feet %}{{ _entry(['v2 ft watch'], words.WATCH.label) }}{{ _entry(['v2 ft records'], words.RECORDS.label) }}{{ _entry(['v2 ft unsaved'], words.UNSAVED.label) }}{{ _entry(['v0 ft cannot'], words.CANNOT.label) }}{% endif %}</div>{% endmacro %}
+{# the map: field = [{tactic, count, cells}] of services/lightmap.py. url: a square leads to its line in the table. all = one word for every square. #}
+{% macro field(field, past=False, url='', all='', id='map') %}<div class="field{{ ' past' if past }}" id="{{ id }}">{% for col in field %}<div><h3 id="{{ id }}-t{{ loop.index }}">{{ col.tactic }}{% if col.count and not past %} <span>{{ col.count }}</span>{% endif %}</h3><div class="sq" role="group" aria-labelledby="{{ id }}-t{{ loop.index }}">
+{% for c in col.cells %}{% if all %}<b class="{{ 'v0' if all == words.DARK.label else 'vn' }}" role="img" data-t="{{ c.id }}" data-n="{{ c.name }}" aria-label="{{ c.id }} {{ c.name }}: {{ all }}."></b>{% else %}<a class="{{ look(c.ground, c.rule) }}" href="{{ url }}#{{ c.id }}" data-t="{{ c.id }}" data-n="{{ c.name }}" data-lines="{{ c.lines|join('\n') }}" aria-label="{{ c.name }}, {{ c.id }}. {{ c.says }}"></a>{% endif %}{% endfor %}</div></div>{% endfor %}</div>{% endmacro %}
+
+{# ---- a technique in a result: ground = visibility together, strip = one piece per machine group where they differ, boxes = detection score #}
+{% macro cell(id, name, ground, score=none, strip=(), number=none, says='', boxes=True, url='') %}<a class="kc {{ ground }}" href="{{ url }}#{{ id }}"{% if says %} title="{{ says }}"{% endif %}>{% if strip %}<span class="strip">{% for g in strip %}<i class="{{ g }}"></i>{% endfor %}</span>{% endif %}<span class="tx"><span class="id">{{ id }}{% if number is not none %} <b class="vn-of" aria-label="visibility {{ number }}">{{ number }}</b>{% endif %}</span><span class="name">{{ name }}</span></span>{% if boxes %}{{ pips(score) }}{% endif %}</a>{% endmacro %}
+{# the techniques of a threat, one column per tactic. field = [{tactic, count, cells}]; the caller draws one cell. On a phone each tactic is
+   one row of squares, and the table under it is the list #}
+{% macro threat_field(field, id='cells') %}<div class="cells" id="{{ id }}">{% for col in field %}<section><h3>{{ col.tactic }} <span>{{ col.count }}</span></h3><div class="kcs">{% for c in col.cells %}{{ caller(c) }}{% endfor %}</div></section>{% endfor %}</div>{% endmacro %}
+
+{# ---- an assessment: its four steps. A step that was reached is a link #}
+{% macro rail(now, done, base='') %}<ol class="rail" aria-label="Steps of an assessment">{% for key, label in [('threat', 'Threat'), ('logs', 'Logs'), ('detection', 'Rules'), ('results', 'Result')] %}<li{% if key == now %} aria-current="step"{% endif %}>{% if base and done.get(key) and key != now %}<a href="{{ base }}/{{ key }}">{{ label }}</a>{% else %}<span>{{ label }}</span>{% endif %}</li>{% endfor %}</ol>{% endmacro %}

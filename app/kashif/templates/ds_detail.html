@@ -1,30 +1,69 @@
 {% extends "base.html" %}
 {% from "_macros.html" import system_row, entry_row %}
+{% import "_parts.html" as p %}
 {% block title %}{{ name }}{% endblock %}
 {% block body %}
-{% import "_guide.html" as g %}
-{{ g.head(name, 'Your log sources: which logs you collect, on which machine groups, and a quality score (0–5) that says how far you can trust each one. Every save is a new version.', [('Log sources', '/datasources')], help='logs', asked=True) }}
-{% if created %}<div class="box ok">✓ Created and checked. Every log source starts switched on, with your starting quality. Review them below: each one says “not reviewed” until you change its scores (if you agree with them, clear its comment).</div>{% endif %}
-{% if saved %}<div class="box ok" id="saved-box">
-  {% if saved == 'same' %}No change: the file was not saved again.
-  {% else %}✓ {% if restored %}Version <code>{{ restored }}</code> restored as a new version{% elif imported %}Imported and saved as version{% else %}Saved as new version{% endif %} <code>{{ saved }}</code>. Checks passed.
-    {% if last_changes|length > 12 %}<details><summary>{{ last_changes|length }} values changed</summary><ul>{% for c in last_changes %}<li>{{ c }}</li>{% endfor %}</ul></details>
+{% set open_kinds = reviewed[1] %}{% set n_ds = entries|selectattr('src')|map(attribute='ds')|unique|list|length %}
+{% set logs_n = to_review|map(attribute='ds')|unique|list|length %}{% set rows_n = to_review|length %}
+<p class="crumbs"><a href="/datasources">Log sources</a> / {{ name }}</p>
+<h1>{{ name }}</h1>
+{{ p.figures([{'value': n_ds, 'label': 'Logs', 'k': 'logs'}, {'value': systems|length, 'label': 'Machine groups', 'k': 'machine_groups'}, {'value': open_kinds, 'label': 'Not reviewed', 'k': 'not_reviewed'}]) }}
+<div class="tools">{% if to_review %}<a class="ghost" href="/datasources/{{ name }}?review=#here">Review</a>
+<details class="ask" id="keep-all"><summary class="ghost">Mark all as reviewed</summary>
+  <div class="note warning"><b><span aria-hidden="true">!</span><span class="unseen">Warning</span></b><div><p><b>Mark {{ logs_n }} log{{ logs_n|s }} as reviewed?</b>{% if rows_n != logs_n %} {{ rows_n }} rows, on every machine group they stand for.{% endif %}</p>
+    <div class="tools"><button class="ghost" name="keep" value="all" type="submit" form="entries-form">Mark</button> <button type="button" class="ghost js-only" data-close>Cancel</button></div></div></div></details>{% endif %}
+<details class="row-menu left" id="item-actions"><summary aria-label="More for {{ name }}">More ⋯</summary><div><a href="/items/datasources/{{ name }}/rename">Rename</a>
+  <form method="post" action="/items/datasources/{{ name }}/duplicate"><button type="submit">Duplicate</button></form>
+  <a href="/datasources/{{ name }}/logs.xlsx" id="excel-out">Download as Excel</a><a href="/datasources/{{ name }}/download">Download for DeTT&amp;CT</a><a href="/datasources/upload?into={{ name }}" id="excel-in">Upload a file</a>
+  <a class="danger-link" href="/items/datasources/{{ name }}/delete">Delete</a></div></details></div>
+{% if map.done and not map.fits %}{% call p.old_numbers(map.what) %}{% if map.working %}<span>Calculating</span>{% else %}<form method="post" action="/map/calculate"><input type="hidden" name="logs" value="{{ name }}"><button class="ghost" type="submit">Update</button></form>{% endif %}{% endcall %}{% endif %}
+{% if created %}<div class="box ok" role="status">✓ Saved</div>{% endif %}
+{% if saved %}<div class="box ok" id="saved-box" role="status">
+  {% if saved == 'same' %}No changes
+  {% else %}✓ {% if restored %}Restored{% elif imported %}Imported{% else %}Saved{% endif %}
+    {% if last_changes|length > 12 %}<details><summary>Changes: {{ last_changes|length }}</summary><ul>{% for c in last_changes %}<li>{{ c }}</li>{% endfor %}</ul></details>
     {% elif last_changes %}<ul>{% for c in last_changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+    {% if not restored and history|length > 1 and history[0].rev.startswith(saved) %}<form method="post" action="/datasources/{{ name }}/restore" id="ds-undo"><input type="hidden" name="rev" value="{{ history[1].rev }}"><button class="ghost" type="submit">Undo</button></form>{% endif %}
   {% endif %}</div>{% endif %}
-{% if errors %}<div class="box error"><strong>This file has problems:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-{% if warnings %}<div class="box warn" id="warnings">{% if warnings|length > 12 %}<details><summary><strong>{{ warnings|length }} things to check</strong> (nothing is blocked)</summary><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></details>
-{% else %}<strong>Check:</strong><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+{% if reviewing %}<div class="box info" id="reviewing" role="status">{% if to_review %}Not reviewed: {{ rows_n }} row{{ rows_n|s }}{% else %}✓ All logs reviewed{% endif %}</div>{% endif %}
+{% if errors %}<div class="box error"><strong>Problems in this set:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if warnings %}<div class="box warn" id="warnings">{% if warnings|length > 12 %}<details><summary><strong>To check: {{ warnings|length }}</strong></summary><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></details>
+{% else %}<strong>To check:</strong><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
 
-<p class="item-actions" id="item-actions"><a href="/items/datasources/{{ name }}/rename">Rename</a>
-  <form class="inline" method="post" action="/items/datasources/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>
-  <a href="/datasources/{{ name }}/download">Download</a>
-  <a class="danger-link" href="/items/datasources/{{ name }}/delete">Delete</a></p>
+{# ------------------------------------------------------------ one more log: the new row stands in the list, already named #}
+<details class="ask" id="add-log"><summary class="go">Add log</summary>
+  <form method="get" action="/datasources/{{ name }}#here" id="add-ds-form" class="tools">
+    <label for="add-ds">Log</label>
+    <input class="txt js-only" type="search" id="add-ds-q" placeholder="Name" aria-label="Search the logs to add">
+    <select id="add-ds" name="add" required><option value="">–</option>
+      {% for g, names in add_groups %}<optgroup label="{{ g }}">{% for n in names %}<option value="{{ n }}" data-from="{{ usual_from(n) }}">{{ n|ds }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select>
+    <button type="submit" class="ghost" id="add-ds-btn">Add</button>
+    <p class="mid" id="add-ds-from" role="status">Usual source: <span></span></p></form></details>
 
+{# ------------------------------------------------------------ the logs: one row for a log on its machine groups #}
+<form method="post" action="/datasources/{{ name }}/entries" id="entries-form">
+  <button class="unseen" type="submit" tabindex="-1" aria-hidden="true">Save</button>{# what Enter in a field does: save, and not the first button of the form #}
+  <input type="hidden" name="base" value="{{ base }}">
+  {% if reviewing %}{% for e in entries if e.here %}<input type="hidden" name="review" value="{{ e.src }}">{% endfor %}{% endif %}
+  <datalist id="known-products">{% for x in known_products %}<option value="{{ x }}" label="{{ x|product }}">{% endfor %}</datalist>
+  {% if entry_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in entry_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  {% set quality_says %}Five scores, 0 to 5.{% for d in dims %}<br><b>{{ loop.index }} {{ qt[d].title }}</b> {{ qt[d].description }}{% endfor %}<br><b>0</b> Do not know / not documented / not applicable. Five zeros: not collected.{% endset %}
+  <div class="entries-wrap">
+  <table class="entries compact" id="logs" data-next="{{ entries|length }}">
+    <thead><tr><th scope="col">Log</th><th scope="col">Machine groups</th><th scope="col">Products</th><th scope="col">Quality {{ p.q("Quality", quality_says) }}</th><th scope="col">Reviewed</th><th scope="col"><span class="unseen">Details</span></th></tr></thead>
+    <tbody data-entries>
+    {% for e in entries %}{{ entry_row(loop.index0, e, file_systems, dims, qt, product_groups, entry_errors) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <template id="entry-template">{{ entry_row('__K__', new_entry, file_systems, dims, qt, product_groups) }}</template>
+  <div class="sticky-save"><button class="go" type="submit">Save</button></div>
+</form>
+
+<details class="fold" id="groups-fold"{% if sys_errors %} open{% endif %}><summary>Machine groups <span class="mid small">{{ systems|map(attribute='name')|join(', ') }}</span></summary>
 {# ------------------------------------------------------------ systems #}
 <form method="post" action="/datasources/{{ name }}/systems" class="card" id="systems-form">
-  <h2 style="margin-top:0">Machine groups</h2>
-  <span class="help">Renaming a group also renames it in every entry.
-  A group that entries still use cannot be removed.</span>
   {% if sys_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in sys_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
   <input type="hidden" name="base" value="{{ base }}">
   <div data-sys-list>
@@ -32,85 +71,41 @@
   </div>
   <template id="sys-template">{{ system_row('__I__', {'name': '', 'orig': '', 'platforms': [], 'remove': False}, cat.platforms, edit=True) }}</template>
   <p class="suggest">Suggestions: {% for n, ps in suggested_systems %}<button type="button" class="chip-btn" data-suggest-name="{{ n }}" data-suggest-platforms="{{ ps|join('|') }}">{{ n }} <span class="muted">({{ ps|join(', ') }})</span></button>{% endfor %}</p>
-  <p><button type="button" class="btn secondary small" id="add-system">+ Add machine group</button>
+  <p><button type="button" class="btn secondary small" id="add-system">+ Add group</button>
      <button class="btn" type="submit">Save machine groups</button></p>
-</form>
+</form></details>
 
 {# ------------------------------------------------------------ fill by product #}
 {% if fill_products %}
-<details class="tech" id="fill-product" {% if fill_open %}open{% endif %}>
-  <summary>Change the quality of one product’s log sources at once</summary>
+<details class="fold" id="fill-product" {% if fill_open %}open{% endif %}>
+  <summary>Change scores by product</summary>
   {% if fill_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in fill_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
   <form method="post" action="/datasources/{{ name }}/fill-product">
     <input type="hidden" name="base" value="{{ base }}">
-    <p class="help">A shortcut, not a second list to fill in: the logs of one product usually come from the same machines, with the same delay and the same retention. Pick a product, change its scores, and all its log sources below get them. Log sources fed by several products are their own group, “(several products)”: score them for the mix.</p>
-    <label>Product <select name="product">{% for p in fill_products %}<option value="{{ p.product }}" {% if p is sameas fill %}selected{% endif %}>{{ p.product }} – {{ p.entries }} log source{{ 's' if p.entries != 1 }}{% if p.unscored - p.empty %}, {{ p.unscored - p.empty }} not reviewed{% endif %}{% if p.empty %}, {{ p.empty }} without any score{% endif %}</option>{% endfor %}</select></label>
-    <noscript><button class="btn small secondary" type="submit" formmethod="get" formaction="/datasources/{{ name }}#fill-product">Show the scores of this product</button></noscript>
-    <p class="help">The boxes start on the scores these log sources have now.</p>
-    <div class="dq-row">{% for d in dims %}<label>{{ d.replace('_', ' ')|capitalize }} <select name="dq_{{ d }}" title="{{ qt[d].description }} {{ qt[d].questions }}"><option value="" data-differ {% if fill.dq[d] is none %}selected{% else %}hidden disabled{% endif %}>they differ – leave them</option>{% for sc in qt[d].scores %}<option value="{{ sc.value }}" title="{{ sc.text }}" {% if fill.dq[d] is not none and fill.dq[d]|string == sc.value|string %}selected{% endif %}>{{ sc.value }} – {{ sc.name }}</option>{% endfor %}</select></label> {% endfor %}
-      <label>Available for analytics <select name="analytics"><option value="" data-differ {% if fill.analytics is none %}selected{% else %}hidden disabled{% endif %}>they differ – leave them</option><option value="yes" {% if fill.analytics %}selected{% endif %}>Yes</option><option value="no" {% if fill.analytics is false %}selected{% endif %}>No</option></select></label></div>
-    <label class="chip"><input type="checkbox" name="only_unscored" value="yes" {% if fill.unscored %}checked{% endif %}> Only the log sources nobody reviewed yet</label>
-    <p><button class="btn" type="submit">Change these log sources</button></p>
+    <label>Product <select name="product">{% for p in fill_products %}<option value="{{ p.product }}" {% if p is sameas fill %}selected{% endif %}>{{ p.product|product }}{% if p.product|product|lower != p.product|lower %} ({{ p.product }}){% endif %} – logs {{ p.entries }}{% if p.unscored - p.empty %}, not reviewed {{ p.unscored - p.empty }}{% endif %}{% if p.empty %}, no score {{ p.empty }}{% endif %}</option>{% endfor %}</select></label>
+    <noscript><button class="btn small secondary" type="submit" formmethod="get" formaction="/datasources/{{ name }}#fill-product">Show scores</button></noscript>
+    <div class="dq-row">{% for d in dims %}<label>{{ d.replace('_', ' ')|capitalize }} <select name="dq_{{ d }}" title="{{ qt[d].description }} {{ qt[d].questions }}"><option value="" data-differ {% if fill.dq[d] is none %}selected{% else %}hidden disabled{% endif %}>no change</option>{% for sc in qt[d].scores %}<option value="{{ sc.value }}" title="{{ sc.text }}" {% if fill.dq[d] is not none and fill.dq[d]|string == sc.value|string %}selected{% endif %}>{{ sc.value }} – {{ sc.name }}</option>{% endfor %}</select></label> {% endfor %}
+      <label>Available for analytics <select name="analytics"><option value="" data-differ {% if fill.analytics is none %}selected{% else %}hidden disabled{% endif %}>no change</option><option value="yes" {% if fill.analytics %}selected{% endif %}>Yes</option><option value="no" {% if fill.analytics is false %}selected{% endif %}>No</option></select></label></div>
+    <label class="chip"><input type="checkbox" name="only_unscored" value="yes" {% if fill.unscored %}checked{% endif %}> Only logs not reviewed</label>
+    <p><button class="btn" type="submit">Change scores</button></p>
   </form>
   <script type="application/json" id="fill-data">{{ fill_products|tojson }}</script>
 </details>
 {% endif %}
 
-{# ------------------------------------------------------------ entries #}
-<form method="post" action="/datasources/{{ name }}/entries" class="card" id="entries-form">
-  {% set n_ds = entries|map(attribute='ds')|unique|list|length %}
-  <h2 style="margin-top:0" id="entries-count">{{ n_ds }} log source{{ 's' if n_ds != 1 }}, {{ entries|length }} entr{{ 'ies' if entries|length != 1 else 'y' }}</h2>
-  <p class="help">Each log source has one entry per machine group it covers. Press <b>Edit quality</b> to score it. <b>Enabled</b> = some quality score above 0 (switching it off sets the five scores to 0, on sets them to 1). <b>Products</b>: the product that generates the log (e.g. Sysmon, an email gateway), not the SIEM that stores it. <b>Available for analytics</b> = analysts can search and build rules on this data (e.g. it is in the SIEM); it does not change the scores.</p>
-  <datalist id="known-products">{% for p in known_products %}<option value="{{ p }}">{% endfor %}</datalist>
-  <details class="tech" id="dq-help"><summary>About the quality scores</summary>
-  Five dimensions, each scored 0–5 with the official scoring table (hover a field for its description and question).
-  <b>0 = None: “do not know / not documented / not applicable”</b> – it does not mean bad; an entry with all five at 0 counts as not available.
-  For Timeliness and Consistency the official table has text only for 1, 3 and 5. A log source can have several entries, one per machine group; “all” = every machine and cannot be combined.</details>
-  {% if entry_errors %}<div class="box error" role="alert"><strong>Not saved:</strong><ul>{% for e in entry_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-  <input type="hidden" name="base" value="{{ base }}">
-  <div class="entries-wrap">
-  <table class="entries compact" data-next="{{ entries|length }}">
-    <tbody data-entries>
-    {% set seen = [] %}
-    {% for e in entries %}
-      {% if e.ds not in seen %}{% if seen.append(e.ds) %}{% endif %}
-      <tr class="group" data-group="{{ e.ds }}"><td colspan="14">{{ e.ds|ds }}
-        <button type="button" class="link small" data-add-entry="{{ e.ds }}">+ entry</button> <span class="group-msg" data-group-msg></span></td></tr>
-      {% endif %}
-      {{ entry_row(loop.index0, e, file_systems, dims, qt, product_groups) }}
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  <template id="entry-template">{{ entry_row('__K__', {'ds': '', 'src': '', 'applicable_to': [], 'date_registered': '', 'date_connected': '', 'enabled': False, 'analytics': False, 'products': [], 'comment': '', 'dq': {'device_completeness': 0, 'data_field_completeness': 0, 'timeliness': 0, 'consistency': 0, 'retention': 0}, 'remove': False}, file_systems, dims, qt, product_groups) }}</template>
-  <template id="group-template"><tr class="group" data-group=""><td colspan="14"><span data-group-name></span>
-    <button type="button" class="link small" data-add-entry="">+ entry</button> <span class="group-msg" data-group-msg></span></td></tr></template>
-  <div class="toolbar" style="margin-top:8px">
-    <label for="add-ds" style="font-weight:400">Add a log source:</label>
-    <input type="search" id="add-ds-q" placeholder="Search log sources…" aria-label="Search data sources to add">
-    <select id="add-ds"><option value="">– official names not in the file –</option>
-      {% for g, names in add_groups[0] %}<optgroup label="{{ g }}">{% for n in names %}<option value="{{ n }}">{{ n|ds }}</option>{% endfor %}</optgroup>{% endfor %}
-      {% for g, names in add_groups[1] %}<optgroup label="{{ g }}">{% for n in names %}<option value="{{ n }}">{{ n|ds }}</option>{% endfor %}</optgroup>{% endfor %}
-    </select>
-    <button type="button" class="btn secondary small" id="add-ds-btn">Add</button>
-  </div>
-  <div class="sticky-save"><button class="btn" type="submit">Save log sources</button>
-    <span class="muted small">Saving creates a new version and checks the file. Nothing is saved if a check fails.</span></div>
-</form>
-
-<details class="tech"><summary>Details for power users</summary>
+<details class="tech"><summary>Files</summary>
 <p class="small">DeTT&amp;CT data-source-administration 1.1 · domain {{ doc.domain }} · name inside the file: <code>{{ doc.name }}</code> · <a href="/files/datasources/{{ name }}">View the YAML</a>.
   Saving runs the DeTT&amp;CT health check. “Machine groups” are DeTT&amp;CT’s “systems” (<code>applicable_to</code>).</p>
 {% if edition.features.editor %}<p class="small"><a href="/datasources/{{ name }}/fill">Edit in the DeTT&amp;CT Editor and import</a></p>{% endif %}</details>
 
 {# ------------------------------------------------------------ versions #}
-<h2>Versions</h2>
-<table id="versions"><thead><tr><th>#</th><th>Date (Asia/Riyadh)</th><th>What</th><th></th><th></th></tr></thead><tbody>
-{% for h in history %}<tr><td>{{ h.number }}</td><td title="UTC {{ h.utc }}">{{ h.date }}</td><td>{{ h.message }}</td>
+<details class="fold" id="versions-fold"><summary>Versions</summary><div class="tw">
+<table id="versions"><thead><tr><th class="r">#</th><th>Date (Asia/Riyadh)</th><th>Change</th><th></th><th></th></tr></thead><tbody>
+{% for h in history %}<tr><td class="r">{{ h.number }}</td><td title="UTC {{ h.utc }}">{{ h.date }}</td><td>{{ h.message }}</td>
 <td class="right"><a href="/files/datasources/{{ name }}?rev={{ h.rev }}">view</a> · <a href="/datasources/{{ name }}/download?rev={{ h.rev }}">download</a></td>
 <td class="right">{% if loop.first %}<span class="muted small">current</span>{% else %}
   <form method="post" action="/datasources/{{ name }}/restore" class="inline">
   <input type="hidden" name="rev" value="{{ h.rev }}"><button class="btn secondary small" type="submit" title="Becomes a new version; nothing is deleted">Restore</button></form>{% endif %}</td></tr>{% endfor %}
-</tbody></table>
+</tbody></table></div></details>
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('rows.js') }}"></script><script src="{{ static_url('entries.js') }}"></script>{% endblock %}

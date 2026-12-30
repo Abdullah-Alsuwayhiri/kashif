@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_parts.html" as p with context %}
+{% import "_plugin_blocks.html" as b with context %}
+{% block title %}{{ meta.title }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/reports">Reports</a> / {{ meta.name }}</p>
+<h1>{{ meta.title }}</h1>
+{{ p.formula(meta.logs, meta.rules, '', meta.when|day) }}
+{% if meta.chosen %}<p class="mid">{% for c in meta.chosen %}{{ c.label }}: {{ c.value }}{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% macro run_again(text) %}{% include "_renew.html" %}{% endmacro %}
+{% if since %}{% call p.old_numbers(since|join(' and ')|replace('the ', '') ~ ' changed', id='changed-since') %}{% if again %}{{ run_again('Update') }}{% endif %}{% endcall %}{% endif %}
+<div class="tools" id="result-tools">{% if edition.features.pdf %}<a class="ghost" href="/other-reports/results/{{ meta.id }}/export.pdf">Download PDF</a>{% else %}<a class="ghost" href="/other-reports/results/{{ meta.id }}/print" target="_blank">Print / PDF</a>{% endif %}
+<a class="ghost" href="/other-reports/results/{{ meta.id }}/export.html">Download HTML</a>{% if first %} <a class="ghost" href="/other-reports/results/{{ meta.id }}/print?first=1" target="_blank" id="first-page">Print page 1</a>{% endif %}{% if again and not since %} {{ run_again('Update') }}{% endif %} {{ p.row_menu('results', meta.id, True, False) }}</div>
+{% if not again %}<p class="mid">Plugin off: {{ meta.name }} <a class="ghost" href="/settings#programs">Settings</a></p>{% endif %}
+<div class="plugin-page">{{ b.sections(answer, url, False, '/other-reports/results/' ~ meta.id ~ '/files/') }}</div>
+{% endblock %}

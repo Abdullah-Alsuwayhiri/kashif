@@ -1,8 +1,12 @@
 """Report pages: list, new, editor, preview, export (HTML/PDF), download."""
 
+import datetime as dt
 import os
+import re
+from collections.abc import Iterable
+from typing import Annotated
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.datastructures import FormData
 
@@ -12,6 +16,7 @@ from ..services import datasources as dsf
 from ..services import pdf_service, plugins
 from ..services import report as rpt
 from ..services import wizard as wz
+from ..services.ext import permission, results
 from ..storage.store import ChangedError, TakenError
 from .common import PKG_DIR, S, check_ds_name, get_run, one_change, render, rstore, slug_name, templates
 from .forms import PageForm, PageRoute
@@ -26,31 +31,89 @@ def _report_ctx(name: str, rev: str | None = None, doc: dict | None = None) -> d
 
 @router.get('/reports', response_class=HTMLResponse)
 def reports_page(request: Request) -> Response:
-    """List of reports and finished assessments that have none yet."""
-    rs = rstore()
-    rows = []
-    for n in rs.list():
-        d = rpt.load(rs.read(n))
-        h = rs.history(n)
-        rows.append({'name': n, 'title': d.get('title'), 'run': d.get('run'), 'changed': h[0]['date'] if h else ''})
-    done = [r for r in runsmod.list_runs(S(), 'assessment') if r['status'] == 'done']
-    with_report = {r['run'] for r in rows}
-    done_ids = {r['id'] for r in done}
+    """One list of every report, whoever made it, the newest first."""
+    rows = [*_of_assessments(), *_of_plugins()]
+    return render(request, 'reports.html', rows=sorted(rows, key=lambda r: r['date'], reverse=True))
+
+
+def _of_assessments() -> list[dict]:
+    """The reports a person can edit: 'date' = the last change; 'since' = '' or what happened to their data."""
+    rs, rows = rstore(), []
     assessments = wz.listing(S())
-    sample_runs = {a['doc'].get('run') for a in assessments if a['doc'].get('sample')}
-    of_run = {a['doc'].get('run'): a['id'] for a in assessments}
-    for r in rows:
-        r['sample'] = r['run'] in sample_runs
-        r['assessment'] = of_run.get(r['run'], '')
-    ready = [a for a in assessments if a['doc'].get('run') in done_ids and a['doc'].get('run') not in with_report]
-    return render(request, 'reports.html', rows=rows, runs=done, ready=ready)
+    of_run = {a['doc'].get('run'): a for a in assessments}
+    of_id = {a['id']: a for a in assessments}
+    for n in rs.list():
+        d, h = rpt.load(rs.read(n)), rs.history(n)
+        mine = of_run.get(d.get('run')) or of_id.get((_newer(d) or {}).get('id', ''))
+        doc = mine['doc'] if mine else None
+        since = {
+            'newer': 'newer result',
+            'changed': 'logs, rules, ways or scores changed',
+        }
+        rows.append(
+            {
+                'name': n,
+                'kind': 'reports',
+                'title': d.get('title') or n,
+                'url': f'/reports/{n}',
+                'open': f'/reports/{n}/read',
+                'date': h[0]['date'] if h else str(d.get('date') or ''),
+                'formula': _formula(d.get('run') or ''),
+                'threat': _threat_of(d, doc),
+                'sample': bool(doc and doc.get('sample')),
+                'since': since.get(_since(d, doc), ''),
+            }
+        )
+    return rows
+
+
+def _of_plugins() -> list[dict]:
+    """The reports Kashif made from the data as a whole (the Environment report, the data check)."""
+    rows = []
+    for m in results.listing(S()):
+        url, changed = f'/other-reports/results/{m["id"]}', results.since(S(), m)
+        rows.append(
+            {
+                'name': m['id'],
+                'kind': 'results',
+                'title': m['title'],
+                'url': url,
+                'open': url,
+                'date': m['when'],
+                'formula': {'logs': m['logs'], 'rules': m['rules']} if m['logs'] else {},
+                'threat': '',
+                'sample': False,
+                'since': f'{" and ".join(changed)} changed'.replace('the ', '') if changed else '',
+            }
+        )
+    return rows
 
 
 @router.get('/reports/new', response_class=HTMLResponse)
-def report_new_form(request: Request, run: str = '') -> Response:
-    """Form for a new report from a finished assessment run."""
+def report_new_form(request: Request, run: str = '', source: Annotated[str, Query(alias='from')] = '') -> Response:
+    """What should the new report answer? Or, for one threat: from which assessment."""
+    if not run and source != 'assessment':
+        return render(request, 'report_new.html', others=[e.plugin.manifest for e in permission.overview(S()).usable])
+    return _from_assessment(request, run)
+
+
+def _from_assessment(request: Request, run: str, errors: Iterable[str] = (), status_code: int = 200) -> Response:
+    """The finished assessments without a report (one press makes it), and the form for any finished calculation."""
     done = [r for r in runsmod.list_runs(S(), 'assessment') if r['status'] == 'done']
-    return render(request, 'report_new.html', runs=done, chosen=run, today=rpt.today_riyadh(), errors=[])
+    rs, ids = rstore(), {r['id'] for r in done}
+    have = {rpt.load(rs.read(n)).get('run') for n in rs.list()}
+    unreported = [a for a in wz.listing(S()) if a['doc'].get('run') in ids - have]
+    return render(
+        request,
+        'report_new.html',
+        status_code=status_code,
+        how='assessment',
+        unreported=unreported,
+        runs=done,
+        chosen=run,
+        today=rpt.today_riyadh(),
+        errors=list(errors),
+    )
 
 
 @router.post('/reports/new', response_class=HTMLResponse)
@@ -74,7 +137,7 @@ def report_create(
     except HTTPException:
         errors.append('Unknown run.')
     if not title.strip():
-        errors.append('Give the report a title.')
+        errors.append('Title missing.')
     if not errors:
         doc = rpt.new_report(
             run, asm.load_result(r.dir, S().core), title.strip(), author.strip(), date or rpt.today_riyadh()
@@ -83,11 +146,8 @@ def report_create(
             rstore().create(name, rpt.dump(doc), f'New report from run {run}')
             return RedirectResponse(f'/reports/{name}', status_code=303)
         except TakenError:
-            errors.append(f"A report named '{name}' already exists.")
-    done = [x for x in runsmod.list_runs(S(), 'assessment') if x['status'] == 'done']
-    return render(
-        request, 'report_new.html', status_code=422, runs=done, chosen=run, today=rpt.today_riyadh(), errors=errors
-    )
+            errors.append(f'Report name already exists: {name}')
+    return _from_assessment(request, run, errors, 422)
 
 
 def _require_report(name: str) -> None:
@@ -99,6 +159,59 @@ def _require_report(name: str) -> None:
 def _assessment_of(doc: dict) -> str:
     """ID of the assessment this report was made from ('' when it is gone)."""
     return next((a['id'] for a in wz.listing(S()) if a['doc'].get('run') == doc.get('run')), '')
+
+
+def _threat_of(doc: dict, assessment: dict | None) -> str:
+    """The name of the threat, as the report has it."""
+    names = [str(g.get('name') or '') for g in doc.get('groups') or []]
+    return doc.get('threat_name') or (
+        names[0] if len(names) == 1 else (assessment or {}).get('title') or ', '.join(names[:2])
+    )
+
+
+def _formula(run_id: str) -> dict:
+    """{'threat', 'logs', 'rules', 'made'} of the run a report was made from, for the list ({} = the run is gone)."""
+    try:
+        meta = get_run(run_id).meta()
+    except HTTPException:
+        return {}
+    logs = next((i['source'] for i in meta.get('inputs', []) if i['source'].startswith('datasources/')), '')
+    params = meta.get('params') or {}
+    return {
+        'logs': logs.removeprefix('datasources/').removesuffix('.yaml'),
+        'rules': params.get('rule_set') or '',
+        'made': str(meta.get('created_local') or ''),
+    }
+
+
+def _since(doc: dict, assessment: dict | None) -> str:
+    """What happened to the assessment of a report after it was made: 'newer' = it has a newer result, 'changed' = its log sources, rules
+    or answers changed, 'gone' = it is not there any more, '' = nothing. A report never changes by itself."""
+    if _newer(doc):
+        return 'newer'
+    if not assessment:
+        return 'gone'
+    try:
+        return 'changed' if wz.stale(S(), assessment, get_run(doc['run']).meta()) else ''
+    except HTTPException:
+        return ''
+
+
+def _written_before(name: str, doc: dict) -> list[str]:
+    """The texts a person wrote before the assessment had its newer result. A text from before Kashif kept its time counts from the last
+    change of the report."""
+    now = _newer(doc)
+    if not now:
+        return []
+    made = str(get_run(now['run']).meta().get('created') or '')
+    written = doc.get('written') or {}
+    keys = [k for k, v in doc['texts'].items() if v.get('source') != 'generated']
+    keys += ['decision'] if doc.get('decision') else []
+    return [
+        k
+        for k in keys
+        if not made or dt.datetime.fromisoformat(written.get(k) or made) <= dt.datetime.fromisoformat(made)
+    ]
 
 
 def _newer(doc: dict) -> dict | None:
@@ -128,8 +241,17 @@ def report_edit(request: Request, name: str, saved: str = '') -> Response:
         generated=rpt.generated(ctx['res']),
         assessment=_assessment_of(ctx['doc']),
         newer=_newer(ctx['doc']),
+        before=_written_before(name, ctx['doc']),
         **ctx,
     )
+
+
+@router.get('/reports/{name}/read', response_class=HTMLResponse)
+def report_read(request: Request, name: str) -> Response:
+    """The report to read, inside Kashif's frame."""
+    _require_report(name)
+    doc = rpt.load(rstore().read(name))
+    return render(request, 'report_read.html', name=name, doc=doc, newer=_newer(doc))
 
 
 @router.post('/reports/{name}/live-preview', response_class=HTMLResponse)
@@ -161,10 +283,17 @@ def _report_save(request: Request, name: str, form: FormData) -> Response:
             drafters=plugins.available(),
             generated=rpt.generated(_report_ctx(name)['res']),
             assessment=_assessment_of(rpt.load(rs.read(name))),
-            errors=['The report changed since you opened this page. Nothing was saved; reload and try again.'],
+            before=[],
+            errors=['Not saved: the report changed after this page was opened. Reload the page.'],
             **_report_ctx(name),
         )
-    doc = rpt.apply_form(rpt.current(rpt.load(rs.read(name)), _report_ctx(name)['res']), form)
+    ctx = _report_ctx(name)
+    fields = dict(form)
+    if (
+        form.get('use_decision') and ctx['suggestion']
+    ):  # "Use it" without a script: saved together with the rest of the form
+        fields['decision'] = ctx['suggestion']
+    doc = rpt.apply_form(rpt.current(rpt.load(rs.read(name)), ctx['res']), fields)
     rev = rs.save_version(name, rpt.dump(doc), 'Edit report text')
     return RedirectResponse(f'/reports/{name}?saved={rev or "same"}', status_code=303)
 
@@ -206,28 +335,24 @@ def report_ai_draft(name: str, key: str, plugin: str = Form(...)) -> Response:
     return RedirectResponse(f'/reports/{name}?saved={rev or "same"}#sec-{key}', status_code=303)
 
 
-_REPORT_FONTS = None
+_REPORT_CSS = None
 
 
-def report_fonts() -> str:
-    """@font-face rules with the fonts inlined, so an exported report (HTML/PDF) is self-contained."""
-    global _REPORT_FONTS
-    if _REPORT_FONTS is None:
+def report_css() -> str:
+    """Kashif's own stylesheet with its fonts inside, so an exported report (HTML/PDF) needs no other file."""
+    global _REPORT_CSS
+    if _REPORT_CSS is None:
         import base64
 
-        css = []
-        for fam, w, f in (
-            ('IBM Plex Sans', 400, 'ibm-plex-sans-latin-400-normal'),
-            ('IBM Plex Sans', 600, 'ibm-plex-sans-latin-600-normal'),
-            ('IBM Plex Mono', 400, 'ibm-plex-mono-latin-400-normal'),
-        ):
-            with open(os.path.join(PKG_DIR, 'static', 'fonts', f + '.woff2'), 'rb') as fh:
-                b = base64.b64encode(fh.read()).decode()
-            css.append(
-                f'@font-face {{ font-family:"{fam}"; font-weight:{w}; src:url(data:font/woff2;base64,{b}) format("woff2"); }}'
-            )
-        _REPORT_FONTS = '\n'.join(css)
-    return _REPORT_FONTS
+        static = os.path.join(PKG_DIR, 'static')
+
+        def inside(m: re.Match) -> str:
+            with open(os.path.join(static, m[1]), 'rb') as f:
+                return f'url(data:font/woff2;base64,{base64.b64encode(f.read()).decode()})'
+
+        with open(os.path.join(static, 'kashif.css'), encoding='utf-8') as f:
+            _REPORT_CSS = re.sub(r'url\((fonts/[\w.-]+\.woff2)\)', inside, f.read())
+    return _REPORT_CSS
 
 
 def _report_html(request: Request, name: str, print_page: bool = False) -> str:
@@ -235,7 +360,7 @@ def _report_html(request: Request, name: str, print_page: bool = False) -> str:
 
     return templates.get_template('report_doc.html').render(
         request=request,
-        report_fonts=report_fonts(),
+        report_css=report_css(),
         print_page=print_page,
         author_credit=prefs.load(S())['report_author_credit'],
         **_report_ctx(name),
@@ -244,7 +369,7 @@ def _report_html(request: Request, name: str, print_page: bool = False) -> str:
 
 @router.get('/reports/{name}/print', response_class=HTMLResponse)
 def report_print(request: Request, name: str) -> Response:
-    """Lite edition PDF: a print-ready page that opens the browser's print window (Save as PDF)."""
+    """Lite edition PDF: a print-without_report page that opens the browser's print window (Save as PDF)."""
     _require_report(name)
     return HTMLResponse(_report_html(request, name, print_page=True))
 
@@ -270,7 +395,7 @@ def report_export_html(request: Request, name: str) -> Response:
 @router.get('/reports/{name}/export.pdf')
 def report_export_pdf(request: Request, name: str) -> Response:
     """Full edition: the PDF service (headless Chromium) prints the same HTML as the preview.
-    Lite edition: no server-side PDF, so the print-ready page is opened instead."""
+    Lite edition: no server-side PDF, so the print-without_report page is opened instead."""
     _require_report(name)
     from .. import edition as ed
 

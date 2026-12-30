@@ -413,7 +413,7 @@ def _rows_from_table(table: list[list]) -> tuple[list[dict], list[str]]:
         )  # a file can have a search and a query
         rows.append({**cells, **looks, ROW: number})
     if have is not None and not rows:
-        return [], ['No row has "yes" in the "have it" column, so there is nothing to add. Mark the rules you have.']
+        return [], ['No row has "yes" in the "have it" column, so there is nothing to add.']
     return rows, []
 
 
@@ -495,7 +495,7 @@ def _sheet(z: zipfile.ZipFile, wanted: str) -> list[list]:
                 v = c.find(_NS + 'v')
                 if v is None:
                     continue
-                val = shared[int(v.text)] if c.get('t') == 's' else v.text
+                val = shared[int(v.text)] if c.get('t') == 's' else v.text or ''  # a formula can show nothing
             if at < MAX_COLS:
                 cells[at] = val
         if cells:

@@ -13,6 +13,7 @@ from kashif.services import wizard as wz
 from kashif.web import common
 from tests.conftest import CORE
 from tests.formparse import form_fields
+from tests.shown import shown
 from tests.test_rule_sets import assess, logs, rule
 from tests.test_ways import as_lists, names
 
@@ -45,12 +46,19 @@ def n_of(tid, way):
     return next(i for i, w in enumerate(wy.rows(CORE, saved(), tid)) if w['way'] == way)
 
 
+def no_to_rest(data):
+    """The answers of a question as a person finishes it: No for every way without an answer ("No to the rest")."""
+    said = lambda n: any(f'{k}/{n}' in data and data[f'{k}/{n}'] != [''] for k in ('catch', 'na', 'repeats'))
+    return {**data, **{f'catch/{n}': '0' for n in data.get('ask-way', []) if not said(n)}}
+
+
 def answer(client, tid, rule_name, *ways, change='', **more):
     """Answer the question about one rule and one technique, as a person does."""
     url = f'{URL}&t={tid}&r={review.rule_id("SIEM: " + rule_name)}&step=ways' + ('&change=1' if change else '')
     data = {k: v for k, v in form(client, url, 'rv-form').items() if not k.startswith('catch/')}
     return client.post(
-        url.replace('&step=ways', ''), data={**data, **{f'catch/{n_of(tid, w)}': '1' for w in ways}, **more}
+        url.replace('&step=ways', ''),
+        data=no_to_rest({**data, **{f'catch/{n_of(tid, w)}': '1' for w in ways}, **more}),
     )
 
 
@@ -153,7 +161,7 @@ def test_steps_are_shown_equally_when_none_fits_the_rule(client, name):
     if name:
         common.save_rules([rule(name, TASK, 3)], 'x')
         page = client.get(f'{URL}&t={TASK}&step=ways').text
-        assert 'Closest to your rule' not in page and 'Catching one of its steps is enough' in page
+        assert 'Closest to your rule' not in page and 'Yes: the rule finds one of the steps' in page
 
 
 def test_a_step_of_several_ways_is_marked_as_no_proof(client):
@@ -163,7 +171,7 @@ def test_a_step_of_several_ways_is_marked_as_no_proof(client):
     make = next(s for s in hidden if s['step'].startswith('Create a scheduled task normally'))
     assert make['shared'] and not next(s for s in hidden if 'Delete the task' in s['step'])['shared']
     common.save_rules([rule('Task made with schtasks', TASK, 3)], 'x')
-    assert 'Catching it does not prove this way' in client.get(f'{URL}&t={TASK}&step=ways').text
+    assert 'Finding it does not prove this way' in client.get(f'{URL}&t={TASK}&step=ways').text
 
 
 def test_the_words_that_differ_are_marked_and_equal_names_are_a_possible_repeat():
@@ -177,7 +185,7 @@ def test_the_words_that_differ_are_marked_and_equal_names_are_a_possible_repeat(
 def test_the_quick_questions_come_first_and_count_nothing_until_answered(client):
     common.save_rules([rule('Dump', ONE, 3), rule('PS', T, 2)], 'x')
     page = client.get(URL).text
-    assert 'id="rv-quick"' in page and 'T1003.001' in page and '0</b> of 2 attacks answered' in page
+    assert 'id="rv-quick"' in page and 'T1003.001' in page and shown(page, 'answered') == '0 of 2'
     before, key = common.base_of('my-rules'), f'ans/{ONE}/{review.rule_id("SIEM: Dump")}'
     data = form(client, URL, 'rv-quick')
     assert key not in data  # nothing is chosen in advance
@@ -202,7 +210,7 @@ def test_yes_and_cannot_happen_is_refused_and_keeps_the_answers(client):
     data = form(client, URL, 'rv-quick')
     other = f'ans/{ONE}/{review.rule_id("SIEM: Memory")}'
     r = client.post(URL, data={**data, KEY: 'na', other: 'yes'})
-    assert r.status_code == 422 and 'Choose one of the two' in r.text and saved() == {}
+    assert r.status_code == 422 and 'together. Choose one.' in r.text and saved() == {}
     kept = as_lists(form_fields(r.text, 'rv-quick'))
     assert (kept[KEY], kept[other]) == (['na'], ['yes'])
 
@@ -219,8 +227,8 @@ def test_one_technique_saves_what_the_ways_page_would_save(client):
 def test_the_same_attack_is_asked_first_and_alone_and_counts_as_one_only_after_the_answer(client):
     common.save_rules([rule('Task', TASK, 3)], 'x')
     page = client.get(f'{URL}&t={TASK}').text
-    assert 'Are these the same attack?' in page and 'name="catch/' not in page and 'type="checkbox"' not in page
-    assert re.findall(r'type="radio"[^>]*> ([^<]+)<', page)[:2] == ['Same', 'Different, or not sure']
+    assert 'Compare ways' in page and 'name="catch/' not in page and 'type="checkbox"' not in page
+    assert re.findall(r'type="radio"[^>]*> ([^<]+)<', page)[:2] == ['Same', 'Different or not sure']
     data = form(client, f'{URL}&t={TASK}', 'rv-same')
     assert not any(k.startswith('same/') for k in data)  # nothing is chosen in advance
     p = hints.pairs(CORE, TASK, wy.rows(CORE, {}, TASK))[0]
@@ -228,8 +236,8 @@ def test_the_same_attack_is_asked_first_and_alone_and_counts_as_one_only_after_t
     r = client.post(URL, data={**data, f'same/{n_of(TASK, drop)}': keep})
     assert saved() == {} and r.text.count('class="rv-way"') == 7  # one line and one box for the two
     line = next(x for x in r.text.split('class="rv-way"') if f'data-way="{keep}"' in x)
-    assert 'Also listed as' in line and 'line-through' not in r.text
-    client.post(URL, data={**as_lists(form_fields(r.text, 'rv-form')), f'catch/{n_of(TASK, keep)}': '1'})
+    assert 'Duplicate' in line and 'line-through' not in r.text
+    client.post(URL, data=no_to_rest({**as_lists(form_fields(r.text, 'rv-form')), f'catch/{n_of(TASK, keep)}': '1'}))
     r = wy.result(CORE, saved(), TASK)
     assert (r['covered'], r['applicable']) == (1, 7)
     assert choices(TASK)[keep] == 'rule' and choices(TASK)[drop] == 'other'
@@ -237,7 +245,7 @@ def test_the_same_attack_is_asked_first_and_alone_and_counts_as_one_only_after_t
     data = form(client, f'{URL}&t={TASK}&step=same&change=1', 'rv-same')
     assert data[f'same/{n_of(TASK, drop)}'] == [keep]
     r = client.post(f'{URL}&change=1', data={**data, f'same/{n_of(TASK, drop)}': ''})
-    client.post(f'{URL}&change=1', data=as_lists(form_fields(r.text, 'rv-form')))
+    client.post(f'{URL}&change=1', data=no_to_rest(as_lists(form_fields(r.text, 'rv-form'))))
     assert wy.result(CORE, saved(), TASK)['applicable'] == 8
 
 
@@ -257,10 +265,10 @@ def test_a_new_rule_on_an_answered_technique_is_asked_about_on_its_own(client):
     q = review.of_set(common.S(), 'my-rules')
     assert q['open'] == {T: {'SIEM: Encoded PowerShell command line': 'new'}} and q['answered'] == []
     page = client.get(URL).text
-    assert 'There is no saved answer for this rule yet.' in page and 'All your rules are answered' not in page
+    assert 'New rule: not reviewed.' in page and 'Ways reviewed' not in page
     assert '<h1 id="rv-rule">SIEM: Encoded PowerShell command line' in page
     row = client.get('/rules').text.split('Encoded PowerShell command line', 1)[1].split('</tr>')[0]
-    assert 'which ways?' in row and 'catches none' not in row
+    assert 'Not reviewed' in row and 'ways_of_rule' not in row
     answer(client, T, 'Encoded PowerShell command line', 'PowerShell in‑memory execution')
     on = {e['way']: [r[1] for r in e['rules']] for e in saved()[T] if e.get('rules')}
     assert on[ws[0]] == ['Download cradle'] and on['PowerShell in‑memory execution'] == [
@@ -274,7 +282,8 @@ def test_a_rule_that_catches_none_of_the_ways_is_not_asked_about_for_ever(client
     answer(client, T, 'PS', names()[0])
     answer(client, T, 'Mail')
     assert review.of_set(common.S(), 'my-rules')['open'] == {}
-    assert 'catches none of the ways' in client.get('/rules').text
+    row = client.get('/rules').text.split('<b>Mail</b>')[1].split('</tr>')[0]
+    assert shown(row, 'ways_of_rule', T) == '0' and 'Not reviewed' not in row
 
 
 @pytest.mark.parametrize(
@@ -315,11 +324,11 @@ def test_three_rules_on_one_technique_are_three_questions_that_name_their_rule(c
     common.save_rules([rule(x, T, 3) for x in rules], 'x')
     page = client.get(URL).text
     for i, name in enumerate(rules):
-        assert f'<h1 id="rv-rule">SIEM: {name}</h1>' in page and f'({i + 1} of 3 for this attack)' in page
-        assert f'aria-label="SIEM: {name} catches: ' in page
+        assert f'<h1 id="rv-rule">SIEM: {name}</h1>' in page and f'>Rule {i + 1} of 3</p>' in page
+        assert page.count('aria-labelledby="rv-name-') == 4  # each pair of buttons is named by its way
         if i < 2:
-            assert 'Save. Next rule' in page and f'Next for this attack: <b>SIEM: {rules[i + 1]}</b>' in page
-        page = client.post(URL, data={**as_lists(form_fields(page, 'rv-form')), 'catch/0': '1'}).text
+            assert f'Next rule: <b>SIEM: {rules[i + 1]}</b>' in page
+        page = client.post(URL, data=no_to_rest({**as_lists(form_fields(page, 'rv-form')), 'catch/0': '1'})).text
     assert [r[1] for r in saved()[T][0]['rules']] == sorted(rules) and review.of_set(common.S(), 'my-rules')[
         'open'
     ] == {}
@@ -327,7 +336,7 @@ def test_three_rules_on_one_technique_are_three_questions_that_name_their_rule(c
 
 def test_the_count_is_of_saved_answers_only(client):
     common.save_rules([rule('PS', T, 3), rule('Task', TASK, 3)], 'x')
-    count = lambda page: re.search(r'Known ways covered[^:]*: <b>(\d+ of \d+)</b>', page)[1]
+    count = lambda page: shown(page, 'ways_all', within='rv-count')
     assert count(client.get(f'{URL}&t={T}').text) == '0 of 0'
     answer(client, T, 'PS', names()[0])
     for url in (URL, f'{URL}&t={TASK}', f'{URL}&t={TASK}&step=ways', f'{URL}&t={T}&change=1'):
@@ -368,14 +377,14 @@ def test_from_step_3_only_the_techniques_of_the_threat_are_asked_and_it_leads_ba
     url = f'/rules/review?set=my-rules&threat=a:{aid}'
     assert 'id="ways-next"' in page and url.replace('&', '&amp;') in page
     text = client.get(url).text
-    assert 'of 1 attacks answered' in text and 'Back to step 3 of “Paper Fox”' in text and ONE not in text
-    r = client.post(url, data={**form(client, url, 'rv-form'), f'catch/{n_of(T, names()[0])}': '1'})
-    assert '2 attacks of this threat have no rule of yours' in r.text and 'No rule for all 2' in r.text
+    assert shown(text, 'answered').endswith(' of 1') and 'Paper Fox' in text and ONE not in text
+    r = client.post(url, data=no_to_rest({**form(client, url, 'rv-form'), f'catch/{n_of(T, names()[0])}': '1'}))
+    assert 'Techniques without a rule (2)' in r.text and 'No rule for all 2' in r.text
     done = client.post(url, data={**form(client, url, 'rv-none'), 'all': '1'})
     assert set(saved()) == {'T1059.001', 'T1204.002', 'T1566.001'} and set(choices('T1566.001').values()) == {'none'}
     # nothing is left: by itself back to step 3, which names the threat and not the whole rule set
     assert done.url.path == f'/assess/{aid}/detection' and 'id="ways-next"' not in done.text
-    assert 'All your rules for Paper Fox are answered.' in done.text and 'All your rules are answered' not in done.text
+    assert 'id="ways-answered"' in done.text and '<b>Ways reviewed:</b>' in done.text
     assert undo(client, done.text).status_code == 303 and 'T1566.001' not in saved()
 
 
@@ -383,7 +392,7 @@ def test_a_rule_without_the_technique_is_picked_and_then_asked_about(client):
     common.save_rules([rule('PS', T, 2), rule('Mail with a bad link', ONE, 3)], 'x')
     logs(client)
     url = f'/rules/review?set=my-rules&threat=a:{assess(client, "Paper Fox")}'
-    client.post(url, data={**form(client, url, 'rv-form'), 'catch/0': '1'})
+    client.post(url, data=no_to_rest({**form(client, url, 'rv-form'), 'catch/0': '1'}))
     data = form(client, url, 'rv-none')
     assert not any(k.startswith('has/') for k in data)
     wrong = client.post(url, data={**data, 'has/T1566.001': 'rule', 'pick/T1566.001': 'No such rule'})
@@ -399,13 +408,14 @@ def test_a_rule_without_the_technique_is_picked_and_then_asked_about(client):
 
 
 def test_the_rules_page_names_one_next_step(client):
+    """And when every rule is answered, none: an assessment starts on its own page."""
     common.save_rules([rule('Dump', ONE, 3), rule('PS', T, 2)], 'x')
     page = client.get('/rules').text
-    assert page.count('id="next-go"') == 1 and '1 with a yes or no and 1 with a choice' in page
+    assert page.count('id="next-go"') == 1 and shown(page, 'unanswered') == '2' and '>Review ways (2)</a>' in page
     client.post(URL, data={**form(client, URL, 'rv-quick'), KEY: 'yes'})
-    client.post(URL, data=form(client, URL, 'rv-form'))
+    client.post(URL, data=no_to_rest(form(client, URL, 'rv-form')))
     page = client.get('/rules').text
-    assert 'check your rules against a threat' in page and '1 of 5</b>' in page and 'href="/assess"' in page
+    assert 'id="next-go"' not in page and shown(page, 'ways_all') == '1 of 5' and 'href="/assess"' not in page
 
 
 def public(tid, way, *said):
@@ -491,9 +501,7 @@ def test_the_report_never_advises_to_build_a_rule_that_waits_for_its_answer(clie
     tech = next(t for t in res['techniques'] if t['id'] == T)
     assert tech['unanswered'] == ['SIEM: Encoded PowerShell command line']
     row = next(r for r in report.suggested_gaps(res) if r['techniques'] == T)
-    assert row['recommendation'].startswith(
-        'First answer which of the ways the rule SIEM: Encoded PowerShell command line catches.'
-    )
+    assert row['recommendation'].startswith('First review the ways of SIEM: Encoded PowerShell command line. Then:')
     page = client.get(f'/assess/{aid}/results').text
     assert 'id="next-unanswered"' in page and 'out of date' not in page
     answer(client, T, 'Encoded PowerShell command line', 'PowerShell in‑memory execution')

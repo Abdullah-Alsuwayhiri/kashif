@@ -31,10 +31,7 @@ if TYPE_CHECKING:
 DETTECT_SUFFIX = ' [DeTT&CT data source]'
 
 
-NOTHING_SEEN = (
-    'These log sources do not let you see any attack technique, so there is nothing to show. '
-    'Add log sources, or switch on data sources in the set you have, and try again.'
-)
+NOTHING_SEEN = 'No technique is visible with these logs. ' 'Add logs to the set, then try again.'
 
 
 def no_techniques(text: str) -> bool:

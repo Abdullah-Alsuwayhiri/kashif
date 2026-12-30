@@ -4,6 +4,7 @@ import json
 import os
 from typing import TYPE_CHECKING, Any
 
+from . import percent
 from . import ways as wy
 
 if TYPE_CHECKING:
@@ -23,6 +24,35 @@ def _n(res: dict, key: str) -> object:
     """A total; a percentage without anything to count is “–”."""
     v = res['totals'][key]
     return '–' if v is None else v
+
+
+def _said(percent_text: str) -> str:
+    """A percentage beside its name, which says "pct": the sign only where the number needs a word or a decimal."""
+    number = percent_text.removesuffix('%')
+    return number if number.isdecimal() else percent_text
+
+
+def _coverage_said(res: dict) -> dict[str, str]:
+    t = res['totals']
+    return {
+        'pct': _said(percent.of(t['visible'], t['techniques'])),
+        'pct_all': _said(percent.of(t['visible_all'], t['techniques_all'])),
+        'avg_visibility_pct': _said(percent.coverage(t, res['legend'])),
+    }
+
+
+def _assessment_said(res: dict) -> dict[str, str]:
+    return {f'{k}_pct': _said(v) for k, v in percent.result(res).items() if res['totals'][f'{k}_pct'] is not None}
+
+
+def _total(key: str, a: object, b: object, said_a: dict, said_b: dict) -> dict:
+    return {
+        'what': key.replace('_', ' '),
+        'a': a,
+        'b': b,
+        'said_a': said_a.get(key, a),
+        'said_b': said_b.get(key, b),
+    }
 
 
 def _ways(technique: dict) -> str:
@@ -80,6 +110,7 @@ def compare(ra: 'Run', rb: 'Run', att: 'Attack | None' = None) -> dict:
     }
     if ma['kind'] == 'coverage':
         ca, cb = _load(ra, 'coverage.json'), _load(rb, 'coverage.json')
+        said_a, said_b = _coverage_said(ca), _coverage_said(cb)
         for k in (
             'techniques',
             'visible',
@@ -90,7 +121,7 @@ def compare(ra: 'Run', rb: 'Run', att: 'Attack | None' = None) -> dict:
             'avg_visibility_pct',
             'gaps',
         ):
-            out['totals'].append({'what': k.replace('_', ' '), 'a': ca['totals'][k], 'b': cb['totals'][k]})
+            out['totals'].append(_total(k, ca['totals'][k], cb['totals'][k], said_a, said_b))
         sa, sb = ca['scores'], cb['scores']
         for tid in sorted(set(sa) | set(sb)):
             if sa.get(tid) != sb.get(tid):
@@ -100,6 +131,7 @@ def compare(ra: 'Run', rb: 'Run', att: 'Attack | None' = None) -> dict:
                 )
     elif ma['kind'] == 'assessment':
         aa, ab = _load(ra, 'assessment.json'), _load(rb, 'assessment.json')
+        said_a, said_b = _assessment_said(aa), _assessment_said(ab)
         for k in (
             'techniques',
             'groups',
@@ -110,7 +142,7 @@ def compare(ra: 'Run', rb: 'Run', att: 'Attack | None' = None) -> dict:
             'visible_not_detected',
             'overrides',
         ):
-            out['totals'].append({'what': k.replace('_', ' '), 'a': _n(aa, k), 'b': _n(ab, k)})
+            out['totals'].append(_total(k, _n(aa, k), _n(ab, k), said_a, said_b))
         wa, wb = aa.get('ways') or {}, ab.get('ways') or {}
         if wa.get('reviewed') or wb.get('reviewed'):  # runs from before the ways: '–'
             for k, what in WAYS_ROWS:

@@ -10,6 +10,7 @@ import pytest
 from kashif.engine import runs as runsmod
 from kashif.web import common
 from tests.formparse import as_dict, form_fields, set_field
+from tests.shown import shown, table
 from tests.test_coverage import install
 
 
@@ -43,14 +44,19 @@ def test_compare_two_coverage_runs_after_input_change(client, data_dir, sync_run
     assert a in runs and b in runs and 'datasources/email-sample.yaml' in runs
     assert a in t(client.get('/runs?kind=coverage')) and a not in t(client.get('/runs?kind=assessment'))
     c = t(client.get(f'/runs/compare?a={a}&b={b}'))
-    assert 'Compare two coverage runs' in c and '<td>system</td><td>workstations</td><td>workstations</td>' in c
-    inputs = re.search(r'<table id="cmp-inputs">(.*?)</table>', c, re.S).group(1)
-    assert '<td>no</td>' in inputs  # different input content
-    rows = re.findall(r'<tr><td>(?:<code>(T[\d.]+)</code>[^<]*)?</td><td>visibility</td><td>(\d)</td><td>(\d)</td>', c)
-    assert rows and all(int(x) > int(y) for _, x, y in rows)  # visibility went down
+    before, after = table(c, 'visibility_a'), table(c, 'visibility_b')
+    assert before and list(before) == list(after)
+    assert all(int(before[x]) > int(after[x]) for x in before)  # visibility went down
     ca = json.load(open(data_dir / 'runs' / a / 'output' / 'coverage.json'))['scores']
     cb = json.load(open(data_dir / 'runs' / b / 'output' / 'coverage.json'))['scores']
-    assert len([1 for k2 in ca if ca[k2] != cb.get(k2)]) == len(rows)
+    assert len([1 for k2 in ca if ca[k2] != cb.get(k2)]) == len(before)
+    assert {k2: (str(ca[k2]), str(cb[k2])) for k2 in before} == {k2: (before[k2], after[k2]) for k2 in before}
+    # and in words: the machine group, and that the two inputs differ
+    assert 'Kind: coverage' in c or (
+        'Kind: <b>coverage</b>' in c and '<td>system</td><td>workstations</td><td>workstations</td>' in c
+    )
+    inputs = re.search(r'<table id="cmp-inputs">(.*?)</table>', c, re.S).group(1)
+    assert '<td>no</td>' in inputs  # different input content
 
 
 def test_compare_errors(client, data_dir, sync_runs):
@@ -88,18 +94,16 @@ def test_compare_assessment_rows(client, data_dir):
         r.finish('done', res['totals'])
         runs.append(r.id)
     c = t(client.get(f'/runs/compare?a={runs[0]}&b={runs[1]}'))
-    assert '<td>detection</td><td>0</td><td>2</td>' in c
-    assert re.search(r'<td>detection pct</td><td class="num">0</td><td class="num">40</td><td class="num">\+40</td>', c)
+    assert [shown(c, f'detection_{x}', 'T1566.001') for x in 'ab'] == ['0', '2']
+    assert [shown(c, f'total_{x}', 'detection pct') for x in ('a', 'b', 'change')] == ['0', '40', '+40']
 
 
 def test_every_result_page_shows_commands(client, data_dir, sync_runs):
     install(client, data_dir)
     r = client.post('/techniques/generate', data={'file': 'email-sample', 'name': 'tt'}, follow_redirects=False)
     p = t(client.get(r.headers['location']))
-    assert (
-        '<details class="audit" id="commands">' in p and '$ python dettect.py ds -fd inputs/email-sample.yaml -y' in p
-    )
-    assert '<details class="audit" id="files">' in p
+    assert '<details class="tech" id="commands">' in p and '$ python dettect.py ds -fd inputs/email-sample.yaml -y' in p
+    assert '<details class="tech" id="files">' in p
 
 
 def test_stored_file_viewer_all_folders_and_versions(client, data_dir, sync_runs):

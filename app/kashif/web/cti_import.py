@@ -20,10 +20,7 @@ from .forms import MAX_REPORT, read, size
 Page = Callable[..., Response]
 
 MAX_FILES = 12
-NO_IDS = (
-    'No ATT&CK technique IDs (like T1566.001) were found. Many reports describe the attack without IDs: '
-    'use "Build from techniques" and tick what the report describes.'
-)
+NO_IDS = 'No technique IDs found. Threat reports without technique IDs are not read: make a custom threat.'
 
 
 def handle(request: Request, form: Any, page: Page) -> Response:
@@ -37,18 +34,18 @@ def handle(request: Request, form: Any, page: Page) -> Response:
     ups = [u for u in form.getlist('file') if hasattr(u, 'read') and getattr(u, 'filename', '')]
     pasted = (form.get('text') or '').strip()
     if len(ups) > MAX_FILES:
-        return page(request, 'report', 422, errors=[f'Choose at most {MAX_FILES} files at a time.'], pasted=pasted)
+        return page(request, 'report', 422, errors=[f'{MAX_FILES} files at most'], pasted=pasted)
     sources: list[tuple[str, bytes]] = []
     for u in ups:
         raw = read(u, MAX_REPORT)
         if raw is None:
-            why = f'{u.filename} is larger than {size(MAX_REPORT)}, the limit for one report. Paste the part with the techniques.'
+            why = f'{u.filename} is larger than {size(MAX_REPORT)}. Paste the part with the techniques.'
             return page(request, 'report', 422, errors=[why], pasted=pasted)
         sources.append((u.filename, raw))
     if pasted:
         sources.append(('pasted text', pasted.encode()))
     if not sources:
-        return page(request, 'report', 422, errors=['Choose a file or paste the text of the report.'])
+        return page(request, 'report', 422, errors=['No file and no text'])
     reports, errors = [], []
     for fname, raw in sources:
         try:
@@ -75,8 +72,7 @@ def handle(request: Request, form: Any, page: Page) -> Response:
     if not usable:
         mobile = sum(1 for r in reports for t in r['outside'] if att.outside(t[0]))
         msg = (
-            'The techniques in this report are ATT&CK for Mobile or ICS techniques. A threat assessment covers '
-            'Enterprise techniques, so there is nothing to assess here.'
+            'Only techniques of ATT&CK for Mobile or ICS found. An assessment covers Enterprise techniques.'
             if mobile
             else NO_IDS
         )
@@ -124,23 +120,30 @@ def _save_one(request: Request, form: Any, page: Page) -> Response:
     att = attack(S().core)
     ticked = [t for t in dict.fromkeys(form.getlist('technique')) if t in att.techniques]
     title = (form.get('name') or '').strip()[:80]
-    errors = [] if ticked else ['Tick at least one technique.']
+    errors = [] if ticked else ['No technique chosen']
     if not title:
-        errors.append('Give the threat a short name (it is shown in the results and the report).')
+        errors.append('Name is missing')
     if '}' in title:
         errors.append(thr.brace('The name'))
     if errors:
         shown = _shown(form.get('review') or '')
         if not shown:
-            return page(request, 'report', 422, errors=[*errors, 'Upload the report again to continue.'])
+            return page(request, 'report', 422, errors=[*errors, 'Upload the report again'])
         return _check(request, page, shown, ticked, title, 422, errors=errors)
     ts = tstore()
     scen = wz.create_unique(
         ts,
         slug_name(title) or 'threat',
         thr.build(title, '', ticked),
-        f'Threat assessment: {len(ticked)} techniques read from a report',
+        f'Threat assessment: {len(ticked)} technique{"" if len(ticked) == 1 else "s"} read from a report',
     )
+    return _saved(request, title, scen)
+
+
+def _saved(request: Request, title: str, scen: str) -> Response:
+    """On to the logs of a new assessment; with ?only=threat to the saved threat."""
+    if request.query_params.get('only') == 'threat':
+        return RedirectResponse(f'/threats/{scen}?saved=new', status_code=303)
     aid = wz.create(S(), title, {'kind': 'scenario', 'scenario': scen})
     return RedirectResponse(f'/assess/{aid}/logs', status_code=303)
 
@@ -174,20 +177,22 @@ def _save_many(request: Request, form: Any, page: Page) -> Response:
             groups.append((rname[:80], ids))
     errors = []
     if not groups:
-        errors.append('Tick at least one technique.')
+        errors.append('No technique chosen')
     if not title:
-        errors.append('Give the threat a short name (it is shown in the results and the report).')
+        errors.append('Name is missing')
     if len({g[0].lower() for g in groups}) != len(groups):
-        errors.append('Two reports have the same name; rename one of the files and upload again.')
+        errors.append('Two reports have the same name. Rename one file and upload again.')
     if not errors:
         text = thr.build_groups(groups)
         _, errors, _ = thr.validate(text, att)
     if errors:
-        return page(request, 'report', 422, errors=[*errors, 'Upload the reports again to continue.'])
+        return page(request, 'report', 422, errors=[*errors, 'Upload the reports again'])
     ts = tstore()
     n = len({t for _, ids in groups for t in ids})
     scen = wz.create_unique(
-        ts, slug_name(title) or 'threat', text, f'Threat assessment: {n} techniques read from {len(groups)} reports'
+        ts,
+        slug_name(title) or 'threat',
+        text,
+        f'Threat assessment: {n} technique{"" if n == 1 else "s"} read from {len(groups)} reports',
     )
-    aid = wz.create(S(), title, {'kind': 'scenario', 'scenario': scen})
-    return RedirectResponse(f'/assess/{aid}/logs', status_code=303)
+    return _saved(request, title, scen)

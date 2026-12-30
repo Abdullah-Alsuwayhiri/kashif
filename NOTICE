@@ -60,8 +60,15 @@ Summiting the Pyramid, implementation catalogue – https://github.com/center-fo
   Included in the app image, unmodified: DCC/implementation_catalog_with_attack_components.xlsx and LICENSE.
   Kashif shows its technique implementations as "ways"; it leaves out IDs that are not in ATT&CK 18.1 and merges two spelling variants.
 
-IBM Plex Sans and IBM Plex Mono – https://github.com/IBM/plex
+IBM Plex Mono – https://github.com/IBM/plex
   Copyright © 2017 IBM Corp. SIL Open Font License 1.1 (app/kashif/static/fonts/OFL.txt). Included.
+
+Schibsted Grotesk – https://github.com/schibsted/schibsted-grotesk, commit d485f61f105e1b3935f4d21dfb4d371359798603
+  Copyright 2023 The Schibsted-Grotesk Project Authors. SIL Open Font License 1.1
+  (app/kashif/static/fonts/OFL-SchibstedGrotesk.txt). Included, unchanged, from fonts/webfonts/ (SHA-256):
+  schibsted-grotesk-400.woff2 9c90d8cf65fffe63975783a7a05afcc85b7666104d6f377b25edc9e7295ed9c7
+  schibsted-grotesk-600.woff2 dce16ebaba351bfeea864c53f8336836d79723fda36d16981363451a76b2afa8
+  schibsted-grotesk-800.woff2 70181e15207b7294e167dc3cfed9a3184286d78a5efd06daa4859001596f96a5
 
 Python packages installed in the images (FastAPI, Starlette, Uvicorn, Jinja2, ruamel.yaml, PyYAML, Pygments,
 pandas, plotly, stix2, …) keep their own licences; see `pip-licenses` inside the image for the full list.

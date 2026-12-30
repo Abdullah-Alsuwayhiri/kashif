@@ -71,7 +71,7 @@ def import_groups(client):
 def test_generate_equals_manual_ds_y(client, data_dir, sync_runs, tmp_path):
     loc = generate(client, data_dir)
     page = t(client.get(loc))
-    assert 'Technique file email-tech created' in re.sub(r'<[^>]+>', '', page)
+    assert 'Score file: email-tech' in re.sub(r'<[^>]+>', '', page)
     assert 'python dettect.py ds -fd inputs/email-sample.yaml -y --local-stix-path' in page
     mine = (data_dir / 'techniques' / 'email-tech.yaml').read_text()
     # the manual command on the same input file
@@ -103,7 +103,7 @@ def test_editor_scenario_rows_auto_and_override_with_reason(client, data_dir, sy
     r = client.post('/techniques/email-tech', data=as_dict(f2), follow_redirects=False)
     assert r.status_code == 303
     page = t(client.get(r.headers['location']))
-    assert 'Saved as new version' in page and 'Reason now: gateway data incomplete' in page
+    assert 'Saved, version' in page and 'Now: gateway data incomplete' in page
     doc = YAML(typ='safe').load((data_dir / 'techniques' / 'email-tech.yaml').read_text())
     tech = next(x for x in doc['techniques'] if x['technique_id'] == 'T1566.001')
     log = tech['visibility'][0]['score_logbook']
@@ -214,7 +214,7 @@ def test_no_edit_save_changes_nothing_and_stale_refused(client, data_dir, sync_r
         == 303
     )
     r = client.post('/techniques/email-tech', data=as_dict(set_field(f, f't-{i}-d-0-score', '3')))
-    assert r.status_code == 409 and 'changed since you opened' in t(r)
+    assert r.status_code == 409 and 'changed after this page was opened' in t(r)
 
 
 def test_bad_values_and_dropdown_meanings(client, data_dir, sync_runs):

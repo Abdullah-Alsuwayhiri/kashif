@@ -1,81 +1,56 @@
 {% extends "base.html" %}
-{% import "_guide.html" as g %}
-{% block title %}Home{% endblock %}
+{% import "_parts.html" as p %}{% import "_macros.html" as m %}
+{% block title %}Map{% endblock %}
+{% macro calculate(text, main=True) %}<form method="post" action="/map/calculate"><input type="hidden" name="logs" value="{{ logs }}"><button class="{{ 'go' if main else 'ghost' }}" type="submit">{{ text }}</button></form>{% endmacro %}
+{% macro the_pair(when='') %}
+{% if choice %}{% call p.change(logs, rules, when=when) %}<form method="post" action="/map/pair" class="tools">
+  <label>Logs <select name="logs">{% for n in choice.logs %}<option{% if n == logs %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  <label>Rules <select name="rules">{% for n in choice.rules %}<option{% if n == rules %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  <button class="ghost" type="submit">Show</button></form>{% endcall %}{% else %}{{ p.formula(logs, rules, when=when) }}{% endif %}
+{% endmacro %}
 {% block body %}
-<div class="hero">
-  <div class="page-head">
-    <h1>What do you want to do?</h1>
-    <p class="does" data-does>Pick a goal. Kashif walks you through it one step at a time.</p>
-  </div>
-  {% if not sample %}
-  <form method="post" action="/sample/load" id="sample-load">
-    <button class="btn secondary big" type="submit" title="Adds a fictional example company: log sources, detection rules and a phishing threat. You can remove it with one click.">Try it with sample data</button>
-  </form>
-  {% endif %}
-</div>
-{% include "_core_problems.html" %}
-{% if request.query_params.get('removed') %}<div class="box ok" role="status">Sample data removed: {{ request.query_params.get('removed') }}.</div>{% endif %}
-{% if request.query_params.get('discarded') %}<div class="box ok" role="status">Draft discarded: {{ request.query_params.get('discarded') }}.</div>{% endif %}
-{% if sample %}
-<div class="sample-banner" role="status"><span><b>Sample data is loaded</b> (names start with “sample-”). It is an example only, not your environment.</span>
-  {% if sample.assessments %}<a href="/assess/{{ sample.assessments[-1] }}">Open the sample assessment →</a>{% endif %}
-  <form method="post" action="/sample/remove" id="sample-remove"><button class="btn small secondary" type="submit">Remove sample data</button></form></div>
-{% endif %}
+{% if found.working %}<meta http-equiv="refresh" content="5">{% endif %}
+{% if problems %}{% include "_core_problems.html" %}{% endif %}
+{% if sample %}{% call p.band(id='sample-here') %}<span>Sample data loaded</span>
+  <form method="post" action="/sample/remove" id="sample-remove"><button class="ghost" type="submit">Remove</button></form>{% endcall %}{% endif %}
+{% if found.working %}{% call p.band(id='map-running') %}<span><b>Calculating {{ logs }}</b> · {{ prog.elapsed }} s{% if prog.left is not none %} · about {{ [prog.left, 1]|max }} s left{% endif %}</span>{% endcall %}
+{% elif found.failed %}{% call p.note(True) %}<p id="map-failed"><b>Calculation failed:</b> {{ found.failed.error|truncate(400) }}</p><p><a href="/datasources/{{ logs }}">Open the logs</a> · <a href="/runs/{{ found.failed.id }}">Open the run</a></p>{% if mode != 'old' %}{{ calculate('Calculate') }}{% endif %}{% endcall %}{% endif %}
 
-{% if setup %}
-<section class="setup" id="setup">
-  <h2>Set up your environment first</h2>
-  <ol class="checklist">
-    <li class="{{ 'todo' }}"><span class="ck">1</span><div><b>Add your log sources</b> <span class="badge manual-b">required</span>
-      <div class="small">Every analysis starts from which logs you collect, and on which machines.
-      {% if env.empty_sets %}You have {{ env.empty_sets|length }} set{{ 's' if env.empty_sets|length != 1 }} ({{ env.empty_sets|join(', ') }}) without quality scores yet – results would be empty.{% endif %}</div></div>
-      {% if env.empty_sets %}<a class="btn" href="/datasources/{{ env.empty_sets[0] }}?then=/">Fill in {{ env.empty_sets[0] }}</a>{% else %}<a class="btn" href="/datasources">Add log sources</a>{% endif %}</li>
-    <li class="{{ 'done' if env.rules else 'todo' }}"><span class="ck">{{ '✓' if env.rules else '2' }}</span><div><b>Add your detection rules</b> <span class="badge">optional</span>
-      <div class="small">{% if env.rules %}{{ env.rules }} rule{{ 's' if env.rules != 1 }} saved.{% else %}They fill in detection scores for you; without them you set scores by hand.{% endif %}</div></div>
-      <a class="btn secondary" href="/rules">{{ 'Edit rules' if env.rules else 'Add rules' }}</a></li>
-  </ol>
-</section>
+<h1>Map</h1>
+{% set url = '/coverage/result/' ~ found.done.id ~ '?rules=' ~ rules|urlencode if mode in ('now', 'old') else '' %}
+{% if mode == 'day_one' %}
+<p>No log sources</p>
+<div class="tools"><a class="go" href="/datasources/new" id="say-logs">Add log sources</a>{% if not sample %}<form method="post" action="/sample/load" id="sample-load"><button class="ghost" type="submit">Load sample data</button></form>{% endif %}</div>
+{% elif mode == 'empty' %}
+{{ the_pair() }}
+<p>The logs have no quality scores</p>
+<div class="tools"><a class="go" href="/datasources/{{ logs }}?then=/">Add quality scores</a></div>
+{% elif mode == 'uncalculated' %}
+{{ the_pair() }}
+<p>{{ words.NOT_CALCULATED.label }}</p>
+{% if not found.working and not found.failed %}<div class="tools">{{ calculate('Calculate' ~ (' (about ' ~ about_seconds ~ ' s)' if about_seconds else '')) }}</div>{% endif %}
+{% elif mode == 'old' %}
+{{ the_pair(day) }}
+{% call p.old_numbers(found.what) %}{% if not found.working %}{{ calculate('Update' ~ (' (about ' ~ about_seconds ~ ' s)' if about_seconds else '')) }}{% endif %}{% endcall %}
+{{ m.sight(counts, url ~ '&show=') }}
+{{ m.starting(logs_now, '/datasources/' ~ logs ~ '?review=&then=/#here') }}
 {% else %}
-<p class="env-bar" id="env-bar"><span>Your environment:</span>
-  {% if env.sets %}<span id="env-ready"><span class="env-n">{{ env.ready }}</span> log-source set{{ 's' if env.ready != 1 }} ready</span>
-  {% if env.not_scored %}<span id="env-not-scored"><span class="env-n">{{ env.not_scored }}</span> not scored yet</span>{% endif %}{% else %}<span>no log sources of your own yet</span>{% endif %}
-  <span><span class="env-n">{{ env.rules }}</span> detection rule{{ 's' if env.rules != 1 }}</span>
-  {% if env.sample_sets or env.sample_rules %}<span class="muted" id="env-sample">Sample: {{ env.sample_sets }} log-source set{{ 's' if env.sample_sets != 1 }}, {{ env.sample_rules }} sample rule{{ 's' if env.sample_rules != 1 }}</span>{% endif %}
-  <span><a href="/datasources">Edit log sources</a> <a href="/rules">Edit rules</a></span></p>
+{{ the_pair(day) }}
+{{ m.sight(counts, url ~ '&show=') }}
+{{ m.starting(logs_now, '/datasources/' ~ logs ~ '?review=&then=/#here') }}
 {% endif %}
 
-<h2 class="sr">Analyze</h2>
-<div class="choices main-goals{{ ' dimmed' if setup }}" id="goals">
-  {{ g.choice('/assess', 'threat', 'Am I ready for a specific threat?', 'Pick an attacker group or attack scenario: see what your logs can see and what your rules detect.',
-     when='Before a threat-focused review.', need='Log sources; rules help.', get='Three matrices, a plain summary, next steps, a report.',
-     state=('Needs log sources first' if setup else ''), id='goal-assess') }}
-  {{ g.choice('/coverage', 'coverage', 'What can my logs see?', 'See which attack techniques in all of MITRE ATT&CK® your log sources give you visibility into.',
-     when='To find blind spots.', need='Log sources.', get='A coverage map, biggest gaps, logs that add most.',
-     state=('Needs log sources first' if setup else ''), id='goal-coverage') }}
-</div>
-{% if not setup %}<div class="choices setup-goals">
-  {{ g.choice('/datasources', 'logs', 'Set up my log sources', 'Which logs you collect (email, proxy, EDR …), and on which machines.',
-     state=(env.sets ~ ' set' ~ ('s' if env.sets != 1 else '') ~ ', ' ~ env.ready ~ ' ready') if env.sets else 'Required – none of your own yet', id='goal-logs', go='Open') }}
-  {{ g.choice('/rules', 'rules', 'Add my detection rules', 'Your SIEM and EDR rules and the attack techniques each one detects.',
-     state=(env.rules ~ ' rule' ~ ('s' if env.rules != 1 else '')) if env.rules else 'Optional – none of your own yet', id='goal-rules', go='Open') }}
-</div>{% else %}<span id="goal-logs" hidden></span><span id="goal-rules" hidden></span>{% endif %}
-<div class="tools" id="tools">
-  <a class="tool" href="/reports" id="goal-reports"><b>My reports</b> <span class="muted small">{{ env.reports }} report{{ 's' if env.reports != 1 }} · edit and export PDF</span></a>
-  <a class="tool" href="/sigma" id="goal-sigma"><b>Find Sigma rules for my gaps</b> <span class="muted small">public rule ideas per technique</span></a>
-</div>
+{% if mode in ('now', 'old') %}
+<div class="tools"><label for="map-find">Find</label><input class="txt find" id="map-find" type="search" placeholder="Name or ID" autocomplete="off" aria-describedby="map-found"><span class="found-at"><span class="found" id="map-found" aria-live="polite" hidden></span></span><a href="{{ url }}" id="map-table">Show as table</a></div>
+{% endif %}
+{% if field %}{{ p.field(field, past=(mode == 'old'), url=url, all={'day_one': words.DARK.label, 'uncalculated': words.NOT_CALCULATED.label}.get(mode, '')) }}{% endif %}
+{% if mode in ('now', 'old') %}
+{{ p.legend() }}
+{% if by_hand and mode == 'now' %}<p id="map-by-hand">Visibility set by hand in assessments: {{ by_hand }}</p>{% endif %}
+{% elif mode == 'uncalculated' %}<div class="legend"><span><i class="vn"></i>{{ words.NOT_CALCULATED.label }}</span></div>
+{% elif mode == 'day_one' %}<div class="legend"><span><i class="v0"></i>{{ words.DARK.label }}</span></div>{% endif %}
 
-<section>
-  <h2>Recent work</h2>
-  {% if recent %}
-  <ul class="recent" id="recent">
-  {% for r in recent %}<li><span class="r-kind">{{ r.kind }}</span><a href="{{ r.url }}">{{ r.title }}</a>
-    {% if r.sample %}<span class="badge sample-b">sample</span>{% endif %}
-    {% if r.state and r.state != 'report' %}<span class="badge st-{{ r.state }}">{{ r.state }}</span>{% endif %}
-    {% if r.state == 'draft' %}<a class="small danger-link" href="/items/assessments/{{ r.id }}/delete">Discard draft</a>{% endif %}
-    <span class="r-when">{{ r.when }}</span></li>{% endfor %}
-  </ul>
-  {% else %}
-  <div class="empty"><strong>Nothing yet</strong>Your assessments, coverage results and reports will be listed here, one click to reopen.</div>
-  {% endif %}
-</section>
+<section id="do-next"><h2>Next steps</h2>
+{% if next %}{{ p.next(next) }}{% else %}{% call p.empty() %}<p>No next steps</p>{% endcall %}{% endif %}</section>
 {% endblock %}
+{% block scripts %}<script src="{{ static_url('map.js') }}"></script>{% endblock %}

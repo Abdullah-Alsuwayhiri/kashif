@@ -1,65 +1,69 @@
 {% extends "base.html" %}
 {% import "_review.html" as rv %}
-{% import "_tour.html" as tour %}
-{% set attack_ids = True %}
-{% block title %}{{ c.id }}: which ways do my rules catch?{% endblock %}
+{% block title %}Review ways: {{ c.id }}{% endblock %}
 {% set names = one.rules|join(' · ') %}{% set many = c.asks|length > 1 or one.of > 1 %}
 {% macro way(w, i) %}{% set n = w.n %}{% set key = n|string %}
-{% set on = (typed.get('catch/' ~ key) is not none) if typed else w.on %}
+{% set said = (typed.get('catch/' ~ key) or [''])[0] if typed else ('1' if w.on else '0' if known and w.choice not in ('na', 'other') else '') %}
 {% set na = (typed.get('na/' ~ key) is not none) if typed else w.choice == 'na' %}
 <div class="rv-way" data-n="{{ n }}" data-way="{{ w.way }}" data-only="{{ (w.machines or [])|tojson|forceescape }}" data-others="{{ w.others|tojson|forceescape }}">
-  <label class="rv-pick"><input type="checkbox" name="catch/{{ n }}" value="1" {% if on %}checked{% endif %} data-all aria-label="{{ names }} catches: {{ w.way }}" aria-describedby="rv-why-{{ n }}"><span class="rv-key js-only" aria-hidden="true">{{ i }}</span> <span class="rv-name">{{ w.way|hyphens }}</span></label>
+  <input type="hidden" name="ask-way" value="{{ n }}">
+  <div class="rv-q"><span class="rv-name" id="rv-name-{{ n }}"><span class="rv-key js-only" aria-hidden="true">{{ i }}</span> {{ w.way|hyphens }}</span>
+    <fieldset class="rv-yn" aria-labelledby="rv-name-{{ n }}"><label><input type="radio" name="catch/{{ n }}" value="1" {% if said == '1' %}checked{% endif %} data-all aria-describedby="rv-why-{{ n }}"> Yes <kbd class="js-only">Y</kbd></label>
+      <label><input type="radio" name="catch/{{ n }}" value="0" {% if said == '0' %}checked{% endif %} data-none> No <kbd class="js-only">N</kbd></label></fieldset></div>
   <div class="rv-body">
-    <div class="rv-tags" id="rv-why-{{ n }}">{% if many %}<span class="rv-by" {% if not on %}hidden{% endif %}>Caught by {{ names }}</span>{% endif %}
-      {% if w.others %}<span class="small muted">{{ 'Also' if many else 'Already' }} caught by {{ w.others|join(', ') }}</span>{% endif %}
-      {% if w.fit %}<span class="rv-fit">Hint: your rule also says {% for x in w.fit %}<mark>{{ x }}</mark>{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}<span class="rv-fit" data-extra hidden></span>
-      <span class="badge" data-na-tag {% if not na %}hidden{% endif %}>Not counted: cannot happen here</span></div>
-    {% if w.also %}<div class="small muted rv-also">Also listed as {% for x in w.also %}“{{ x.way|hyphens }}”{{ ', ' if not loop.last }}{% endfor %}. It counts once.</div>{% endif %}
+    <div class="rv-tags" id="rv-why-{{ n }}">{% if many %}<span class="rv-by" {% if said != '1' %}hidden{% endif %}>Covered by {{ names }}</span>{% endif %}
+      {% if w.others %}<span class="mid">Rules: {{ w.others|join(', ') }}</span>{% endif %}
+      {% if w.fit %}<span class="rv-fit">Same words as the rule: {% for x in w.fit %}<mark>{{ x }}</mark>{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}<span class="rv-fit" data-extra hidden></span>
+      <span class="tag" data-na-tag {% if not na %}hidden{% endif %}>Not applicable</span></div>
+    {% if w.also %}<div class="mid rv-also">Duplicate: {% for x in w.also %}“{{ x.way|hyphens }}”{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
     {{ rv.steps(w) }}
+    {% if w.state in ('part', 'elsewhere', 'logged') %}<div class="way-reach">{% if w.state == 'part' %}<b>{{ words.SOME.label }}:</b> {{ only_on(w.at) }}{% elif w.state == 'logged' %}<b>Not covered:</b> records only (score 0){% else %}<b>Not covered:</b> rule on {{ only_on(w.at) }}, way not applicable there{% endif %}</div>{% endif %}
+    {% if w.elsewhere %}<div class="rv-hint js-only" data-elsewhere>No machine group: {{ w.elsewhere }} <button type="button" class="ghost" data-na="{{ n }}">Not applicable</button></div>{% endif %}
     <details class="rv-d rv-more"{% if na and typed %} open{% endif %}><summary aria-label="Details of {{ w.way }}">Details</summary>
-      {{ rv.more(w, c.id, set_name, one.id) }}{% for x in w.also %}<p class="muted">The same attack, as MITRE describes it under “{{ x.way|hyphens }}”:</p>{% for s in x.all_steps %}{{ rv.steps_table(s) }}{% endfor %}{% endfor %}
-      <h3>Other answers</h3>
-        <p><label class="inline-l"><input type="checkbox" name="na/{{ n }}" value="1" {% if na %}checked{% endif %}> This cannot happen here</label> <span class="muted small">For example a cloud way when you have no cloud. It is taken out of the count.</span></p>
-        <p><label class="inline-l">It is the same as <select name="repeats/{{ n }}"><option value="">no other way</option>{% for o in c.rows if o.way != w.way %}<option value="{{ o.way }}" {% if o.way == w.repeats %}selected{% endif %}>{{ o.way }}</option>{% endfor %}</select></label> <span class="muted small">Then the two count as one.</span></p>
-        <p><label>Another rule of mine catches it<input type="text" name="more/{{ n }}" list="rv-rules" value="{{ (typed.get('more/' ~ key) or [''])[0] }}" placeholder="search your rules" autocomplete="off"></label> <span class="muted small">This rule misses it, but a second rule of yours would raise an alert. Then it counts as covered by that rule.</span></p></details>
-    {% if w.state in ('part', 'elsewhere', 'logged') %}<div class="small way-reach">{% if w.state == 'part' %}<b>Partly covered now:</b> {{ only_on(w.at) }}{% elif w.state == 'logged' %}<b>Not covered now:</b> the rule only logs and gives no alert (score 0){% else %}<b>Not covered now:</b> the rule runs on {{ only_on(w.at) }}, and this way cannot happen there{% endif %}</div>{% endif %}
-    {% if w.elsewhere %}<div class="rv-hint js-only" data-elsewhere>Its name says “{{ w.elsewhere }}”, and none of your machine groups is one. <button type="button" class="btn small secondary" data-na="{{ n }}">It cannot happen here</button></div>{% endif %}
+      {{ rv.more(w, c.id, set_name, one.id) }}{% for x in w.also %}<p class="mid">{{ x.way|hyphens }}</p>{% for s in x.all_steps %}{{ rv.steps_table(s) }}{% endfor %}{% endfor %}
+        <p><label class="inline-l"><input type="checkbox" name="na/{{ n }}" value="1" {% if na %}checked{% endif %}> Not applicable</label></p>
+        <p><label class="inline-l">Duplicate of <select name="repeats/{{ n }}"><option value="">–</option>{% for o in c.rows if o.way != w.way %}<option value="{{ o.way }}" {% if o.way == w.repeats %}selected{% endif %}>{{ o.way }}</option>{% endfor %}</select></label></p>
+        <p><label>Other rule<input type="text" name="more/{{ n }}" list="rv-rules" value="{{ (typed.get('more/' ~ key) or [''])[0] }}" placeholder="Search rules" autocomplete="off"></label></p></details>
   </div>
 </div>{% endmacro %}
 {% block body %}
-<p class="crumbs"><a href="/rules">Detection rules</a> / <a href="/rules?set={{ set_name }}">{{ set_name }}</a>{% if assessment %} / for “{{ assessment }}”{% endif %} / which ways do my rules catch?</p>
-{{ rv.strip(q, left, total, sums, set_name, assessment) }}
+{{ rv.crumbs(set_name, assessment) }}
 {{ rv.messages(flash, undo, base, query, errors) }}
+{{ rv.strip(q, left, total, sums, set_name, assessment) }}
+{% call rv.tri(side) %}
 <form method="post" action="{{ action }}" id="rv-form" data-groups="{{ c.machines|tojson|forceescape }}" data-rules="{{ c.reach|tojson|forceescape }}" data-mine="{{ one.rules|tojson|forceescape }}">
 <input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="kind" value="card"><input type="hidden" name="t" value="{{ c.id }}">
 {% for x in one.rules %}<input type="hidden" name="rule" value="{{ x }}">{% endfor %}
 {% for w in c.hidden %}<input type="hidden" name="repeats/{{ w.n }}" value="{{ w.repeats }}">{% endfor %}
-<section class="card rv-card" id="rv-card">
+<section class="rv-card" id="rv-card">
+  <p class="id">{{ c.id }}</p><p class="rv-tech">{{ c.name }}</p>
   {% if one.rules %}
-  {% if many %}<ol class="rv-turns" aria-label="Your rules for {{ c.id }}">{% for x in c.asks %}<li {% if x.id == one.id %}aria-current="step"{% endif %}>{{ x.n }} {{ x.rules|join(' · ') }}</li>{% endfor %}</ol>{% endif %}
-  <div class="rv-head"><p class="rv-of">Your rule{% if one.of > 1 %} <span class="muted">({{ one.n }} of {{ one.of }} for this attack)</span>{% endif %}</p>
-  <h1 id="rv-rule">{{ names }}</h1> {{ tour.button('questions') }}</div>
-  {{ tour.window('questions') }}
+  {% if many %}<ol class="rv-turns" aria-label="Rules for {{ c.id }}">{% for x in c.asks %}<li {% if x.id == one.id %}aria-current="step"{% endif %}>{{ x.n }} {{ x.rules|join(' · ') }}</li>{% endfor %}</ol>{% endif %}
+  <p class="rv-of">Rule{% if one.of > 1 %} {{ one.n }} of {{ one.of }}{% endif %}</p>
+  <h1 id="rv-rule">{{ names }}</h1>
   {{ rv.looks(mine, true) }}
-  {% if one.rules|length > 1 %}<p class="small muted">These {{ one.rules|length }} have similar names, so one answer covers all of them. <a href="{{ split_link }}">Answer one by one</a></p>{% endif %}
+  {% if one.rules|length > 1 %}<p class="mid">{{ one.rules|length }} rules with similar names, one answer <a class="ghost" href="{{ split_link }}">Separate rules</a></p>{% endif %}
+  {% if waits %}<p class="note warning"><b>! {{ words.WAITING.label }}</b><span>since {{ waits }}</span></p>{% endif %}
   {{ rv.again(why, one) }}
-  <p class="rv-ask-line" id="rv-q"><b><code>{{ c.id }}</code> {{ c.name }}</b> can be done in {{ c.lines|length }} way{{ 's' if c.lines|length != 1 }}. {{ 'Which ones does' if c.lines|length != 1 else 'Does' }} your rule catch{{ ' it' if c.lines|length == 1 }}?</p>
-  {% else %}<h1 id="rv-q">Is one of these caught by a rule of yours?</h1><p class="small"><code>{{ c.id }}</code> {{ c.name }}. No rule of this set names it. You can still pick a rule under “Details”.</p>{% endif %}
-  <p class="small muted rv-rulehelp">Tick a way if your rule would raise an alert. Catching one of its steps is enough. Not sure? Leave it empty: it then shows as a gap, never as covered. <button type="button" class="link js-only" data-open-all aria-pressed="false">Show the steps of every way</button>{% if pairs_n %} · <a href="{{ same_link }}">Which of these are the same attack?</a>{% endif %}</p>
+  <h2 id="rv-q">{{ words.WAYS.label }} ({{ c.lines|length }})</h2>
+  {% else %}<h1 id="rv-q">{{ c.id }} {{ c.name }}</h1><p class="mid">No rule for this technique</p>{% endif %}
+  <p class="mid rv-rulehelp">Yes: the rule finds one of the steps. Not sure: No. <button type="button" class="link js-only" data-open-all aria-pressed="false">Show all steps</button>{% if pairs_n %} · <a href="{{ same_link }}">Compare similar ways</a>{% endif %}</p>
   {% for w in c.lines %}{{ way(w, loop.index) }}{% endfor %}
-  {% if one.rules and not mine|selectattr('looks_for', 'defined')|list %}<details class="rv-d rv-paste js-only"><summary>Still not sure? Compare with the search of your rule</summary>
-    <label>Paste the search or condition of the rule<textarea id="rv-text" rows="4" placeholder="process.name = powershell.exe AND command_line = *EncodedCommand*"></textarea></label>
-    <p><button type="button" class="btn small secondary" id="rv-compare" data-url="/rules/review/fits?set={{ set_name|urlencode }}" data-t="{{ c.id }}">Mark the ways with the same words</button> <span class="small muted" id="rv-compared" aria-live="polite">It is compared on this computer and not saved.</span></p>
-    {% if edit %}<p class="small">To keep it for next time, <a href="{{ edit }}">write it into the rule</a>.</p>{% endif %}</details>{% endif %}
+  {% if one.rules and not mine|selectattr('looks_for', 'defined')|list %}<details class="rv-d rv-paste js-only"><summary>Compare with the search of the rule</summary>
+    <label>Search of the rule<textarea id="rv-text" rows="4" placeholder="process.name = powershell.exe AND command_line = *EncodedCommand*"></textarea></label>
+    <p><button type="button" class="ghost" id="rv-compare" data-url="/rules/review/fits?set={{ set_name|urlencode }}" data-t="{{ c.id }}">Compare</button> <span class="mid" id="rv-compared" aria-live="polite">Stays on this computer. Not saved.</span></p>
+    {% if edit %}<p><a class="ghost" href="{{ edit }}">Edit rule</a></p>{% endif %}</details>{% endif %}
 </section>
 <datalist id="rv-rules">{% for l in labels %}<option value="{{ l }}">{% endfor %}</datalist>
-<div class="sticky-save rv-foot"><button class="btn" type="submit" id="rv-save" data-next="{{ 'Next rule' if next_rule else 'Save and go on' }}">{{ 'Save. Next rule' if next_rule else 'Save and go on' }} →</button>
-  {% if next_rule %}<span class="small" id="rv-next-rule">Next for this attack: <b>{{ next_rule }}</b></span>{% endif %}
-  {% if skip %}<a class="btn secondary" id="rv-skip" href="{{ skip }}">Skip for now</a>{% endif %}
-  <span class="small" id="rv-will" aria-live="polite"></span>
-  <a class="rv-stop" href="{{ back }}">{{ back_text }}</a></div>
-</form>
-<p class="small muted rv-end"><span class="js-only">Keys: 1–9 tick a way, Enter saves, S skips, U takes the last answer back. </span><a href="/rules/ways?set={{ set_name }}&amp;show=all&amp;q={{ c.id }}">More choices for this technique</a>: machine groups, a way of your own. <a href="/rules/ways?{{ query }}">All techniques in one table</a>, also as Excel.</p>
-<details class="small muted"><summary>Where do these ways come from?</summary><p>{{ note }}</p></details>
+<p class="mid" id="rv-will" aria-live="polite">Not saved yet</p>
+<div class="rv-foot"><span class="actions">{% if before %}<a class="ghost" id="rv-before" href="{{ before }}">Previous <kbd class="js-only">K</kbd></a>{% endif %}
+  {% if skip %}<a class="ghost" id="rv-skip" href="{{ skip }}">Next <kbd class="js-only">J</kbd></a>{% endif %}
+  {% if one.rules and not known and not waits %}<button class="ghost" type="submit" name="owner" value="1" id="rv-owner" formnovalidate>Not my rule <kbd class="js-only">U</kbd></button>{% endif %}
+  {% if c.lines|length > 1 %}<button class="ghost" type="submit" name="rest" value="no" id="rv-rest">No to the rest</button>{% endif %}</span>
+  <button class="go" type="submit" id="rv-save" >Save</button></div>
+{% if next_rule %}<p class="mid" id="rv-next-rule">Next rule: <b>{{ next_rule }}</b></p>{% endif %}
+</form>{% endcall %}
+<p><a class="rv-stop" href="{{ back }}">{{ back_text }}</a></p>
+{{ rv.more_ways(set_name, query, c.id) }}
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('review.js') }}"></script>{% endblock %}

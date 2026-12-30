@@ -202,8 +202,8 @@ def tech_edit_save(request: Request, form: PageForm, name: str) -> Response:
             out = Saved(clash=[str(e)])
     if out.clash:
         errors = [
-            'The file changed since you opened this page. Nothing was saved. What you typed is still below; check it and '
-            f'press Save again. Changed meanwhile: {"; ".join(out.clash[:8])}'
+            'Not saved: the file changed after this page was opened. The input is still below; check it and '
+            f'save again. Changed meanwhile: {"; ".join(out.clash[:8])}'
             + (f'; and {len(out.clash) - 8} more.' if len(out.clash) > 8 else '.')
         ]
     if errors := errors or out.errors:
@@ -214,6 +214,17 @@ def tech_edit_save(request: Request, form: PageForm, name: str) -> Response:
     rev = out.rev or 'same'
     qs = '&'.join(f'{k}={quote(v)}' for k, v in keep.items() if v)
     return RedirectResponse(f'/techniques/{name}?saved={rev}' + ('&' + qs if qs else ''), status_code=303)
+
+
+@router.post('/techniques/{name}/calculate', response_class=HTMLResponse)
+def tech_calculate(name: str) -> Response:
+    """Calculate the visibility in this file again from its log sources; the scores a person saved stay."""
+    check_tech_name(name)
+    logs, _ = rulesets.pair_of(S(), name)
+    if not tfstore().exists(name) or not store().exists(logs):
+        raise HTTPException(404, 'The log sources of these scores are not there any more.')
+    run = run_again.scores(logs, name)
+    return RedirectResponse(f'/runs/{run.id}' if run else f'/techniques/{name}', status_code=303)
 
 
 @router.get('/techniques/{name}/download')

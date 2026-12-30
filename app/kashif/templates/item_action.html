@@ -1,37 +1,45 @@
 {% extends "base.html" %}
 {% import "_guide.html" as g %}
-{% block title %}{{ 'Delete' if action.startswith('delete') else 'Rename' }} {{ k.one }}{% endblock %}
+{% block title %}{{ 'Delete' if action.startswith('delete') else action|capitalize }} {{ k.one }}{% endblock %}
 {% block body %}
 {% if action == 'delete' %}
-{{ g.head('Delete ' ~ k.one ~ '?', 'It goes to the Trash (Settings → Trash), where you can restore it or delete it permanently.', [(k.label, k.list)]) }}
+{{ g.head('Delete ' ~ k.one ~ '?', '', [(k.label, k.list)]) }}
 <div class="card confirm-card" id="confirm-delete">
-  <p class="summary-line">Move <b>{{ title }}</b>{% if name not in title %} <span class="muted">({{ name }})</span>{% endif %} to the Trash.</p>
+  <p class="summary-line"><b>{{ title }}</b>{% if name not in title %} <span class="muted">({{ name }})</span>{% endif %} · can be restored from Deleted items</p>
   {% if users %}
-  <div class="box warn" id="in-use"><strong>Still used by:</strong><ul>{% for t, u in users %}<li><a href="{{ u }}">{{ t }}</a></li>{% endfor %}</ul>
-    {% if kind in ('datasources', 'threats', 'techniques') %}Finished runs and reports keep their own copy of the inputs, so they stay readable. Assessments that use it need another one picked before they can run again.{% elif kind == 'runs' %}Reports made from this run need it to show their numbers: restore it from the Trash if a report stops opening.{% endif %}</div>
-  {% else %}<p class="ok">Nothing else uses it.</p>{% endif %}
-  {% if kind == 'rules' %}<div class="box info" id="scores-go-too">{% if scores %}<strong>The detection scores saved with this rule set go to the Trash with it</strong> (log sources: {{ scores|map(attribute=0)|join(', ') }}). They are archived, not erased: restoring the rule set brings its scores back. A new rule set with the same name starts without them. Finished results and reports stay as they are.{% else %}No detection scores were saved with this rule set.{% endif %}</div>{% endif %}
-  {% if kind == 'datasources' %}<div class="box info" id="scores-go-too">{% if scores %}<strong>The detection scores made from these log sources go to the Trash with them</strong> (rule sets: {{ scores|map(attribute=1)|join(', ') }}). They are archived, not erased: restoring the log sources brings their scores back. New log sources with the same name start without them. Finished results and reports stay as they are.{% else %}No detection scores were made from these log sources.{% endif %}</div>{% endif %}
+  <div class="box warn" id="in-use"><strong>Used by:</strong><ul>{% for t, u in users %}<li><a href="{{ u }}">{{ t }}</a></li>{% endfor %}</ul>
+    {% if kind in ('datasources', 'threats', 'techniques') %}Runs and reports keep their own copy. Assessments need another one before they can run again.{% elif kind == 'runs' %}Reports made from this run do not open without it.{% endif %}</div>
+  {% else %}<p class="ok">Not used by anything else</p>{% endif %}
+  {% if kind == 'rules' %}<div class="box info" id="scores-go-too">{% if scores %}<strong>Its saved scores are deleted with it</strong> (logs: {{ scores|map(attribute=0)|join(', ') }}) and come back with “Restore”. A new set with the same name starts without them. Results and reports do not change.{% else %}No saved scores{% endif %}</div>{% endif %}
+  {% if kind == 'datasources' %}<div class="box info" id="scores-go-too">{% if scores %}<strong>The saved scores are deleted with it</strong> (rule sets: {{ scores|map(attribute=1)|join(', ') }}) and come back with “Restore”. A new set with the same name starts without them. Results and reports do not change.{% else %}No saved scores{% endif %}</div>{% endif %}
   <form method="post" action="/items/{{ kind }}/{{ name }}/delete" class="wizard-nav" id="delete-form">
-    <a class="btn secondary" href="{{ k.url.format(n=name) }}">Cancel</a>
-    <button class="btn danger" type="submit">Move to Trash</button></form>
+    <a class="ghost" href="{{ k.url.format(n=name) }}">Cancel</a>
+    <button class="btn danger" type="submit">Delete</button></form>
 </div>
 {% elif action == 'delete-rule' %}
-{{ g.head('Delete this rule?', 'The rule is removed from your detection rules. Earlier versions of the list stay in its history (Detection rules → Details).', [('Detection rules', '/rules'), (set_name, '/rules?set=' ~ set_name)]) }}
+{{ g.head('Delete rule?', '', [('Rules', '/rules'), (set_name, '/rules?set=' ~ set_name)]) }}
 <div class="card confirm-card" id="confirm-delete">
-  <p class="summary-line">Delete <b>{{ title }}</b> ({{ rule.techniques|join(', ') }}, score {{ rule.score }}).</p>
-  <p class="muted small">Scores already saved in assessments stay as they are; new assessments will not be prefilled from it.</p>
+  <p class="summary-line"><b>{{ title }}</b> ({{ rule.techniques|join(', ') }}, score {{ rule.score }})</p>
+  <p class="muted small">Saved scores do not change. Earlier versions stay under Rules, Versions.</p>
   <form method="post" action="/rules/{{ name }}/delete?set={{ set_name }}" class="wizard-nav" id="delete-form"><input type="hidden" name="base" value="{{ base }}">
-    <a class="btn secondary" href="/rules?set={{ set_name }}">Cancel</a><button class="btn danger" type="submit">Delete rule</button></form>
+    <a class="ghost" href="/rules?set={{ set_name }}">Cancel</a><button class="btn danger" type="submit">Delete rule</button></form>
 </div>
+{% elif action == 'duplicate' %}
+{{ g.head('Duplicate ' ~ name, 'Copies everything' ~ (', with the saved scores' if kind == 'rules'), [(k.label, k.list)]) }}
+{% include "_messages.html" %}
+<form method="post" action="/items/{{ kind }}/{{ name }}/duplicate" class="card" id="duplicate-form">
+  <label>Name of the copy<input name="new" value="{{ new }}" required pattern="[a-z0-9][a-z0-9_\-]{1,62}">
+    <span class="help">Lower-case letters, digits, “-” or “_”</span></label>
+  <div class="wizard-nav"><a class="ghost" href="{{ k.url.format(n=name) }}">Cancel</a><button class="go" type="submit">Duplicate</button></div>
+</form>
 {% else %}
-{{ g.head('Rename ' ~ k.one, 'Links from runs, reports and bookmarks keep working: the old name opens the new one.', [(k.label, k.list)]) }}
+{{ g.head('Rename ' ~ k.one, 'Old links keep working', [(k.label, k.list)]) }}
 {% include "_messages.html" %}
 <form method="post" action="/items/{{ kind }}/{{ name }}/rename" class="card" id="rename-form">
-  <label>New name<input name="new" value="{{ new }}" required pattern="[a-z0-9][a-z0-9_\-]{1,62}">
-    <span class="help">Lower-case letters, digits, “-” or “_”. Now: <code>{{ name }}</code>.</span></label>
-  {% if users or kind in ('datasources', 'rules') %}<p class="small">Updated with it: {% if not users %}nothing else uses it{% endif %}{% for t, u in users %}{{ t }}{{ '; ' if not loop.last }}{% endfor %}{% if kind == 'datasources' %}; the detection scores made from these log sources are renamed too{% elif kind == 'rules' %}; the scores saved with this rule set move with it{% endif %}.</p>{% endif %}
-  <div class="wizard-nav"><a class="btn secondary" href="{{ k.url.format(n=name) }}">Cancel</a><button class="btn" type="submit">Rename</button></div>
+  {% if kind == 'results' %}<label>New name<input name="new" value="{{ new }}" required maxlength="200"></label>{% else %}<label>New name<input name="new" value="{{ new }}" required pattern="[a-z0-9][a-z0-9_\-]{1,62}">
+    <span class="help">Lower-case letters, digits, “-” or “_”. Now: <code>{{ name }}</code></span></label>{% if kind == 'threats' %}<p class="small">This is the name of the file. The name of the threat: <a href="/threats/{{ name }}">open it</a> and press “Edit”</p>{% endif %}{% endif %}
+  {% if users or kind in ('datasources', 'rules') %}<p class="small">Updated with it: {% if not users %}nothing else{% endif %}{% for t, u in users %}{{ t }}{{ '; ' if not loop.last }}{% endfor %}{% if kind == 'datasources' %}; saved scores{% elif kind == 'rules' %}; saved scores{% endif %}</p>{% endif %}
+  <div class="wizard-nav"><a class="ghost" href="{{ k.url.format(n=name) }}">Cancel</a><button class="go" type="submit">Rename</button></div>
 </form>
 {% endif %}
 {% endblock %}

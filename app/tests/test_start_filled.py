@@ -87,7 +87,7 @@ def test_the_page_preselects_the_lowest_quality_and_refuses_others(client, data_
 def test_the_note_goes_when_the_quality_changes_and_only_then(client, data_dir, cat):
     client.post('/datasources/new', data=form(cat, quality='3'))
     page = client.get('/datasources/start').text
-    assert 'not reviewed</span>' in page
+    assert re.search(r'>\s*Not reviewed</span>', page)
     data = form_fields(page, 'entries-form')
     keys = {v: k[2:-3] for k, v in data if re.fullmatch(r'e-\d+-ds', k)}
     k1, k2 = keys['Process Creation'], keys[BY_HAND]
@@ -115,7 +115,11 @@ def test_bulk_scoring_takes_the_entries_with_their_starting_quality(client, data
     assert mine and all(e['comment'] == '' for e in mine)
     r = client.post('/datasources/start/fill-product', data={**data, 'base': base})
     assert r.status_code == 409
-    assert 'still have their starting quality' in client.get('/datasources').text
+    left = len([e for e in entries(data_dir).values() if 'not reviewed yet' in e['comment']])
+    assert (
+        left
+        and f'data-head="Not reviewed"><div><b><span class="num">{left}</span></b>' in client.get('/datasources').text
+    )
 
 
 def test_an_old_file_with_empty_entries_is_read_as_before(client, data_dir):

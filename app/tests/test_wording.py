@@ -7,8 +7,7 @@ import re
 
 import kashif
 from kashif.services import myrules
-from kashif.storage.store import Store
-from kashif.web import common
+from tests import shown
 from tests.test_numbers import IDS, WS, _wait, assessed, logs, two_groups  # noqa: F401
 
 said = lambda r: ' '.join(re.sub(r'<[^>]+>', ' ', html.unescape(r.text)).split())
@@ -19,13 +18,12 @@ def test_the_results_say_what_each_number_is(client):
     aid, _, res = assessed(client, IDS)
     page = client.get(f'/assess/{aid}/results')
     text = said(page)
-    m = re.search(r'(\d+) of your (\d+) log sources matter for this threat', text)
-    every = len(common.dsf.summary(common.dsf.load(Store(common.S()).read('logs'))))
-    assert m and int(m[1]) == len({a for t in res['techniques'] for a in t['available']}) and int(m[2]) == every
-    assert re.search(r'average detection .{0,300}?\(-1 counts as 0\)', re.sub(r'title="[^"]*"', '', text))
-    assert re.search(r'title="[^"]*\nData quality is not part of this number\."', html.unescape(page.text))
-    step = said(client.get(f'/assess/{aid}/detection'))
-    assert 'Ways : one attack technique can be carried out in several ways' in step
+    m = re.search(r'Logs not reviewed: (\d+) of (\d+)', text)
+    assert m and int(m[2]) == len({a for t in res['techniques'] for a in t['available']})
+    assert re.search(r'average score.{0,300}?No score counts as 0', re.sub(r'title="[^"]*"', '', text))
+    step = client.get(f'/assess/{aid}/logs')
+    assert re.search(r'title="[^"]*\nData quality is not part of this number\."', html.unescape(step.text))
+    assert 'One technique can be done in several ways.' in html.unescape(page.text)
 
 
 def test_ways_and_techniques_stand_on_two_lines(client):
@@ -35,10 +33,11 @@ def test_ways_and_techniques_stand_on_two_lines(client):
     m = templates.env.from_string(
         "{% import '_macros.html' as m %}{{ m.ways_of({'reviewed': 5, 'of': 6, 'none': 0}, 6) }}"
     )
-    assert m.render() == '5 of 6 techniques reviewed'
-    source = templates.env.loader.get_source(templates.env, 'wz_results.html')[0]
-    ways = source[source.index('id="ways-summary"') : source.index('id="ways-reviewed"')]
-    assert 'known ways have a rule' in ways and 'ways_of' not in ways
+    assert shown.said(m.render()) == '5 of 6 techniques reviewed'
+    res = {'totals': {'techniques': 6, 'visibility_pct': 1, 'detection_pct': 1}}
+    res['ways'] = {'reviewed': 5, 'of': 6, 'none': 0, 'covered': 5, 'applicable': 14}
+    facts = templates.env.from_string("{% import '_result.html' as r with context %}{{ r.facts(res) }}").render(res=res)
+    assert '5 of 14' in facts and 'Reviewed: 5 of 6 techniques' in facts
 
 
 def test_machines_and_tools_have_one_name_each(client):
@@ -67,9 +66,9 @@ def test_machines_and_tools_have_one_name_each(client):
             assert old not in text, (url, old)
     assert 'Machine groups' in said(client.get('/datasources/logs')) and 'Tool' in said(client.get('/rules/add'))
     new = client.get('/datasources/new')
-    assert 'Leave empty to include every platform' in said(new) and 'none ticked' not in new.text
-    assert 'The number in brackets says how many kinds of logs' in said(new)
-    assert '<title>Detection scores · Kashif</title>' in client.get('/techniques').text
+    assert 'Empty: every platform' in said(new) and 'none ticked' not in new.text
+    assert '31 logs' in said(new)  # the number beside a product says what it counts
+    assert '<title>Score files · Kashif</title>' in client.get('/techniques').text
     for url in ('/', '/datasources'):
         assert 'how good' not in said(client.get(url)).lower()
 
@@ -90,4 +89,4 @@ def test_a_waiting_page_does_not_promise_another_speed_than_it_has():
     speeds = set()
     for f in glob.glob(os.path.join(folder, '*.html')):
         speeds |= set(re.findall(r'http-equiv="refresh" content="(\d+)"', open(f).read()))
-    assert 'updates' in said and len(speeds) > 1 and not re.search(r'every \d+ second', said)
+    assert 'goes on when the page is closed' in said and len(speeds) > 1 and not re.search(r'every \d+ second', said)

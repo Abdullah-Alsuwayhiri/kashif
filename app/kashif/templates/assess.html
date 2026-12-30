@@ -1,45 +1,32 @@
 {% extends "base.html" %}
-{% block title %}Assessment{% endblock %}
+{% import "_parts.html" as p %}
+{% block title %}Assessment from files{% endblock %}
 {% block body %}
-<p class="crumbs"><a href="/">Home</a> / <a href="/runs">Expert tools</a> /</p>
-<h1>Run an assessment</h1>
-<p class="lead">Threat × visibility × detection. Kashif checks the inputs, builds the threat profile and the overlays with visibility and detection,
-and shows three matrices and a table per technique.</p>
+<p class="crumbs"><a href="/more">More</a> / <a href="/runs">Runs</a></p>
+<h1>Assessment from files</h1>
+<p class="mid"><a href="/assess">New assessment</a></p>
 {% include "_messages.html" %}
-<form method="post" action="/assess" id="assess-form" class="card">
-  <fieldset><legend>1 · Threat</legend>
-    <label class="radio"><input type="radio" name="mode" value="scenario" {% if threats %}checked{% endif %}> Saved scenario
-      <select name="scenario" aria-label="Scenario">{% for t in threats %}<option {% if t == chosen_threat %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
-      <a href="/threats" class="small">manage scenarios</a></label>
-    <label class="radio"><input type="radio" name="mode" value="attack" {% if not threats %}checked{% endif %}> ATT&amp;CK 18.1 groups / campaigns</label>
-    <div class="toolbar"><input type="search" id="a-q" placeholder="Search ID, name or alias…" aria-label="Search groups"><span class="muted small" id="a-n"></span></div>
-    <div class="actor-box small-box"><table id="a-list"><tbody>
+<form method="post" action="/assess" id="assess-form">
+  <fieldset><legend>Threat</legend>
+    <div class="tools"><label class="inline-l"><input type="radio" name="mode" value="scenario" {% if threats %}checked{% endif %}> Saved threat</label>
+      <select name="scenario" aria-label="Saved threat">{% for t in threats %}<option {% if t == chosen_threat %}selected{% endif %}>{{ t }}</option>{% endfor %}</select> <a href="/threats">Threats</a></div>
+    <div class="tools"><label class="inline-l"><input type="radio" name="mode" value="attack" {% if not threats %}checked{% endif %}> ATT&amp;CK groups and campaigns (18.1)</label>
+      <input class="txt find" type="search" id="actor-q" placeholder="Name, alias or ID" aria-label="Search groups"> <span class="mid" id="actor-count" role="status"></span></div>
+    <div class="actor-box small-box"><table id="actors"><tbody>
       {% for a in actors %}<tr data-q="{{ (a.id ~ ' ' ~ a.name ~ ' ' ~ a.aliases|join(' '))|lower }}"><td><input type="checkbox" name="actor" value="{{ a.id }}" aria-label="{{ a.name }}"></td>
-      <td><code>{{ a.id }}</code></td><td>{{ a.name }}</td><td class="small muted">{{ a.aliases|join(', ') }}</td><td class="num small">{{ a.techniques|length }}</td></tr>{% endfor %}
+      <td><span class="id">{{ a.id }}</span></td><td>{{ a.name }}</td><td class="mid">{{ a.aliases|join(', ') }}</td><td class="num">{{ a.techniques|length }}</td></tr>{% endfor %}
     </tbody></table></div>
-    <label class="radio"><input type="radio" name="mode" value="all"> All ATT&amp;CK 18.1 groups</label>
+    <div class="tools"><label class="inline-l"><input type="radio" name="mode" value="all"> All ATT&amp;CK groups (18.1)</label></div>
   </fieldset>
-  <fieldset><legend>2 · Your data</legend><div class="grid2">
-    <label>Data-source file<select name="ds">{% for f in ds_files %}<option>{{ f }}</option>{% endfor %}</select></label>
-    <label>Technique file (visibility + detection)<select name="tech">{% for f in tech_files %}<option>{{ f }}</option>{% endfor %}</select>
-      <span class="help">Make one in <a href="/techniques">Advanced</a> (generate from a data-source file, then score detection).</span></label></div>
+  <fieldset><legend>Files</legend><div class="grid2">
+    <label>Log sources<select name="ds">{% for f in ds_files %}<option>{{ f }}</option>{% endfor %}</select></label>
+    <label>Technique file (visibility and detection)<select name="tech">{% for f in tech_files %}<option>{{ f }}</option>{% endfor %}</select>
+      <span class="help"><a href="/techniques">Score files</a></span></label></div>
   </fieldset>
-  <p><button class="btn" type="submit">Run assessment</button> <span class="muted small">About 1–2 minutes.</span></p>
+  <p><button class="go" type="submit">Run</button> <span class="mid">1 to 2 minutes</span></p>
 </form>
-<h2>Assessment runs</h2>
-{% if runs %}<table><thead><tr><th>When (Asia/Riyadh)</th><th>Title</th><th>Status</th><th class="num">Techniques</th><th class="num">Visibility</th><th class="num">Detection</th></tr></thead><tbody>
-{% for r in runs %}<tr><td><a href="/runs/{{ r.id }}">{{ r.created_local }}</a></td><td>{{ r.title }}</td><td>{{ r.status }}</td>
-<td class="num">{{ r.summary.techniques if r.summary }}</td><td class="num">{% if r.summary %}{{ r.summary.visibility_pct|pct }}{% endif %}</td><td class="num">{% if r.summary %}{{ r.summary.detection_pct|pct }}{% endif %}</td></tr>{% endfor %}
-</tbody></table>{% else %}<p class="muted">No assessment yet.</p>{% endif %}
+<h2>Runs</h2>
+{% if runs %}{% set rows = [] %}{% for r in runs %}{% set when %}<a href="/runs/{{ r.id }}">{{ r.created_local }}</a>{% endset %}{% set _ = rows.append([when, r.title, r.status, r.summary.techniques if r.summary else '–', pct_run(r.id, r.summary).visibility if r.summary else '–', pct_run(r.id, r.summary).detection if r.summary else '–']) %}{% endfor %}
+{{ p.table(['Date (Asia/Riyadh)', 'Name', 'Status', 'Techniques', 'Average visibility', 'Average score'], rows) }}{% else %}{% call p.empty() %}<p>None</p>{% endcall %}{% endif %}
 {% endblock %}
-{% block scripts %}<script>
-(function () {
-  const q = document.getElementById('a-q'), rows = Array.from(document.querySelectorAll('#a-list tr')), n = document.getElementById('a-n');
-  const form = document.getElementById('assess-form');
-  function upd() { const t = q.value.trim().toLowerCase(); let k = 0; rows.forEach(r => { const ok = !t || r.dataset.q.includes(t); r.hidden = !ok; if (ok) k++; });
-    n.textContent = `${k} shown, ${rows.filter(r => r.querySelector('input').checked).length} ticked`; }
-  q.addEventListener('input', upd);
-  document.getElementById('a-list').addEventListener('change', () => { form.querySelector('input[name=mode][value=attack]').checked = true; upd(); });
-  upd();
-})();
-</script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('picks.js') }}"></script>{% endblock %}

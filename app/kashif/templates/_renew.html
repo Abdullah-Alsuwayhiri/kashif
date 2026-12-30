@@ -1,0 +1,3 @@
+{# The button of a kept report that makes it again with numbers of today: what is old is calculated first (web/plugin_pages.py other_renew). #}
+<form class="inline" method="post" action="/other-reports/{{ meta.plugin }}/renew">{% if meta.logs %}<input type="hidden" name="logs" value="{{ meta.logs }}"><input type="hidden" name="rules" value="{{ meta.rules }}">{% endif %}
+{%- for k, v in meta.params.items() if k != meta.environment and v is not sameas false %}<input type="hidden" name="{{ k }}" value="{{ 'on' if v is sameas true else v }}">{% endfor %}<button class="ghost" type="submit">{{ text }}</button></form>

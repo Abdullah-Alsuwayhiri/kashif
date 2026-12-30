@@ -142,7 +142,7 @@ def test_a_pickle_that_somebody_else_could_write_is_not_read(tmp_path):
 
 # ------------------------------------------------------------------
 def test_every_answer_has_the_security_headers(client):
-    for url in ('/', '/rules', '/settings', '/static/style.css', '/healthz', '/nothing', '/assess/none/results'):
+    for url in ('/', '/rules', '/settings', '/static/kashif.css', '/healthz', '/nothing', '/assess/none/results'):
         h = client.get(url, headers=PAGE).headers
         assert h['content-security-policy'] == "frame-ancestors 'self'" and h['x-frame-options'] == 'SAMEORIGIN', url
         assert h['x-content-type-options'] == 'nosniff' and h['referrer-policy'] == 'same-origin', url

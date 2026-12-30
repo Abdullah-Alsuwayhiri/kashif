@@ -8,7 +8,11 @@ from .side_files import read_side, write_side
 
 DEFAULTS = {
     'report_author_credit': False,  # reports carry the organisation's name, not the tool's, unless enabled
+    'home_logs': '',  # the log sources and the rule set that Home shows; '' = Kashif chooses (services/lightmap.py)
+    'home_rules': '',
     'rule_sources': ['sigma'],  # rule sources shown on the rule ideas page
+    'plugins_external': False,  # plugins somebody else wrote (services/ext/permission.py)
+    'plugins': {},  # what was decided for each plugin
 }
 
 

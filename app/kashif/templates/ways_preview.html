@@ -1,20 +1,20 @@
 {% extends "base.html" %}
 {% import "_guide.html" as g %}
 {% import "_macros.html" as m %}
-{% block title %}Check the ways{% endblock %}
-{% macro result(r) %}{% if r %}<b>{{ ways_tally(r) }}</b>{{ m.ways(r) }}{% else %}not reviewed{% endif %}{% endmacro %}
+{% block title %}Upload ways{% endblock %}
+{% macro result(r) %}{% if r %}<b>{{ ways_tally(r) }}</b>{{ m.ways(r) }}{% else %}{{ words.NOT_ANSWERED.label }}{% endif %}{% endmacro %}
 {% block body %}
-{{ g.head('Check the ways', 'What the uploaded list would change. Nothing is saved until you confirm.', [('Detection rules', '/rules')] + ([] if new else [(set_name, '/rules?set=' ~ set_name), ('Ways and my rules', '/rules/ways?set=' ~ set_name)])) }}
-<p>File <b>{{ filename }}</b>: {{ listed }} technique{{ 's' if listed != 1 }}, for the {{ 'new ' if new }}rule set <b>{{ set_name }}</b>.</p>
-{% if errors %}<div class="box error" role="alert"><strong>Nothing was saved.</strong> Correct these in your file and upload it again.<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}{% if more %}<li>and {{ more }} more</li>{% endif %}</ul></div>
-{% elif not changes and not texts %}<div class="box info" role="status" id="ways-same">This list has the same choices as Kashif. There is nothing to save.</div>
+{{ g.head('Upload ways', '', [('Rules', '/rules')] + ([] if new else [(set_name, '/rules?set=' ~ set_name), ('Ways', '/rules/ways?set=' ~ set_name)])) }}
+<div class="formula"><span>File: <b>{{ filename }}</b></span><span>{{ 'New rule set' if new else 'Rule set' }}: <b>{{ set_name }}</b></span><span>Techniques: {{ listed }}</span><span>Not saved yet</span></div>
+{% if errors %}<div class="box error" role="alert"><strong>Errors in the file:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}{% if more %}<li>{{ more }} more</li>{% endif %}</ul></div>
+{% elif not changes and not texts %}<div class="box info" role="status" id="ways-same">No changes</div>
 {% else %}
-{% if new_rules %}<div class="box warn" id="ways-new-rules"><strong>{{ new_rules|length }} new rule{{ 's' if new_rules|length != 1 }}</strong> will be added, because no rule of yours has this name. Check the spelling. Each starts with score 1 (Basic).
+{% if new_rules %}<div class="box warn" id="ways-new-rules"><strong>New rules: {{ new_rules|length }}</strong> · no rule has this name yet · score 1 (Basic)
   <ul>{% for r in new_rules %}<li>{% if r.system %}{{ r.system }}: {% endif %}{{ r.name }} <span class="small">({{ r.techniques|join(', ') }})</span></li>{% endfor %}</ul></div>{% endif %}
-{% if texts %}<div class="box info" id="ways-looks">What {{ texts|length }} rule{{ 's look' if texts|length != 1 else ' looks' }} for is new or changed: {{ texts[:10]|join(', ') }}{% if texts|length > 10 %} and {{ texts|length - 10 }} more{% endif %}.</div>{% endif %}
+{% if texts %}<div class="box info" id="ways-looks">Search text changed: {{ texts[:10]|join(', ') }}{% if texts|length > 10 %}, {{ texts|length - 10 }} more{% endif %}</div>{% endif %}
 {% if changes %}<table id="ways-changes"><thead><tr><th>Technique</th><th>Now</th><th>After saving</th></tr></thead><tbody>
 {% for c in changes %}<tr><td><code>{{ c.id }}</code> {{ c.name }}</td><td>{{ result(c.before) }}</td><td>{{ result(c.after) }}</td></tr>{% endfor %}
 </tbody></table>{% endif %}{% endif %}
-<div class="wizard-nav"><a class="btn secondary" href="/rules/upload?{{ into }}">Upload another file</a>
-{% if token %}<form method="post" action="/rules/ways/upload/{{ token }}?{{ into }}"><input type="hidden" name="base" value="{{ base }}"><button class="btn" type="submit" id="ways-confirm">Save{% if changes %} {{ changes|length }} technique{{ 's' if changes|length != 1 }}{% endif %}</button></form>{% endif %}</div>
+<div class="wizard-nav"><a class="ghost" href="/rules/upload?{{ into }}">Choose another file</a>
+{% if token %}<form method="post" action="/rules/ways/upload/{{ token }}?{{ into }}"><input type="hidden" name="base" value="{{ base }}"><button class="go" type="submit" id="ways-confirm">Save{% if changes %} {{ changes|length }} technique{{ 's' if changes|length != 1 }}{% endif %}</button></form>{% endif %}</div>
 {% endblock %}

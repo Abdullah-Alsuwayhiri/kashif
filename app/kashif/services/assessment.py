@@ -24,13 +24,13 @@ from typing import TYPE_CHECKING
 from ..engine import dettect
 from ..engine.attack import attack
 from ..engine.core import score_scale
-from . import asked, machines, myrules
+from . import asked, machines, myrules, percent
 from . import datasources as dsf
 from . import techfiles as tf
 from . import threats as thr
 from . import ways as wy
 from .coverage import DETTECT_SUFFIX, layer_scores, layer_sources, no_techniques
-from .numbers import average, show
+from .numbers import average
 
 if TYPE_CHECKING:
     from ..config import Settings
@@ -42,7 +42,7 @@ SCHEMA = 2  # of output/assessment.json (docs/ASSESSMENT_JSON.md); files without
 LAYERS = ['threat', 'threat-visibility', 'threat-detection', 'datasources-layer', 'visibility-layer', 'detection-layer']
 
 NOTHING_TO_ASSESS = (
-    'There is nothing to assess yet: your log sources do not let you see any attack technique, and no detection score '
+    'Nothing to assess: no technique is visible with these logs, and no score '
     'is set. Set at least one detection score, or add log sources, and try again.'
 )
 
@@ -314,18 +314,18 @@ def per_group(entries: list[dict], groups: list[str]) -> list[dict]:
 
 
 def groups_text(scores: list[dict] | None) -> str:
-    """“workstations 3, servers 1; linux-servers: no log sources for it, not in this number” ('' = one score for all)."""
+    """“workstations 3, servers 1; linux-servers: no logs, not in this number” ('' = one score for all)."""
     named = [x for x in scores or [] if x['score'] is not None]
     left = machines.listed(g for x in scores or [] if x['score'] is None for g in x['groups'])
-    parts = [', '.join(f'{" and ".join(x["groups"])} {x["score"]}' for x in named)]
+    parts = [', '.join(f'{" and ".join(x["groups"])} {x["score"] if x["score"] >= 0 else "none"}' for x in named)]
     # DeTT&CT's average is of the scores that are 0 or more
     none = (
         machines.listed(g for x in named if x['score'] < 0 for g in x['groups'])
         if any(x['score'] >= 0 for x in named)
         else ''
     )
-    parts += [f'{none}: not detected, and this number leaves that out'] if none else []
-    return '; '.join(parts + ([f'{left}: no log sources for it, not in this number'] if left else []))
+    parts += [f'{none}: no score, not in this number'] if none else []
+    return '; '.join(parts + ([f'{left}: no logs, not in this number'] if left else []))
 
 
 def _score_from(entries: list[dict], rules: list[dict | None]) -> str:
@@ -359,10 +359,10 @@ def _reaches_all(limited: dict, here: list[str]) -> dict:
 
 
 def limited_text(tech: dict) -> str:
-    """“a rule exists for workstations only”; when the rules together reach every group, without the “only”."""
+    """“rule on workstations only”; when the rules together reach every group, without the “only”."""
     x = tech['limited']
-    what = 'a rule exists' if len(x['rules']) == 1 else 'rules exist'
-    return f'{what} for {machines.listed(x["groups"])}{"" if x.get("all") else " only"}'
+    what = 'rule' if len(x['rules']) == 1 else 'rules'
+    return f'{what} on {machines.listed(x["groups"])}{"" if x.get("all") else " only"}'
 
 
 def tactics_of(tech: dict) -> list[str]:
@@ -420,13 +420,14 @@ def one_group(res: dict) -> dict | None:
     return on[0] if len(on) == 1 and res['totals'].get('max_groups', 0) <= 1 else None
 
 
-def matrices(res: dict, core: str, layout: str = 'screen') -> dict:
-    """The three SVG matrices (threat, visibility, detection); layout 'print' = report bands, legend below."""
+def matrices(res: dict, core: str, layout: str = 'screen', best: dict[str, int] | None = None) -> dict:
+    """The three SVG matrices (threat, visibility, detection); layout 'print' = report bands, legend below. best = {technique: its visibility
+    on the machine group that sees it best}: the visibility matrix shows that; without it DeTT&CT's score for all groups together."""
     from .matrix import svg
 
     techs = res['techniques']
     tot = res['totals']
-    n = tot.get('counted', len(techs))
+    n, said = tot.get('counted', len(techs)), percent.result(res)
     gmax = max(tot['max_groups'], 1)
     threat_scale = [{'value': v, 'name': f'{v} group{"s" if v != 1 else ""}'} for v in range(gmax, 0, -1)]
     vis_scale = [{'value': s['value'], 'name': s['name']} for s in reversed(score_scale(core, 'visibility'))]
@@ -443,7 +444,12 @@ def matrices(res: dict, core: str, layout: str = 'screen') -> dict:
     off = lambda t: 'not counted' if t.get('no_machines') else ''
     thr_rows = [row(tac, t, value=t['groups']) for tac, t in cells]
     vis_rows = [
-        row(tac, t, value=t['visibility'], marker=f"✎ auto {t['auto']}" if t['override'] else off(t))
+        row(
+            tac,
+            t,
+            value=(best or {}).get(t['id'], t['visibility']),
+            marker=f"✎ auto {t['auto']}" if t['override'] else off(t),
+        )
         for tac, t in cells
     ]
     ways = lambda t: f"{t['ways']['covered']} of {t['ways']['applicable']}" if t.get('ways') else ''
@@ -462,7 +468,7 @@ def matrices(res: dict, core: str, layout: str = 'screen') -> dict:
             if only
             else f'Colour = number of groups (legend {where}).'
             if layout == 'print'
-            else f'{len(techs)} techniques used by the threat; colour = number of groups (legend {where}).',
+            else f'{len(techs)} technique{"s" if len(techs) != 1 else ""} used by the threat; colour = number of groups (legend {where}).',
             thr_rows,
             threat_scale,
             't',
@@ -473,9 +479,11 @@ def matrices(res: dict, core: str, layout: str = 'screen') -> dict:
         ),
         'visibility': svg(
             '' if layout == 'print' else 'Visibility',
-            says(f'Average visibility: {show(tot["visibility_pct"])} of the maximum score. ')
-            + says(f'{tot["no_visibility"]} of {n} techniques have no visibility. ')
-            + f'Colour = score (legend {where}).',
+            says(f'Average visibility: {said["visibility"]} of the maximum score. ')
+            + says(
+                f'{tot["no_visibility"]} of {n} technique{"s" if n != 1 else ""} {"have" if tot["no_visibility"] != 1 else "has"} no visibility. '
+            )
+            + f'Colour = score{" on the best machine group" if best else ""} (legend {where}).',
             vis_rows,
             vis_scale,
             'v',
@@ -486,8 +494,10 @@ def matrices(res: dict, core: str, layout: str = 'screen') -> dict:
         ),
         'detection': svg(
             '' if layout == 'print' else 'Detection',
-            says(f'Average detection: {show(tot["detection_pct"])} of the maximum score. ')
-            + says(f'{silent} of {n} techniques have no detection. ')
+            says(f'Average detection: {said["detection"]} of the maximum score. ')
+            + says(
+                f'{silent} of {n} technique{"s" if n != 1 else ""} {"have" if silent != 1 else "has"} no detection. '
+            )
             + says(
                 f'{some} more {"has a rule" if some == 1 else "have rules"} for some machines only. ' if some else ''
             )

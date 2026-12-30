@@ -1,6 +1,7 @@
 """Threat-intel import: technique IDs are read from a report or export and offered for review, never saved unseen."""
 
 import os
+import re
 
 from ruamel.yaml import YAML
 
@@ -86,10 +87,10 @@ def test_review_uses_attack_own_replacements():
 
 
 def test_report_upload_shows_review_then_saves_with_existing_form(client, data_dir):
-    assert 'how-report' in client.get('/assess').text
+    assert 'from-report' in client.get('/threats/new?for=assessment').text
     r = client.post('/assess/new/report', files={'file': ('Muddy report.afb', _read('flow.afb'))}, data={'text': ''})
-    assert r.status_code == 200 and 'id="cti-review"' in r.text and '2 techniques found' in r.text
-    assert 'Check the techniques found in your report' in r.text and 'Build from techniques' not in r.text
+    assert r.status_code == 200 and 'id="cti-review"' in r.text and 'Techniques: 2 ' in r.text
+    assert 'Techniques in the report' in r.text and 'Custom threat' not in r.text
     assert not (data_dir / 'threats').exists() or not list((data_dir / 'threats').glob('*.yaml'))  # nothing saved yet
     fields = form_fields(r.text, 'wz-check')
     ticked = sorted(v for k, v in fields if k == 'technique')
@@ -97,7 +98,7 @@ def test_report_upload_shows_review_then_saves_with_existing_form(client, data_d
     assert data['name'] == 'Muddy report' and ticked == ['T1071.001', 'T1547.001']
     # something missing: the page comes back with the same review
     again = client.post('/assess/new/report', data={**data, 'technique': []})
-    assert again.status_code == 422 and 'Tick at least one technique' in again.text and 'id="cti-review"' in again.text
+    assert again.status_code == 422 and 'No technique chosen' in again.text and 'id="cti-review"' in again.text
     broken = client.post('/assess/new/report', data={**data, 'technique': [], 'review': '{"use": 1}'})
     assert broken.status_code == 422 and 'Upload the report again' in broken.text
     data |= {
@@ -108,7 +109,7 @@ def test_report_upload_shows_review_then_saves_with_existing_form(client, data_d
     assert r.status_code == 303 and r.headers['location'].startswith('/assess/a-')
     aid = r.headers['location'].split('/')[2]
     page = client.get(f'/assess/{aid}/threat').text  # the name of the review page, not the file of the saved copy
-    assert 'Threat assessment: Mud' in page and 'attack techniques used by <b>Mud</b>' in page
+    assert '<h1>Mud</h1>' in page and re.search(r'data-k="threat_techniques">2<', page)
     assert 'name="name"' not in client.get('/assess/new/report').text  # one box, on the review page
     doc = YAML(typ='safe').load(next((data_dir / 'threats').glob('*.yaml')).read_text())
     assert [(g['group_name'], g['technique_id']) for g in doc['groups']] == [('Mud', ['T1071.001', 'T1105'])]
@@ -176,7 +177,7 @@ def test_every_id_of_the_report_is_listed_with_a_reason(client):
     assert 'T9999' in left and 'does not know this ID' in left and 'T1513' in left and 'ATT&amp;CK for Mobile' in left
     assert 'T15931.002' in left and 'too many digits' in left
     table = page[page.index('id="cti-review"') : page.index('id="cti-not-used"')]
-    assert 'an old ID that ATT&amp;CK replaced' in table and '<code>T1076</code>' in table and 'T1021.001' in table
+    assert 'Old ID in the report' in table and '<code>T1076</code>' in table and 'T1021.001' in table
     assert 'Used <mark>T1059.001</mark> to run a script.</td>' in table
 
 
@@ -187,7 +188,7 @@ def test_several_reports_become_one_threat_with_a_group_each(client, data_dir):
         ('file', ('vendor-c.txt', b'Phishing with attachments (T1566.001) and web C2 T1071.001.')),
     ]
     r = client.post('/assess/new/report', files=files, data={'text': ''})
-    assert r.status_code == 200 and 'id="wz-many"' in r.text and 'found in 3 reports' in r.text
+    assert r.status_code == 200 and 'id="wz-many"' in r.text and 'in 3 reports' in r.text
     fields = form_fields(r.text, 'wz-many')
     ticked = [v for k, v in fields if k == 'technique']
     assert ticked[:2] == ['T1071.001', 'T1566.001']  # named by two reports: first
@@ -202,13 +203,13 @@ def test_several_reports_become_one_threat_with_a_group_each(client, data_dir):
 
 
 def test_report_without_ids_points_at_the_groups_it_names(client):
-    assert 'Choose a file or paste' in client.post('/assess/new/report', data={'text': ''}).text
+    assert 'No file and no text' in client.post('/assess/new/report', data={'text': ''}).text
     r = client.post('/assess/new/report', data={'text': 'MuddyWater sent lures. MuddyWater then ran scripts.'})
-    assert r.status_code == 422 and 'technique IDs (like T1566.001) were found' in r.text
+    assert r.status_code == 422 and 'No technique IDs found' in r.text
     assert 'id="cti-named"' in r.text and '/assess/new/attack?actor=G0069' in r.text
     assert 'value="G0069" aria-label="Pick MuddyWater" checked' in client.get('/assess/new/attack?actor=G0069').text
     r = client.post('/assess/new/report', data={'text': 'Lateral movement over RDP [T1076].'})
-    assert r.status_code == 200 and 'T1021.001' in r.text and 'an old ID that ATT' in r.text
+    assert r.status_code == 200 and 'T1021.001' in r.text and 'Old ID in the report' in r.text
     r = client.post('/assess/new/report', data={'text': 'Android spyware: T1418 and T1417.001 and T1406.'})
     assert r.status_code == 422 and 'Mobile or ICS' in r.text
 

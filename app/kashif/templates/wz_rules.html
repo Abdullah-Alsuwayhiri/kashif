@@ -1,26 +1,12 @@
 {% extends "base.html" %}
-{% import "_guide.html" as g %}
-{% block title %}My detection – {{ doc.title }}{% endblock %}
+{% import "_parts.html" as p %}
+{% block title %}Rules: {{ doc.title }}{% endblock %}
 {% block body %}
-{{ g.head('Threat assessment: ' ~ doc.title, 'Step 3 of 4: pick the detection rules this assessment should use.') }}
-{{ g.bar(steps, now, done, wbase) }}
-{% if doc.sample %}<div class="sample-banner">Sample data – an example, not your environment.</div>{% endif %}
+{{ p.rail('detection', done, wbase) }}
+{% if doc.sample %}{% call p.band() %}<span>Sample data</span>{% endcall %}{% endif %}
+{{ p.formula(doc.datasource, '', threat_label) }}
+<h1>Rules</h1>
 {% include "_messages.html" %}
-<h2 class="q">Which rule set should be used?</h2>
-{% if rules_deleted %}<div class="box warn" id="rules-gone">This assessment used the rule set “{{ rules_deleted }}”, which was deleted. Its scores went to the Trash with it. Restore it from <a href="/trash">Settings › Trash</a> to get both back, or pick another set.</div>{% endif %}
-{% include "_scores_note.html" %}
-<form method="post" action="{{ wbase }}/rules" id="wz-rules">
-<div class="pickcards" id="rules-picker">
-{% for x in sets %}
-  <label class="pick"><input type="radio" name="set" value="{{ x.name }}" required {% if x.name == (chosen or suggested[0]) %}checked{% endif %}>
-    <span><span class="p-title">{{ x.name }} {% if x.sample %}<span class="badge sample-b">sample</span>{% endif %}{% if x.name == chosen %}<span class="badge st-done">in use</span>{% elif x.name == suggested[0] %}<span class="badge ways-count">{{ suggested[1] }}</span>{% endif %}</span>
-    <span class="p-sub">{{ x.rules }} rule{{ 's' if x.rules != 1 }} for {{ x.techniques }} attack technique{{ 's' if x.techniques != 1 }}</span>
-    <span class="p-sub">{% if x.ways.reviewed %}Ways: {{ x.ways.reviewed }} technique{{ 's' if x.ways.reviewed != 1 }} reviewed, {{ x.ways.covered }} of {{ x.ways.applicable }} way{{ 's' if x.ways.applicable != 1 }} {{ 'has' if x.ways.covered == 1 or x.ways.applicable == 1 else 'have' }} a rule{% else %}Ways: none reviewed yet{% endif %}</span>
-    <span class="p-sub">{% if x.saved %}{{ x.saved }} score{{ 's' if x.saved != 1 }} already saved with “{{ doc.datasource }}”{% else %}no scores saved yet with “{{ doc.datasource }}”{% endif %}</span></span></label>
-{% endfor %}
-</div>
-<div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/{{ 'detection' if chosen else 'logs' }}">← Back</a>
-  <a class="btn secondary" href="/rules" target="_blank" rel="noopener">Manage rule sets</a>
-  <button class="btn" type="submit">Use this rule set →</button></div>
-</form>
+{% if rules_deleted %}{% call p.note(True) %}<p id="rules-gone">Rule set deleted: <b>{{ rules_deleted }}</b>, with its scores <a class="ghost" href="/trash">Deleted items</a></p>{% endcall %}{% endif %}
+{% set own_page = true %}{% include "_rules_picker.html" %}
 {% endblock %}

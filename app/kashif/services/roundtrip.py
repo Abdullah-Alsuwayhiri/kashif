@@ -191,7 +191,7 @@ def merge(stored: str, returned: str, now: dt.datetime | None = None) -> tuple[s
             doc['techniques'].append(mine[tid])
         for kind in KINDS_OF_SCORE:
             for gone in _merge_kind(mine[tid], r, kind, today):
-                notes.append(f'{tid}: the {kind} score for “{gone}” is not in the file you uploaded; it is taken out.')
+                notes.append(f'{tid}: the {kind} score for “{gone}” is not in the uploaded file; it is taken out.')
             a, b = _shown(was.get(tid), kind), _shown(mine[tid], kind)
             for systems, new in b.items():
                 old = a.get(systems)
@@ -211,8 +211,8 @@ def merge(stored: str, returned: str, now: dt.datetime | None = None) -> tuple[s
                 )
     if missing := sorted(set(was) - seen):
         notes.append(
-            f'{len(missing)} technique{"s are" if len(missing) != 1 else " is"} not in the file you uploaded and '
-            f'stay{"s" if len(missing) == 1 else ""} as in Kashif: {", ".join(missing[:10])}'
+            f'{len(missing)} technique{"s are" if len(missing) != 1 else " is"} not in the uploaded file and '
+            f'stay{"s" if len(missing) == 1 else ""} as saved: {", ".join(missing[:10])}'
             + (' …' if len(missing) > 10 else '')
         )
     for k in ('name', 'platform'):

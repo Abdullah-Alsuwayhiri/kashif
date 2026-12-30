@@ -1,59 +1,71 @@
 {% extends "base.html" %}
-{% import "_guide.html" as g %}
-{% import "_macros.html" as m %}
-{% set attack_ids = True %}
-{% block title %}My logs – {{ doc.title }}{% endblock %}
+{% import "_parts.html" as p %}{% import "_macros.html" as m %}
+{% block title %}Logs: {{ doc.title }}{% endblock %}
+{% macro calculate(text='Calculate') %}<form method="post" action="{{ wbase }}/calculate" id="calculate"><button class="go" type="submit">{{ text }}</button></form>{% endmacro %}
 {% block body %}
 {% if mode == 'wait' %}<meta http-equiv="refresh" content="1">{% endif %}
-{{ g.head('Threat assessment: ' ~ doc.title, 'Step 2 of 4: pick your log sources. Kashif works out which of the threat\'s attack techniques they let you see.') }}
-{{ g.bar(steps, now, done, wbase) }}
-{% if doc.sample %}<div class="sample-banner">Sample data – an example, not your environment.</div>{% endif %}
-{% include "_messages.html" %}
+{{ p.rail('logs', done, wbase) }}
+{% if doc.sample %}{% call p.band() %}<span>Sample data</span>{% endcall %}{% endif %}
+{% if mode != 'pick' %}{% call p.formula(doc.datasource, '', threat_label) %} <a href="{{ wbase }}/logs?change=1" id="change-logs">Change</a>{% endcall %}{% endif %}
 
 {% if mode == 'pick' %}
-{% if logs_gone %}<div class="box info" id="logs-gone" role="status">The log sources <b>{{ logs_gone }}</b> of this assessment were deleted, and the detection scores made from them went with them. Restore them from the <a href="/trash">Trash</a>, or pick others.</div>{% endif %}
-<h2 class="q">Which log sources should be used?</h2>
+<h1>Logs</h1>
+{{ p.formula('', '', threat_label) }}
+{% include "_messages.html" %}
+{% if logs_gone %}{% call p.note(True) %}<p id="logs-gone" role="status">Log sources deleted: <b>{{ logs_gone }}</b>, with their scores <a class="ghost" href="/trash">Deleted items</a></p>{% endcall %}{% endif %}
 {% set back = wbase ~ '/logs?change=1' %}
 <form method="post" action="{{ wbase }}/logs" id="wz-logs">
   {% set chosen = doc.datasource %}{% include "_ds_picker.html" %}
-  <div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/threat">← Back</a>
-    {% if files|selectattr('filled')|list %}<button class="btn" type="submit">Next: see what my logs can see →</button>
-    {% else %}<a class="btn" href="/datasources/new?then={{ back|urlencode }}">Set up my log sources →</a>{% endif %}</div>
+  <div class="wizard-nav"><a class="ghost" href="{{ wbase }}/threat">Back</a>
+    {% if files|selectattr('filled')|list %}<button class="go" type="submit">Next</button>
+    {% else %}<a class="go" href="/datasources/new?then={{ back|urlencode }}">Add log sources</a>{% endif %}</div>
 </form>
+
 {% elif mode == 'wait' %}
+<h1>Logs</h1>
+{% include "_messages.html" %}
 {% include "_progress.html" %}
 
 {% elif mode == 'failed' %}
-{% if gen and gen.status == 'interrupted' %}<div class="box warn" id="interrupted"><strong>Reading the log sources “{{ doc.datasource }}” was interrupted.</strong> <p>{{ gen.error }}</p>{% with rid = gen.id %}{% include "_again.html" %}{% endwith %}</div>
-{% else %}<div class="box error" role="alert"><strong>Kashif could not read the log sources “{{ doc.datasource }}”.</strong>
-  <p>{{ gen.error|truncate(400) if gen and gen.error }}</p>
-  <p>What to do: open the log sources, fix what the check names, save, then pick them here again.</p></div>{% endif %}
-<div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/logs?change=1">← Pick other log sources</a><a class="btn" href="/datasources/{{ doc.datasource }}?then={{ wbase }}/logs%3Fchange%3D1">Open the log sources</a></div>
-{% if gen %}<details class="tech"><summary>Details for power users</summary><p class="small">Run <a href="/runs/{{ gen.id }}">{{ gen.id }}</a>.</p></details>{% endif %}
+<h1>Logs</h1>
+{% include "_messages.html" %}
+{% call p.note(True) %}{% if gen and gen.status == 'interrupted' %}<div id="interrupted"><p><b>Calculation interrupted.</b> {{ gen.error }}</p>{% with rid = gen.id %}{% include "_again.html" %}{% endwith %}</div>
+{% else %}<p role="alert"><b>Calculation failed.</b> {{ gen.error|truncate(400) if gen and gen.error }}</p>{% endif %}{% endcall %}
+<div class="wizard-nav"><a class="ghost" href="{{ wbase }}/logs?change=1">Change log sources</a><a class="go" href="/datasources/{{ doc.datasource }}?then={{ wbase }}/logs%3Fchange%3D1">Edit log sources</a></div>
+{% if gen %}<p class="mid"><a href="/runs/{{ gen.id }}">Run</a></p>{% endif %}
+
+{% elif mode == 'uncalculated' %}
+<h1>Logs</h1>
+<p>{{ words.NOT_CALCULATED.label }}</p>
+<div class="tools">{{ calculate() }}</div>
 
 {% else %}
-<p class="summary-line">Your log sources <b>{{ doc.datasource }}</b> let you see <strong>{{ seen }} of {{ counted }}</strong> attack techniques of this threat.
-  <a class="small" href="{{ wbase }}/logs?change=1">Use other log sources</a></p>
-{{ m.starting(file_state(doc.datasource, logs_used)) }}
-{% if left_out %}<div class="box info" id="left-out-techniques">{{ left_out }} <a href="/datasources/{{ doc.datasource }}">Your log sources and machine groups</a></div>{% endif %}
-{% if gen and gen.params.renewed %}<div class="box info" id="renewed" role="status">Kashif worked out the visibility again: an earlier version could show some network techniques one point too low. Your detection scores were kept.</div>{% endif %}
-{% if dropped %}<div class="box warn"><strong>{{ 'The automatic score changed for some techniques.' if gen.params.renewed else 'Your log sources changed since the last assessment, so visibility was worked out again.' }}</strong>
-  Your detection scores were kept. These manual visibility changes were reset – set them again in the next step if they still apply:
-  <ul>{% for t, s, r in dropped %}<li><code>{{ t }}</code> was set to {{ s }} ({{ r }})</li>{% endfor %}</ul></div>{% endif %}
-<table id="vis-table"><thead><tr><th>Attack technique</th>
-  <th>Visibility <button type="button" class="tip" data-tip title="Worked out from the log sources you have (0 None … 4 Excellent). {{ NO_QUALITY }} You can change it in the next step, with a reason.">?<span class="sr"> Explain</span></button></th>
-  <th>Seen by these log sources</th><th>Would also need</th></tr></thead><tbody>
-{% for r in rows %}{% set v = vis_scale[r.vis] %}<tr>
-  <td><code>{{ r.id }}</code> {{ r.name }}<div class="muted small">{{ r.tactics|join(', ') }}</div></td>
-  <td><span class="mx-cell v{{ r.vis }}" style="display:inline-block" title="{{ v.text }}&#10;{{ NO_QUALITY }}">{{ r.vis }} – {{ v.name }}</span>
-    {% if r.auto is not none and r.auto != r.vis %}<div class="small manual-note">changed by hand (auto {{ r.auto }})</div>{% endif %}{% if r.groups_text %}<div class="small muted per-group">({{ r.groups_text }})</div>{% endif %}</td>
-  <td class="small">{{ r.seen_by|join(', ') or '–' }}</td>
-  <td class="small">{% if r.no_machines %}<span class="muted">for {{ r.platforms|join(', ') }}: you have no such machines registered</span>{% elif r.has_sources %}{{ r.missing|join(', ') or '–' }}{% else %}<span class="muted">ATT&amp;CK lists no log sources for this technique</span>{% endif %}</td>
-</tr>{% endfor %}
-</tbody></table>
-<div class="wizard-nav"><a class="btn secondary" href="{{ wbase }}/threat">← Back</a><a class="btn" href="{{ wbase }}/detection" id="to-detection">Next: my detection →</a></div>
-<details class="tech"><summary>Details for power users</summary>
-<p class="small">Visibility is DeTT&amp;CT's automatic score (<code>ds -y</code>, from which data sources are available; data quality is not used). Kashif keeps it in the technique file <a href="/techniques/{{ doc.techniques }}">{{ doc.techniques }}</a>{% if gen %}, made by run <a href="/runs/{{ gen.id }}">{{ gen.id }}</a>{% endif %}. “Seen by” comes from DeTT&amp;CT's data-source layer.</p>
-</details>
+{% set c = counts %}
+{% if by_older %}{% call p.old_numbers('calculated by an older version', id='old-visibility') %}{{ calculate('Update') if can_calculate else '' }}{% endcall %}{% endif %}
+<h1>Logs</h1>
+{{ m.sight(c, rule=False) }}
+{{ m.starting(file_state(doc.datasource, logs_used), '/datasources/' ~ doc.datasource) }}
+{% include "_messages.html" %}
+{% if not has_layer %}{% call p.band(id='no-layer') %}<span>Logs for each technique: not saved by the older version</span>{% if not by_older and can_calculate %}{{ calculate('Calculate') }}{% endif %}{% endcall %}{% endif %}
+{% if left_out %}{% call p.note() %}<p id="left-out-techniques">{{ left_out }} <a class="ghost" href="/datasources/{{ doc.datasource }}">Edit log sources</a></p>{% endcall %}{% endif %}
+{% if gen and gen.params.renewed %}{% call p.note() %}<p id="renewed" role="status">Visibility calculated again: an older version could show some network techniques one point too low. Scores of rules kept.</p>{% endcall %}{% endif %}
+{% if dropped %}{% call p.note(True) %}<p><strong>{{ 'Automatic scores changed.' if gen.params.renewed else 'Log sources changed, visibility calculated again.' }}</strong>
+  Scores of rules kept. Visibility set by hand was reset:</p>
+  <ul>{% for t, s, r in dropped %}<li><span class="id">{{ t }}</span> was {{ s }} ({{ r }})</li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% if field %}{% call(x) p.threat_field(field) %}{{ p.cell(x.id, x.name, x.ground, boxes=False, number=x.best, says=x.id ~ ' ' ~ x.name ~ '. ' ~ x.row.lines[:x.row.visibility|length]|join('. ') ~ '.') }}{% endcall %}
+{{ p.legend(feet=False) }}{% endif %}
+<h2>Techniques</h2>
+{% set lines, ids = [], [] %}{% for r in rows %}{% set _ = ids.append(r.id) %}
+{% set what %}{{ p.technique(r.id, r.name, r.tactics|join(', ')) }}{% endset %}
+{% set one = r.best is none or not r.groups_text %}{% set top = r.vis if one else r.best %}
+{% set number %}<span data-k="visibility" data-t="{{ r.id }}">{{ r.vis }}</span>{% endset %}
+{% set seen %}<span class="chip v{{ top }}" title="{{ vis_scale[top].text }}&#10;{{ NO_QUALITY }}">{{ number if one else top }} {{ vis_scale[top].name }}</span>{% if r.auto is not none and r.auto != r.vis %}<small class="manual-note">by hand (automatic: {{ r.auto }})</small>{% endif %}{% if not one %}<small class="per-group">All machines together {{ number }} <span data-k="visibility_groups" data-t="{{ r.id }}">({{ r.groups_text }})</span></small>{% elif r.no_log and r.no_log|length < r.of %}<small>{{ r.no_log|join(', ') }}: {{ words.NO_LOG }}</small>{% endif %}{% endset %}
+{% set by %}<span data-k="logs_seen_by" data-t="{{ r.id }}">{{ r.seen_by|join(', ') or '–' }}</span>{% endset %}
+{% set need %}<span data-k="logs_missing" data-t="{{ r.id }}">{% if r.no_machines %}{{ r.platforms|join(', ') }}: no such machine group{% elif r.has_sources %}{{ r.missing|join(', ') or '–' }}{% elif not has_layer %}not saved{% else %}no log listed{% endif %}</span>{% endset %}
+{% set _ = lines.append([what, seen, by, need]) %}{% endfor %}
+{{ p.table(['Technique', 'Visibility', 'Logs', 'Missing logs'], lines, id='vis-table', ids=ids) }}
+<div class="wizard-nav"><a class="ghost" href="{{ wbase }}/threat">Back</a><a class="go" href="{{ wbase }}/detection" id="to-detection">Next</a></div>
+<details class="tech"><summary>Files</summary>
+<p>Technique file: <a href="/techniques/{{ doc.techniques }}">{{ doc.techniques }}</a>{% if gen %} · Run: <a href="/runs/{{ gen.id }}">{{ gen.id }}</a>{% endif %} · Threat: <a href="/threats/{{ doc.threat.scenario }}">{{ doc.threat.scenario }}</a> · Assessment: <span class="id">assessments/{{ aid }}.yaml</span></p></details>
 {% endif %}
 {% endblock %}

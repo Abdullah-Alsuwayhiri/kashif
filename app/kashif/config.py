@@ -13,6 +13,7 @@ class Settings:
     dettect_home: str  # official DeTT&CT v2.2.0 checkout (read-only)
     editor_port: str
     navigator_port: str
+    plugin_dir: str = ''  # plugins somebody else wrote; '' = no such folder
 
     @property
     def datasources(self) -> str:
@@ -37,6 +38,16 @@ class Settings:
         return os.path.join(self.data, 'cache', 'outputs')
 
     @property
+    def plugin_dirs(self) -> dict[str, str]:
+        """Where plugins are looked for: the ones that come with Kashif, and the folder the administrator fills."""
+        return {'builtin': os.path.join(os.path.dirname(__file__), 'plugins_builtin'), 'external': self.plugin_dir}
+
+    @property
+    def plugin_results(self) -> str:
+        """The kept answers of plugins (services/ext/results.py); like runs/ not part of the history."""
+        return os.path.join(self.data, 'plugin-results')
+
+    @property
     def stix_path(self) -> str:
         """Folder of the ATT&CK 18.1 STIX bundles in CORE."""
         return os.path.join(self.core, 'attack', 'stix-18.1')
@@ -51,4 +62,5 @@ def load_settings() -> Settings:
         dettect_home=os.environ.get('DETTECT_HOME', '/opt/DeTTECT'),
         editor_port=os.environ.get('DETTECT_EDITOR_PORT', '8080'),
         navigator_port=os.environ.get('NAVIGATOR_PORT', '4200'),
+        plugin_dir=os.environ.get('KASHIF_PLUGIN_DIR', '/srv/plugins'),
     )

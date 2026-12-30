@@ -1,45 +1,16 @@
 """ATT&CK-style matrix as SVG, in the report layout:
 columns = tactics, cells 140 x 72, gap 6, header line at y = 100, side legend on the right with one swatch per
 level of the scale (used or not), level name, percent, and "n of N techniques".
-Colour: a stepped, colour-blind-safe sequential palette per kind, one hue family each (threat = purple,
-visibility = blue, detection = orange); level 0 is neutral grey with a dashed outline. The fills written into the
-SVG are the light (print) palette, so a report always prints on white; inside the app the same SVG carries
-classes (k-v / l3 / ink) that style.css re-colours for the dark theme. The two palettes are kept equal by a test."""
+Colour: a stepped, colour-blind-safe sequential palette per kind, one hue family each (threat = grey,
+visibility = blue, detection = orange); level 0 has a dashed outline. The drawing holds class names only
+(k-v / l3 / i3); the colours are in the one block of static/kashif.css, and a report carries that file inside."""
 
 import math
 from html import escape
 
-# light / print palette (same values as the light block of static/style.css)
-PALETTE = {
-    't': ['#EEF1F4', '#DDD2F0', '#C8B9E8', '#9B82D0', '#6A4FAE', '#422E80'],
-    'v': ['#EEF1F4', '#C6DCF0', '#A5C8E7', '#5F9BD0', '#2C6BAD', '#123F75'],
-    'd': ['#EEF1F4', '#F9D9B1', '#F7C17F', '#E58F3A', '#AE5810', '#6E3205'],
-}
-NONE_FILL = '#F7F8FA'  # detection -1 "None" (no data at all) – paler than level 0
-INK, WHITE = '#141C24', '#ffffff'
-TEXT, TEXT2, GRID = '#141C24', '#4A5560', '#C9D1D9'
-FONT = "'IBM Plex Sans', system-ui, sans-serif"
+from . import percent
 
-
-def _lum(rgb: tuple[int, ...]) -> float:
-    c = [v / 255 for v in rgb]
-    c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-
-
-def contrast(a: tuple[int, ...], b: tuple[int, ...]) -> float:
-    """WCAG contrast ratio between two RGB colours."""
-    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
-    return (la + 0.05) / (lb + 0.05)
-
-
-def _rgb(h: str) -> tuple[int, ...]:
-    return tuple(int(h[i : i + 2], 16) for i in (1, 3, 5))
-
-
-def ink_for(fill: str) -> str:
-    """Dark or white text, whichever has more contrast on the fill (every palette step is >= 4.5:1)."""
-    return INK if contrast(_rgb(INK), _rgb(fill)) >= contrast(_rgb(WHITE), _rgb(fill)) else WHITE
+FONT = "'Schibsted Grotesk', system-ui, sans-serif"
 
 
 def level(kind: str, value: float | None, maximum: float) -> int | str:
@@ -55,17 +26,6 @@ def level(kind: str, value: float | None, maximum: float) -> int | str:
     if kind == 'd':  # detection 0..5 -> steps 0..5
         return min(int(value), 5)
     return max(1, min(5, math.ceil(value / max(maximum, 1) * 5)))  # threat: share of the groups
-
-
-def fill_of(kind: str, lv: int | str) -> str:
-    """Fill colour of a palette step."""
-    return NONE_FILL if lv == 'n' else PALETTE[kind][lv]
-
-
-def cell_colours(kind: str, lv: int | str) -> tuple[str, str]:
-    """Fill and text colour of a palette step."""
-    f = fill_of(kind, lv)
-    return f, ink_for(f)
 
 
 MONO = "'IBM Plex Mono', ui-monospace, monospace"
@@ -157,7 +117,7 @@ def svg(
     out_cells, y = [], y_top
     n = len({r['id'] for r in rows})  # a technique can have a cell under several tactics
     on_level = lambda s: len({r['id'] for r in rows if r['value'] == s['value']})
-    pct = lambda v: round(max(v, 0) / maximum * 100)
+    pct = lambda v: percent.of(max(v, 0), maximum)
     deep = [max([len(cols[t]) for t in band] + [0]) for band in bands]
     tall = not side and y_top + sum(12 + d * (ch + vg) + 34 for d in deep) > PAGE_PART
     step = PART_ROWS if tall else max([*deep, 1])
@@ -172,45 +132,49 @@ def svg(
                 continue
             x = x0 + c * (cw + g)
             out_cells.append(
-                f'<text class="tx2" x="{x}" y="{y - 6}" fill="{TEXT2}" font-weight="600">{escape(t)}</text>'
-                f'<line class="rule" x1="{x}" x2="{x + cw}" y1="{y}" y2="{y}" stroke="{TEXT2}"/>'
+                f'<text class="tx2" x="{x}" y="{y - 6}" font-weight="600">{escape(t)}</text>'
+                f'<line class="rule" x1="{x}" x2="{x + cw}" y1="{y}" y2="{y}"/>'
             )
             for p, r in enumerate(cols[t][first : first + step]):
                 cy = y + 12 + p * (ch + vg)
                 v = r['value']
                 lv = 1 if plain else level(kind, v, maximum)
-                fill, text = cell_colours(kind, lv)
                 lvl = name_of.get(v, 'not scored') if v is not None else 'not scored'
-                tip = f"{r['id']} {r['name']}: {value_label} {v if v is not None else '–'} ({lvl}, {pct(v or 0)}%)"
+                own = (
+                    '' if v is not None and v < 0 else f'{v} · '
+                )  # -1 is DeTT&CT's sign for "none": the word alone says it
+                tip = (
+                    f"{r['id']} {r['name']}: {value_label} {v if own and v is not None else '–'} ({lvl}, {pct(v or 0)})"
+                )
                 extra = r.get('extra') or ''
                 tip = f"{r['id']} {r['name']}" if plain else f'{tip} – {extra} ways have a rule' if extra else tip
                 out_cells.append(
                     f'<g class="mx-c" data-id="{r["id"]}" data-value="{v}"><rect x="{x}" y="{cy}" width="{cw}" height="{ch}" rx="6" '
-                    f'class="l{lv}" fill="{fill}" stroke="{GRID}"{dash(lv)}><title>{escape(tip)}</title></rect>'
-                    f'<text class="i{lv}" x="{x + 8}" y="{cy + sm + 5}" font-size="{sm}" font-family="{MONO}" fill="{text}">{escape(r["id"])}</text>'
+                    f'class="l{lv}"{dash(lv)}><title>{escape(tip)}</title></rect>'
+                    f'<text class="i{lv}" x="{x + 8}" y="{cy + sm + 5}" font-size="{sm}" font-family="{MONO}">{escape(r["id"])}</text>'
                 )
                 for k, line in enumerate(split_name(r['name'], L['name_chars'])):
                     out_cells.append(
-                        f'<text class="i{lv}" x="{x + 8}" y="{cy + sm + 5 + (fs + 4) * (k + 1)}" font-size="{fs}" fill="{text}">{escape(line)}</text>'
+                        f'<text class="i{lv}" x="{x + 8}" y="{cy + sm + 5 + (fs + 4) * (k + 1)}" font-size="{fs}">{escape(line)}</text>'
                     )
                 val = (
-                    (f'{v} · {lvl} · {pct(v)}%' if side and not counted else f'{v} · {lvl}')
+                    (f'{own}{lvl} · {pct(v)}' if side and not counted else f'{own}{lvl}')
                     if v is not None
                     else 'not scored'
                 )
-                full = f'{v} · {lvl} · {extra}'
+                full = f'{own}{lvl} · {extra}'
                 if extra and len(full) * sm * 0.52 <= cw - 12:  # 0.52 em: the measured average of these texts
                     val = full
                 elif extra:  # too long for the line: at the top right of the cell
                     out_cells.append(
-                        f'<text class="i{lv}" x="{x + cw - 8}" y="{cy + sm + 5}" text-anchor="end" font-size="{sm}" fill="{text}">{escape(extra)}</text>'
+                        f'<text class="i{lv}" x="{x + cw - 8}" y="{cy + sm + 5}" text-anchor="end" font-size="{sm}">{escape(extra)}</text>'
                     )
                 if r.get('marker'):
                     val += '  ' + r['marker']
                 out_cells.append(
                     '</g>'
                     if plain
-                    else f'<text class="i{lv}" x="{x + 8}" y="{cy + ch - 8}" font-size="{sm}" fill="{text}">{escape(val)}</text></g>'
+                    else f'<text class="i{lv}" x="{x + 8}" y="{cy + ch - 8}" font-size="{sm}">{escape(val)}</text></g>'
                 )
         y += 12 + nrows * (ch + vg) + 34
     out_legend = []
@@ -221,49 +185,47 @@ def svg(
         legend_h = ly + 12 + len(scale) * 36 + 10
         height = max(y - 34 + 10, legend_h, 160)
         out_legend.append(
-            f'<text class="tx2" x="{lx}" y="{ly - 6}" fill="{TEXT2}">{escape(value_label.capitalize())} '
-            f'({min(s["value"] for s in scale)}–{maximum})</text>'
-            f'<line class="rule" x1="{lx}" x2="{width - 10}" y1="{ly}" y2="{ly}" stroke="{TEXT2}"/>'
+            f'<text class="tx2" x="{lx}" y="{ly - 6}">{escape(value_label.capitalize())} '
+            f'({max(min(s["value"] for s in scale), 0)}–{maximum})</text>'
+            f'<line class="rule" x1="{lx}" x2="{width - 10}" y1="{ly}" y2="{ly}"/>'
         )
         for k, s in enumerate(scale):
             sy = ly + 12 + k * 36
             lv = level(kind, s['value'], maximum)
-            fill, _ = cell_colours(kind, lv)
             cnt = on_level(s)
             out_legend.append(
-                f'<rect class="l{lv}" x="{lx}" y="{sy}" width="24" height="24" rx="4" fill="{fill}" stroke="{GRID}"{dash(lv)}/>'
-                f'<text class="tx" x="{lx + 32}" y="{sy + 12}" fill="{TEXT}">{escape(str(s["value"]) + " " + s["name"])}</text>'
-                f'<text class="tx" x="{width - 10}" y="{sy + 12}" text-anchor="end" fill="{TEXT}">{pct(s["value"])}%</text>'
-                f'<text class="tx2" x="{lx + 32}" y="{sy + 26}" font-size="11" fill="{TEXT2}">{cnt} of {n} techniques</text>'
+                f'<rect class="l{lv}" x="{lx}" y="{sy}" width="24" height="24" rx="4"{dash(lv)}/>'
+                f'<text class="tx" x="{lx + 32}" y="{sy + 12}">{escape(f'{s["value"]} ' * (s["value"] >= 0) + s["name"])}</text>'
+                f'<text class="tx" x="{width - 10}" y="{sy + 12}" text-anchor="end">{pct(s["value"])}</text>'
+                f'<text class="tx2" x="{lx + 32}" y="{sy + 26}" font-size="11">{cnt} of {n} technique{"" if n == 1 else "s"}</text>'
             )
     else:  # legend below, two columns
         ly = y - 10
         out_legend.append(
-            f'<text class="tx2" x="{x0}" y="{ly}" fill="{TEXT2}" font-weight="600">{escape(value_label.capitalize())} '
-            f'({min(s["value"] for s in scale)}–{maximum})</text>'
-            f'<line class="rule" x1="{x0}" x2="{width - 10}" y1="{ly + 6}" y2="{ly + 6}" stroke="{TEXT2}"/>'
+            f'<text class="tx2" x="{x0}" y="{ly}" font-weight="600">{escape(value_label.capitalize())} '
+            f'({max(min(s["value"] for s in scale), 0)}–{maximum})</text>'
+            f'<line class="rule" x1="{x0}" x2="{width - 10}" y1="{ly + 6}" y2="{ly + 6}"/>'
         )
         half = (width - 2 * x0) / 2
         per_col = math.ceil(len(scale) / 2)
         for k, s in enumerate(scale):
             lx_, sy = x0 + (k // per_col) * half, ly + 18 + (k % per_col) * 30
             lv = level(kind, s['value'], maximum)
-            fill, _ = cell_colours(kind, lv)
             cnt = on_level(s)
             out_legend.append(
-                f'<rect class="l{lv}" x="{lx_}" y="{sy}" width="22" height="22" rx="4" fill="{fill}" stroke="{GRID}"{dash(lv)}/>'
-                f'<text class="tx" x="{lx_ + 30}" y="{sy + 16}" font-size="{fs}" fill="{TEXT}">{escape(str(s["value"]) + " " + s["name"])}'
-                f' · {pct(s["value"])}% · {cnt} of {n}</text>'
+                f'<rect class="l{lv}" x="{lx_}" y="{sy}" width="22" height="22" rx="4"{dash(lv)}/>'
+                f'<text class="tx" x="{lx_ + 30}" y="{sy + 16}" font-size="{fs}">{escape(f'{s["value"]} ' * (s["value"] >= 0) + s["name"])}'
+                f' · {pct(s["value"])} · {cnt} of {n}</text>'
             )
         height = ly + 18 + per_col * 30 + 6
     label = escape(title or value_label.capitalize())
     head_text = []
     if title:
         head_text.append(
-            f'<text class="tx" x="10" y="26" font-size="{fs + 4}" font-weight="600" fill="{TEXT}">{escape(title)}</text>'
+            f'<text class="tx" x="10" y="26" font-size="{fs + 4}" font-weight="600">{escape(title)}</text>'
         )
     for i, line in enumerate(head):
-        head_text.append(f'<text class="tx2" x="10" y="{head_y + i * line_h}" fill="{TEXT2}">{escape(line)}</text>')
+        head_text.append(f'<text class="tx2" x="10" y="{head_y + i * line_h}">{escape(line)}</text>')
     out = []
     for i, (cells, h) in enumerate([*parts, (out_cells + out_legend, height)]):
         out += [

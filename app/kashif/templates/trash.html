@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{% import "_guide.html" as g %}
-{% block title %}Trash{% endblock %}
+{% import "_parts.html" as p %}
+{% block title %}Deleted items{% endblock %}
 {% block body %}
-{{ g.head('Trash', 'Deleted items stay here until you restore them or delete them permanently.', [('Settings', '/settings')]) }}
-{% if request.query_params.get('purged') %}<div class="box ok" role="status">Deleted permanently: {{ request.query_params.get('purged') }}.</div>{% endif %}
+<h1>Deleted items</h1>
+{% if request.query_params.get('purged') %}{% call p.band() %}<span>Deleted permanently: {{ request.query_params.get('purged') }}</span>{% endcall %}{% endif %}
 {% if target %}
-<div class="card confirm-card" id="confirm-purge"><p class="summary-line">Delete <b>{{ target.title }}</b> ({{ target.label }}{% if target.scores %} and the detection scores saved with it{% endif %}) permanently?</p>
-  <p class="small">It is removed from Kashif and from the Trash and cannot be restored here. {% if target.kind != 'runs' %}Its older versions stay in the data folder's git history (Kashif never rewrites history); an administrator can still read them there.{% else %}Run folders are not versioned: its inputs, commands and outputs are gone.{% endif %}</p>
-  <form method="post" action="/trash/purge" class="wizard-nav"><input type="hidden" name="id" value="{{ target.id }}">
-    <a class="btn secondary" href="/trash">Cancel</a><button class="btn danger" type="submit">Delete permanently</button></form></div>
+<div class="card" id="confirm-purge"><h2>Delete permanently? This cannot be undone.</h2>
+  <p><b>{{ target.title }}</b> ({{ target.label }}{% if target.scores %}, with its saved scores{% endif %})</p>
+  <p>{% if target.kind == 'results' %}This report has no old versions.{% elif target.kind != 'runs' %}Old versions stay in the history of the data folder (git).{% else %}Inputs, commands and outputs of the run have no old versions.{% endif %}</p>
+  <form method="post" action="/trash/purge" class="bar"><input type="hidden" name="id" value="{{ target.id }}">
+    <a class="ghost" href="/trash">Cancel</a><button class="go" type="submit">Delete permanently</button></form></div>
 {% endif %}
-{% if items %}
-<p>{{ items|length }} item{{ 's' if items|length != 1 }} in the Trash.</p>
-<table id="trash"><thead><tr><th>Item</th><th>Kind</th><th>Deleted (Asia/Riyadh)</th><th></th></tr></thead><tbody>
-{% for it in items %}<tr><td>{{ it.title }}{% if it.title != it.name %}<div class="small muted">{{ it.name }}</div>{% endif %}{% if it.scores %}<div class="small">with {{ 'their' if it.kind == 'datasources' else 'its' }} detection scores for {{ it.scores|map(attribute='rules' if it.kind == 'datasources' else 'logs')|join(', ') }}</div>{% endif %}</td><td>{{ it.label }}</td><td>{{ it.when }}</td>
-<td class="right nowrap"><form class="inline" method="post" action="/trash/restore"><input type="hidden" name="id" value="{{ it.id }}"><button class="btn small" type="submit">Restore</button></form>
-  <a class="small danger-link" href="/trash?purge={{ it.id|urlencode }}">Delete permanently</a></td></tr>{% endfor %}
-</tbody></table>
-{% else %}<div class="empty" id="trash-empty"><strong>The Trash is empty</strong>Deleted log sources, threats, reports, runs and other items show up here.</div>{% endif %}
+{% if items %}{% set lines = [] %}{% for it in items %}
+{% set what %}<b>{{ it.title }}</b>{% if it.title != it.name %}<small>{{ it.name }}</small>{% endif %}{% if it.scores %}<small>with saved scores: {{ it.scores|map(attribute='rules' if it.kind == 'datasources' else 'logs')|join(', ') }}</small>{% endif %}{% endset %}
+{% set back %}<form class="inline" method="post" action="/trash/restore"><input type="hidden" name="id" value="{{ it.id }}"><button class="ghost" type="submit">Restore</button></form>{% endset %}
+{% set gone %}<a class="danger-link" href="/trash?purge={{ it.id|urlencode }}">Delete</a>{% endset %}
+{% set _ = lines.append([what, it.label, p.num(it.when), back, gone]) %}{% endfor %}
+{{ p.table(['Item', 'Kind', 'Deleted', '', ''], lines, id='trash') }}
+{% else %}{% call p.empty() %}<p id="trash-empty">No deleted items</p>{% endcall %}{% endif %}
 {% endblock %}

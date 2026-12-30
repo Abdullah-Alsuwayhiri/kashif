@@ -1,0 +1,179 @@
+{
+ "data": "1.0",
+ "sets": [
+  {
+   "name": "sample-rules",
+   "version": "0000002",
+   "rules": [
+    {
+     "tool": "SIEM",
+     "name": "PowerShell is written down",
+     "techniques": [
+      "T1059.001"
+     ],
+     "score": 0,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Download of a tool",
+     "techniques": [
+      "T1105"
+     ],
+     "score": 3,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "LSASS on workstations",
+     "techniques": [
+      "T1003.001"
+     ],
+     "score": 4,
+     "machine_groups": [
+      "workstations"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Share on workstations",
+     "techniques": [
+      "T1021.002"
+     ],
+     "score": 2,
+     "machine_groups": [
+      "workstations"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "WMI",
+     "techniques": [
+      "T1047"
+     ],
+     "score": 2,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Injection",
+     "techniques": [
+      "T1055"
+     ],
+     "score": 2,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Registry",
+     "techniques": [
+      "T1112"
+     ],
+     "score": 3,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Task",
+     "techniques": [
+      "T1053.005"
+     ],
+     "score": 2,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Document opened",
+     "techniques": [
+      "T1204.002"
+     ],
+     "score": 3,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Mass encryption",
+     "techniques": [
+      "T1486"
+     ],
+     "score": 4,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Shell",
+     "techniques": [
+      "T1059.003"
+     ],
+     "score": 2,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Clean-up on workstations",
+     "techniques": [
+      "T1070"
+     ],
+     "score": 3,
+     "machine_groups": [
+      "workstations"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Scan",
+     "techniques": [
+      "T1018"
+     ],
+     "score": -1,
+     "machine_groups": [
+      "all"
+     ],
+     "note": ""
+    },
+    {
+     "tool": "SIEM",
+     "name": "Process list on kiosks",
+     "techniques": [
+      "T1057"
+     ],
+     "score": 2,
+     "machine_groups": [
+      "kiosks"
+     ],
+     "note": ""
+    }
+   ]
+  }
+ ]
+}

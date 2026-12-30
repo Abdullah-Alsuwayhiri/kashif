@@ -21,6 +21,7 @@ from kashif.engine import runs as runsmod
 from kashif.services import wizard as wz
 from kashif.web import common
 from tests.conftest import CORE, DETTECT, FIXTURES, SAMPLES
+from tests.shown import table
 
 T2 = os.path.join(FIXTURES, 'logsources', 'testing2.yaml')
 SCORED = os.path.join(DETTECT, 'sample-data', 'techniques-administration-endpoints.yaml')  # DeTT&CT's own example
@@ -48,17 +49,9 @@ def ajax_assessment(client):
 
 
 def step2_rows(page):
-    import re
-
-    rows = {}
-    for _tr in re.findall(r'<tr>\s*<td><code>(T[\d.]+)</code>.*?</tr>', page, re.S):
-        pass
-    body = page[page.index('id="vis-table"') :]
-    for m in re.finditer(
-        r'<code>(T[\d.]+)</code>.*?<td class="small">(.*?)</td>\s*<td class="small">(.*?)</td>', body, re.S
-    ):
-        rows[m.group(1)] = (re.sub(r'<[^>]+>', '', m.group(2)).strip(), re.sub(r'<[^>]+>', '', m.group(3)).strip())
-    return rows
+    """{technique: (seen by these log sources, would also need)}"""
+    seen, missing = table(page, 'logs_seen_by'), table(page, 'logs_missing')
+    return {t: (seen[t], missing[t]) for t in seen}
 
 
 def test_a1_step2_seen_by_and_missing_match_results(client, data_dir, sync_runs):
@@ -66,7 +59,7 @@ def test_a1_step2_seen_by_and_missing_match_results(client, data_dir, sync_runs)
     rows = step2_rows(text(client.get(f'/assess/{aid}/logs')))
     assert rows['T1204.002'][0] == 'Process Creation'
     assert rows['T1056.001'][0] == 'Process Creation'  # ATT&CK 18 maps keylogging through its analytics
-    assert 'ATT&CK lists no log sources' not in rows['T1204.002'][1]
+    assert 'no log listed' not in rows['T1204.002'][1]
     # same mapping as Results
     from tests.formparse import as_dict, form_fields
 
@@ -84,15 +77,17 @@ def test_a1_old_assessment_without_layer_gets_one(client, data_dir, sync_runs):
     aid = ajax_assessment(client)
     doc = wz.get(common.S(), aid)
     os.remove(os.path.join(runsmod.runs_root(common.S()), doc['techgen_run'], 'output', 'datasources-layer.json'))
-    r = client.get(f'/assess/{aid}/logs', follow_redirects=False)
+    assert 'id="no-layer"' in client.get(f'/assess/{aid}/logs').text  # opening the step starts nothing
+    r = client.post(f'/assess/{aid}/calculate', follow_redirects=False)
     assert r.status_code == 303  # a new step-2 run makes the layer
     assert step2_rows(text(client.get(f'/assess/{aid}/logs')))['T1204.002'][0] == 'Process Creation'
 
 
 def test_a2_grammar_singular():
-    t = common.templates.get_template('wz_results.html')
-    src = open(t.filename).read()
-    assert "attack technique{{ 's' if t.techniques != 1 }}" in src and "way{{ 's' if x.open != 1 }} open" in src
+    page = lambda name: open(common.templates.get_template(name).filename, encoding='utf-8').read()
+    src = page('wz_results.html')
+    assert 'sight(' in src  # the headline of all pages, from one place
+    assert '|many(' in page('assessments.html') or '|many(' in page('wz_threat.html')
 
 
 def _run_plain_and_fast(args, cache):

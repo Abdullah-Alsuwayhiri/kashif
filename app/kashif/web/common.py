@@ -7,28 +7,32 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Annotated, Any
 from urllib.parse import quote
 
 from fastapi import HTTPException, Query, Request
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
+from pygments import highlight as _hl
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import TextLexer, get_lexer_for_filename  # at the start: loading it for two pages at once broke it
 from starlette.responses import Response
 
 from .. import edition as ed
 from ..config import Settings, load_settings
 from ..engine import runs as runsmod
 from ..engine.attack import attack
-from ..engine.core import Catalogue, catalogue
+from ..engine.core import Catalogue, catalogue, score_scale
 from ..services import assessment as asm
-from ..services import cti, guide, hints, numbers, rulesets
+from ..services import cti, guide, hints, numbers, percent, presets, rulesets, usual_sources, words
 from ..services import datasources as dsf
 from ..services import ways as wy
 from ..storage import items
 from ..storage.items import TECH_NAME
 from ..storage.repo import data_lock
 from ..storage.store import DISPLAY_TZ, Store
+from . import pages
 
 PKG_DIR = os.path.dirname(os.path.dirname(__file__))
 SAMPLES_DIR = os.environ.get('KASHIF_SAMPLES', '/srv/samples')
@@ -80,6 +84,16 @@ def code_text(text: object) -> Markup:
     return out + text[at:]
 
 
+def technique_links(text: object, url: Any = None) -> Markup:
+    """The text of a plugin: escaped, and with url each technique ID in it is a link (url.technique(id))."""
+    out, at, text = Markup(''), 0, str(text)
+    for m in re.finditer(r'\bT\d{4}(?:\.\d{3})?\b', text) if url else ():
+        if m[0] in attack(S().core).techniques:
+            out += Markup('{}<a href="{}">{}</a>').format(text[at : m.start()], url.technique(m[0]), m[0])
+            at = m.end()
+    return out + text[at:]
+
+
 def static_url(name: str) -> str:
     """/static/<name>?v=<content hash>: a changed file gets a new URL, so no browser keeps an old copy."""
     try:
@@ -92,6 +106,8 @@ def static_url(name: str) -> str:
 
 templates.env.filters['plain'] = plain_value
 templates.env.filters['ds'] = ds_display
+templates.env.filters['no_start'] = dsf.without_start
+templates.env.globals['usual_from'] = usual_sources.of
 templates.env.filters['hyphens'] = lambda text: str(text).replace('\u2011', '-')  # the page font has no such sign
 templates.env.globals['guide_of'] = guide.of
 templates.env.globals['score_help'] = guide.SCORES.get
@@ -100,7 +116,22 @@ templates.env.filters['together'] = lambda scores: numbers.dettect_score(scores,
 templates.env.filters['brief'] = hints.brief
 templates.env.filters['marked'] = hints.marked
 templates.env.filters['code'] = code_text
+templates.env.filters['technique_links'] = technique_links
+NUMBER = re.compile(r'(no group|none|–|)|\d[\d,]*( (published )?(rule|group|technique)s?)?( \d+ without a quality)?')
+
+
+def number_columns(rows: Iterable[Sequence[object]]) -> set[int]:
+    """The columns of a table that hold only numbers: they stand to the right, under a header that does too."""
+    found = set()
+    for i, column in enumerate(zip(*rows, strict=False)):
+        cells = [Markup(str(c)).striptags() for c in column]
+        if all(NUMBER.fullmatch(c) for c in cells) and any(c[:1].isdigit() for c in cells):
+            found.add(i)
+    return found
+
+
 templates.env.globals['static_url'] = static_url
+templates.env.globals['number_columns'] = number_columns
 templates.env.globals['outside_note'] = asm.OUTSIDE_NOTE
 
 
@@ -143,9 +174,33 @@ templates.env.globals['only_on'] = wy.only_on
 templates.env.filters['mark_ids'] = lambda text, ids: Markup(cti.mark(text, ids))  # it escapes the text
 templates.env.globals['share'] = numbers.share
 templates.env.filters['pct'] = numbers.show
+templates.env.filters['day'] = words.day  # 29 Dec 2026
+templates.env.filters['moment'] = words.moment  # 29 Dec 2026, 10:51
+templates.env.globals['pct_of'] = percent.of
+templates.env.globals['pct_result'] = percent.result
+templates.env.globals['pct_coverage'] = percent.coverage
+templates.env.globals['pct_run'] = lambda run_id, summary: percent.saved(
+    runsmod.Run(S(), run_id).dir, S().core, summary or {}
+)
+templates.env.filters['product'] = presets.product_name
+templates.env.filters['s'] = lambda n: '' if n == 1 else 's'  # 1 technique, 2 techniques
+templates.env.filters['many'] = words.many  # {{ n|many('rule') }}
 templates.env.globals['groups_text'] = asm.groups_text
 templates.env.globals['limited_text'] = asm.limited_text
 templates.env.globals['left_out_text'] = asm.left_out_text
+
+
+class _Levels:
+    """DeTT&CT's own names of the scores, for the parts: levels.visibility[3], levels.detection[-1]."""
+
+    def __getattr__(self, kind: str) -> dict[int, str]:
+        if kind not in ('visibility', 'detection'):
+            raise AttributeError(kind)
+        return {x['value']: x['name'] for x in score_scale(S().core, kind)}
+
+
+templates.env.globals['words'] = words
+templates.env.globals['levels'] = _Levels()
 
 
 def local_today() -> dt.date:
@@ -258,23 +313,33 @@ def links(request: Request) -> dict:
     return {'editor': f'http://{host}:{s.editor_port}/#/datasources', 'navigator': f'http://{host}:{s.navigator_port}/'}
 
 
-THEN_RE = re.compile(r'^/((assess/a-\d{8}-\d{6}(-\d+)?/logs|coverage)(\?change=1)?)?$')
+THEN_RE = re.compile(
+    r'^/((assess/a-\d{8}-\d{6}(-\d+)?/(logs|results)|coverage)(\?change=1)?'
+    r'|coverage/result/[\w.-]+(\?rules=[\w-]+)?|other-reports/results/[\w.-]+)?$'
+)
+CAME_FROM = (('/assess', 'an assessment'), ('/coverage/result', 'Techniques'), ('/coverage', 'Coverage'),
+             ('/other-reports', 'a report'), ('/', 'the map'))  # fmt: skip
 
 
 def render(request: Request, tpl: str, status_code: int = 200, **ctx: object) -> Response:
-    """Render a page. Also carries a "continue where you were" link (cookie) while the user sets up log
-    sources from a wizard."""
+    """Render a page. A page that was opened by a button of another page (?then=) shows a link back to it, also after a Save there: the
+    cookie holds the area of that page and the way back. It ends with the way back, with any page of the menu and with any other area."""
     ctx.update(request=request, links=links(request), edition=ed.info())
     q = request.query_params.get('then') or ''
-    c = request.cookies.get('kashif_then') or ''
-    then = q if THEN_RE.match(q) else (c if THEN_RE.match(c) else '')
+    path = request.url.path
+    area, _, c = (request.cookies.get('kashif_then') or '').partition(':')
+    here = path.strip('/').split('/')[0]
+    stays = area == here and path not in pages.MENU and THEN_RE.match(c)
+    then = q if THEN_RE.match(q) else (c if stays else '')
     back_home = then and request.url.path == then.split('?')[0]
     ctx.setdefault('then', '' if back_home else then)
+    ctx['came_from'] = next((words for start, words in CAME_FROM if then.startswith(start)), '')
+    ctx.update(pages.frame(tpl, request.url.path, ctx))
     resp = templates.TemplateResponse(request, tpl, ctx, status_code=status_code)
-    if back_home and c:
+    if c and (back_home or not then):
         resp.delete_cookie('kashif_then')
     elif q and THEN_RE.match(q):
-        resp.set_cookie('kashif_then', q, max_age=4 * 3600, samesite='lax', httponly=True)
+        resp.set_cookie('kashif_then', f'{here}:{q}', max_age=4 * 3600, samesite='lax', httponly=True)
     return resp
 
 
@@ -324,10 +389,6 @@ def navigator_url(request: Request, run: runsmod.Run, rel: str) -> str:
 
 def highlight(text: str, rel: str) -> str:
     """Read-only, server-side syntax highlighting (Pygments); colours come from the theme variables."""
-    from pygments import highlight as _hl
-    from pygments.formatters import HtmlFormatter
-    from pygments.lexers import TextLexer, get_lexer_for_filename
-
     try:
         lexer = get_lexer_for_filename(rel if not rel.endswith('.log') else 'x.txt')
     except Exception:

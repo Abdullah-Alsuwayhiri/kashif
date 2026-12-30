@@ -76,7 +76,7 @@ def test_import_saves_exact_bytes_and_new_version(client, data_dir):
     original = (data_dir / 'datasources' / 'email-cov.yaml').read_text()
     new = '# edited in the DeTT&CT Editor\n' + filled(original)
     r = upload(client, 'email-cov', new)
-    assert r.status_code == 200 and 'checks passed' in r.page
+    assert r.status_code == 200 and 'Not saved yet' in r.page
     assert 'Email [DeTT&CT data source]: device_completeness' in r.page
     r2 = confirm(client, 'email-cov', r)
     assert r2.status_code == 303
@@ -112,7 +112,7 @@ def test_real_editor_output_round_trip_loses_nothing(client, data_dir):
     (data_dir / 'datasources' / f'{name}.yaml').write_text(src)
     r = upload(client, name, saved)
     assert r.status_code == 200, r.page
-    assert 'No change in content' in r.page
+    assert 'No changes' in r.page
     assert confirm(client, name, r).status_code == 303
 
 
@@ -143,7 +143,7 @@ def test_removal_needs_confirmation(client, data_dir):
     doc = dsf.load((data_dir / 'datasources' / 'email-cov.yaml').read_text())
     doc['data_sources'] = doc['data_sources'][:1]
     r = upload(client, 'email-cov', dsf.dump(doc))
-    assert r.status_code == 200 and 'Yes, remove 2 data source(s)' in r.page
+    assert r.status_code == 200 and 'Remove 2 logs' in r.page
     assert confirm(client, 'email-cov', r).status_code == 422  # not ticked
     r = upload(client, 'email-cov', dsf.dump(doc))
     assert confirm(client, 'email-cov', r, confirm_removed='yes').status_code == 303

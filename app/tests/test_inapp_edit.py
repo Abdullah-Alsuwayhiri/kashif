@@ -207,7 +207,7 @@ def test_remove_entry_and_add_data_source(client, data_dir):
     'values,message',
     [
         (['all', 'workstations'], "'all' cannot be combined with other machine groups"),
-        ([], 'an entry has no machine group'),
+        ([], 'no machine group. Choose at least one'),
         (['ghost'], "machine group 'ghost' is not in this file's list"),
     ],
 )
@@ -272,7 +272,7 @@ def test_platform_warning_keeps_data(client, data_dir):
     create(client)
     t = text(client.get(f'/datasources/{N}'))
     assert (
-        "'Active Directory Credential Request' is not a data source of the platform(s) of machine group "
+        "'Active Directory Credential Request' is not a data source of the platforms of machine group "
         "'mail-servers' (Linux). It is kept, but DeTT&CT will not count it for that group."
     ) in t
     assert 'Active Directory Credential Request' in [x['data_source_name'] for x in doc(data_dir)['data_sources']]
@@ -340,8 +340,11 @@ def test_stale_page_is_refused(client, data_dir):
     k = entry_index(f, 'Email [DeTT&CT data source]')
     assert post_entries(client, set_field(f, f'e-{k}-comment', 'first')).status_code == 303
     r = post_entries(client, set_field(f, f'e-{k}-comment', 'second'))  # same old page
-    assert r.status_code == 409 and 'changed since you opened this page' in text(r)
-    assert details(doc(data_dir), 'Email [DeTT&CT data source]')[0]['comment'] == 'first'
+    assert r.status_code == 409 and 'changed after this page was opened' in text(r)
+    assert (
+        details(doc(data_dir), 'Email [DeTT&CT data source]')[0]['comment']
+        == 'Starting quality 1, not reviewed yet. first'
+    )
 
 
 def test_unknown_keys_comments_and_anchors(client, data_dir):
@@ -397,7 +400,7 @@ def test_restore_creates_new_version_and_keeps_history(client, data_dir):
     assert len(revs3) == 3 and revs3[1:] == revs  # nothing deleted
     assert client.get(f'/datasources/{N}/download?rev={revs[0]}').text != v1  # v2 still there
     t = re.sub(r'<[^>]+>', '', text(client.get(r.headers['location'])))
-    assert f'Version {revs[-1]} restored as a new version' in t
+    assert '✓ Restored' in t
     assert 'Restore version 1' in t
     # restoring the current content again changes nothing
     r = client.post(f'/datasources/{N}/restore', data={'rev': revs[-1]}, follow_redirects=False)

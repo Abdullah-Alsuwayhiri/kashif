@@ -1,47 +1,41 @@
 {% extends "base.html" %}
 {% import "_guide.html" as g %}
 {% import "_tour.html" as tour %}
-{% set attack_ids = True %}
-{% block title %}{{ 'Edit rule' if index is not none else 'Add a rule' }}{% endblock %}
+{% set NEEDED = {'name': 'Name is missing', 'techniques': 'No technique', 'score': 'No score chosen. “No score” is a choice.'} %}
+{% block title %}{{ 'Edit rule' if index is not none else 'Add rule' }}{% endblock %}
 {% block body %}
-{{ g.head('Edit rule' if index is not none else 'Add a rule', 'One detection rule: the tool it runs in, which attack techniques it detects, and how well.', [('Detection rules', '/rules'), (set_name, '/rules?set=' ~ set_name)]) }}
+{{ g.head('Edit rule' if index is not none else 'Add rule', '', [('Rules', '/rules'), (set_name, '/rules?set=' ~ set_name)]) }}
+{% macro wrong(key) %}<span class="field-error" data-error="{{ key }}" role="alert"{% if key not in missing %} hidden{% endif %}>{{ NEEDED[key] }}</span>{% endmacro %}
 {% include "_messages.html" %}
-<form method="post" action="/rules/save?set={{ set_name }}" id="rule-form" class="card">
+<form method="post" action="/rules/save?set={{ set_name }}" id="rule-form" class="card spaced" novalidate>
   <input type="hidden" name="base" value="{{ base }}">{% if index is not none %}<input type="hidden" name="index" value="{{ index }}">{% endif %}
   <div class="grid2">
-    <label>Rule name<input name="name" value="{{ rule.name }}" required placeholder="Office app spawning a command shell">
-      <span class="help">The name as it appears in your SIEM or EDR.</span></label>
-    <label>Tool<input name="system" value="{{ rule.system }}" list="systems" placeholder="SIEM, EDR …">
-      <span class="help">The tool: SIEM, EDR, … Names used in this rule set are suggested as you type. Optional.</span></label>
+    <label>Name<input name="name" value="{{ rule.name }}" required placeholder="Office app spawning a command shell">{{ wrong('name') }}</label>
+    <label>Tool (optional)<input name="system" value="{{ rule.system }}" list="systems" placeholder="SIEM, EDR"></label>
   </div>
   <datalist id="systems">{% for s in systems %}<option value="{{ s }}">{% endfor %}</datalist>
-  <label>Attack techniques it detects<input name="techniques" id="techniques" value="{{ rule.techniques|join(' ') }}" required placeholder="T1566.001 T1204.002">
-    <span class="help">ATT&amp;CK technique IDs, separated by spaces or commas. A rule counts only for the IDs listed here (T1204 does not include T1204.002).</span></label>
-  <ul class="pchips" id="tech-names" aria-live="polite"></ul>
-  <div class="js-only" id="tech-find"><label class="small">You do not know the ID? Search by name<input type="search" id="tech-q" placeholder="for example: powershell, scheduled task, phishing" autocomplete="off"></label><div class="chips" id="tech-hits" aria-live="polite"></div></div>
-  <label>What it looks for<textarea name="looks_for" id="looks-for" rows="3" spellcheck="false" class="mono" placeholder="parent = winword.exe AND process = powershell.exe">{{ rule.looks_for }}</textarea>
-    <span class="help">Optional: its search or query, or a short note. Kashif shows it beside the questions and compares it with the steps of an attack. It stays on this computer: never in a report or in any file that Kashif makes for others.</span></label>
-  <div id="rule-ways" aria-live="polite">{% include "_rule_ways.html" %}</div>
-  <p class="help" id="rule-ways-help">Tick only what the rule really detects; one rule often detects one way. If you tick a way, the technique counts as reviewed, and ways without any rule show as “No rule”. The ways do not change the detection score.</p>
-  <noscript><button class="btn small secondary" type="submit" name="show_ways" value="1" formnovalidate>List the ways of these techniques</button></noscript>
-  <div class="field"><label for="score">How well does it detect?</label> {{ tour.score_button('detection') }}
-    <select name="score" id="score" required>
-      <option value="" {% if rule.score in ('', none) %}selected{% endif %}>Choose…</option>
-      {% for s in det_scale %}<option value="{{ s.value }}" {% if rule.score|string == s.value|string %}selected{% endif %} title="{{ s.text }}">{{ s.value }} – {{ s.name }}</option>{% endfor %}
-    </select></div>
-  {% set some = 'all' not in applies or unknown_groups %}<details class="more-fields" id="rule-more"{% if some or rule.note %} open{% endif %}><summary>More: only some machines, a note</summary>
-  <fieldset class="applies" id="applies"><legend>Machine groups</legend>
+  <div class="said-under"><label>Techniques<input name="techniques" id="techniques" value="{{ rule.techniques|join(' ') }}" required placeholder="Name or ID, or many IDs: T1566.001 T1204.002" autocomplete="off">
+    {{ wrong('techniques') }}</label>
+    <div id="tech-said">
+    <ul class="pchips" id="tech-names" aria-live="polite"></ul></div>
+    <div class="js-only chips" id="tech-hits" aria-live="polite"></div></div>
+  <label>Search or note (optional)<textarea name="looks_for" id="looks-for" rows="3" spellcheck="false" class="mono" placeholder="parent = winword.exe AND process = powershell.exe">{{ rule.looks_for }}</textarea>
+    <span class="help">Stays on this computer. Never in a report.</span></label>
+  <div id="score-field"><h2>{{ words.RULE_SCORE.label }} {{ tour.score_button('detection') }}</h2>
+    {{ p.scale('score', rule.score|int if rule.score|string in ('-1', '0', '1', '2', '3', '4', '5') else none, required=True) }}
+    <p>{{ wrong('score') }}</p></div>
+  <fieldset class="applies" id="applies"><legend>Machines {{ p.q('Machines', 'The machine groups the rule runs on. The score counts for a technique when the rule runs on every group where the technique can happen.') }}</legend>
     <p class="chips"><label class="chip"><input type="checkbox" name="applies_to" value="all" data-all {% if 'all' in applies %}checked{% endif %}> all</label>
     {% for g_ in groups %}<label class="chip"><input type="checkbox" name="applies_to" value="{{ g_ }}" {% if g_|lower in applies %}checked{% endif %}> {{ g_ }}</label>
-    {% endfor %}{% for g_ in unknown_groups %}<label class="chip"><input type="checkbox" name="applies_to" value="{{ g_ }}" checked> {{ g_ }} <span class="muted">(not in any log-source file)</span></label>
-    {% endfor %}</p>
-    <p class="help">The machines the rule watches: the machine groups of <a href="/datasources">your log sources</a>. Keep “all” if it covers every machine. A rule for some groups counts for the detection score when they are all the groups of the log sources that the technique can happen on; when it misses one, it does not.</p></fieldset>
-  <label>Note<textarea name="note" rows="2" placeholder="e.g. uses proxy logs only; tested in the last purple-team exercise">{{ rule.note }}</textarea></label>
-  </details>
-  {% if clears %}<div class="box warn" id="clears" role="alert"><strong>Not saved yet: your answers for {{ clears|map(attribute='id')|join(', ') }} will be cleared.</strong> The rule no longer names {{ 'it' if clears|length == 1 else 'them' }}:
-    <ul>{% for c in clears %}<li><code>{{ c.id }}</code> {{ c.name }}: {% if c.ways %}caught “{{ c.ways|join('”, “') }}”{% else %}your answer was that it catches none of the ways{% endif %}</li>{% endfor %}</ul>
-    After saving, <b>Undo</b> brings the rule and its answers back.{% for c in clears %}<input type="hidden" name="clear" value="{{ c.id }}">{% endfor %}</div>{% endif %}
-  <div class="wizard-nav"><a class="btn secondary" href="/rules?set={{ set_name }}">Cancel</a><button class="btn" type="submit">{{ 'Save and clear these answers' if clears else 'Save rule' }}</button></div>
+    {% endfor %}{% for g_ in unknown_groups %}<label class="chip"><input type="checkbox" name="applies_to" value="{{ g_ }}" checked> {{ g_ }} <span class="muted">(not in any log sources)</span></label>
+    {% endfor %}</p></fieldset>
+  <div id="rule-ways" aria-live="polite">{% include "_rule_ways.html" %}</div>
+  <label>Comment (optional)<textarea name="note" rows="2">{{ rule.note }}</textarea></label>
+  <noscript><button class="ghost" type="submit" name="show_ways" value="1" formnovalidate>Show ways</button></noscript>
+  {% if clears %}<div class="box warn" id="clears" role="alert"><strong>Not saved yet. Answers will be cleared: {{ clears|map(attribute='id')|join(', ') }}</strong>
+    <ul>{% for c in clears %}<li><code>{{ c.id }}</code> {{ c.name }}: {% if c.ways %}{{ c.ways|join('; ') }}{% else %}none of the ways{% endif %}</li>{% endfor %}</ul>
+    {% for c in clears %}<input type="hidden" name="clear" value="{{ c.id }}">{% endfor %}</div>{% endif %}
+  <div class="wizard-nav"><a class="ghost" href="/rules?set={{ set_name }}">Cancel</a><button class="go" type="submit">{{ 'Save and clear answers' if clears else 'Save rule' }}</button></div>
 </form>
 {{ tour.score_window('detection', det_scale) }}
 {% endblock %}
@@ -49,17 +43,21 @@
 (function () {
   const names = {{ tech_names|tojson }};
   const inp = document.getElementById('techniques'), out = document.getElementById('tech-names');
+  // one field for both: IDs, and the words that are searched in the names. Words are no ID until a result is pressed
+  const parts = () => inp.value.split(/[\s,;|]+/).filter(Boolean), isId = x => /^t\d/i.test(x);
+  const typedIds = () => parts().filter(isId).map(x => x.toUpperCase());
   function upd() {
-    out.innerHTML = '';
-    inp.value.toUpperCase().split(/[\s,;|]+/).filter(Boolean).forEach(id => {
+    const under = document.getElementById('tech-said');
+    under.style.minHeight = Math.max(under.offsetHeight, 30) + 'px'; out.innerHTML = '';
+    typedIds().forEach(id => {
       const li = document.createElement('li');
-      li.textContent = names[id] ? `${id} ${names[id]}` : `${id} – not an ATT&CK 18.1 technique`;
+      li.textContent = names[id] ? `${id} ${names[id]}` : `${id} – unknown ID`;
       if (!names[id]) li.className = 'bad';
       out.appendChild(li);
     });
   }
   // the ways of each technique, as soon as its ID is typed; ticks of the techniques that stay are kept
-  const box = document.getElementById('rule-ways'), help = document.getElementById('rule-ways-help');
+  const box = document.getElementById('rule-ways');
   const ids = () => [...new Set(inp.value.toUpperCase().split(/[\s,;|]+/).filter(id => names[id]))];
   const parked = {};
   let asked = 0;
@@ -77,7 +75,6 @@
     }
     box.querySelectorAll('fieldset[data-tagged=yes]').forEach(f => { if (!want.includes(f.dataset.tid)) { parked[f.dataset.tid] = f; f.remove(); } });
     want.forEach(id => { const f = have(id) || parked[id]; if (f) { delete parked[id]; box.append(f); } });
-    help.hidden = !box.querySelector('fieldset');
   }
   // "all" and single groups exclude each other
   const to = document.getElementById('applies');
@@ -88,19 +85,29 @@
     if (!rest.some(x => x.checked)) all.checked = true;
   });
   // find an ID by the name of the technique; pressing a result adds it
-  const q = document.getElementById('tech-q'), hits = document.getElementById('tech-hits');
+  const hits = document.getElementById('tech-hits');
   function search() {
-    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean), have = ids();
-    const found = words.length ? Object.keys(names).filter(id => !have.includes(id) && words.every(w => (id + ' ' + names[id]).toLowerCase().includes(w))) : [];
+    const words = parts().filter(x => !isId(x)).map(x => x.toLowerCase()), have = ids();
+    const found = words.length ? Object.keys(names).filter(id => !have.includes(id) && words.every(w => names[id].toLowerCase().includes(w))) : [];
     hits.replaceChildren(...found.slice(0, 12).map(id => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip-btn'; b.textContent = '+ ' + id + ' ' + names[id];
-      b.addEventListener('click', () => { inp.value = (inp.value.trim() + ' ' + id).trim(); upd(); ways(); q.value = ''; search(); q.focus(); }); return b; }));
-    if (words.length && !found.length) hits.textContent = 'No technique with this name.';
-    else if (found.length > 12) hits.append(' ' + (found.length - 12) + ' more: type another word.');
+      b.addEventListener('click', () => { inp.value = [...typedIds(), id].join(' ') + ' '; upd(); ways(); search(); inp.focus(); }); return b; }));
+    if (words.length && !found.length) hits.textContent = 'No match';
+    else if (found.length > 12) hits.append(` ${found.length - 12} more`);
   }
-  q.addEventListener('input', search);
-  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = hits.querySelector('button'); if (b) b.click(); } });
+  hits.addEventListener('mousedown', e => e.preventDefault());  // the field keeps the focus, so the list stays open for the click
+  inp.addEventListener('keydown', e => { const b = hits.querySelector('button'); if (e.key === 'Enter' && b) { e.preventDefault(); b.click(); } });
+  // an empty field: Kashif's own words under it, in place of the browser's
+  const form = document.getElementById('rule-form'), said = k => form.querySelector(`[data-error=${k}]`);
+  const missing = () => [['name', !form.elements.name.value.trim()], ['techniques', !typedIds().length], ['score', !form.querySelector('[name=score]:checked')]];
+  form.addEventListener('submit', e => {
+    if (e.submitter && e.submitter.name === 'show_ways') return;
+    const all = missing(), first = all.find(x => x[1]);
+    all.forEach(([k, on]) => { said(k).hidden = !on; });
+    if (first) { e.preventDefault(); (first[0] === 'score' ? form.querySelector('[name=score]') : form.elements[first[0]]).focus(); }
+  });
+  form.addEventListener('change', () => missing().forEach(([k, on]) => { if (!on) said(k).hidden = true; }));
   let timer;
-  inp.addEventListener('input', () => { upd(); clearTimeout(timer); timer = setTimeout(ways, 250); });
-  upd(); ways();
+  inp.addEventListener('input', () => { upd(); search(); clearTimeout(timer); timer = setTimeout(ways, 250); });
+  upd(); ways(); search();
 })();
 </script>{% endblock %}

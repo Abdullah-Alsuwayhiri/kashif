@@ -12,13 +12,14 @@ from starlette.datastructures import FormData
 
 from ..engine.attack import attack
 from ..engine.core import score_scale
-from ..services import asked, hints, review, rulesets, ways_excel
+from ..services import asked, hints, lightmap, overview, review, rulesets, states, ways_excel
 from ..services import checklist as ckl
 from ..services import datasources as dsf
 from ..services import myrules as mr
 from ..services import samples as smp
 from ..services import ways as wy
 from ..storage import items as itm
+from ..storage import prefs
 from ..storage.store import StoreError
 from . import common, ways
 from .common import (
@@ -50,35 +51,123 @@ def _back(name: str, saved: str, left: str = '', was: str = '') -> Response:
 
 
 # ---------------------------------------------------------------- rule sets and their rules
-def _rules_page(request: Request, name: str, status_code: int = 200, **kw: object) -> Response:
-    rules = my_rules(name)
-    att = attack(S().core)
-    rs = rulestore()
-    keys = smp.rule_keys(S())
-    ways_now, env = rulesets.read_ways(S(), name), rulesets.env(S(), name)
-    todo = review.of_set(S(), name)
+PAGE = 25  # rules on one page
+TABS = ('', 'open', 'owner', 'records', 'cannot')  # all, not answered, waiting for the owner, records only, cannot fire
+
+
+def _asked_for(request: Request) -> dict:
+    """What the address asks the page to show."""
+    q = request.query_params
+    tab = q.get('tab', '')
+    return {
+        'tab': tab if tab in TABS else '',
+        'tool': q.get('tool', '')[:200],
+        'q': q.get('q', '')[:200].strip(),
+        'threat': '1' if q.get('threat') else '',
+        'page': int(n) if (n := q.get('page', '')).isdigit() and len(n) < 6 else 1,
+    }
+
+
+def _cannot(rules: list[dict]) -> dict:
+    """Which rules cannot fire on at least one machine group (states.cannot_fire), by the map of the log sources Home shows: {'logs', 'ids'
+    (of the techniques), 'rules' ({id(rule): [(technique, why)]}), 'day', 'old'}. Without a map 'ids' is None: Kashif does not know."""
+    s, kept = S(), prefs.load(S())
+    logs, _ = lightmap.pair(s, kept['home_logs'], kept['home_rules'])
+    found = lightmap.find(s, logs)
+    if not logs or not found.done:
+        return {'logs': logs, 'ids': None}
+    try:
+        view = lightmap.view(s, found.done, rules)
+    except (OSError, ValueError, KeyError):  # a damaged run has a page of its own
+        return {'logs': logs, 'ids': None}
+    found_ = states.that_cannot(view, rules)
+    known = {g.casefold() for g in view['machine_groups']}
+    return {
+        'logs': logs,
+        'ids': {t for _, on in found_ for t in on},
+        'rules': {id(r): [(t, lightmap.where_not(groups, known)) for t, groups in on.items()] for r, on in found_},
+        'day': str(found.done['created_local'])[:10],
+        'old': not found.fits,
+        'what': found.what,
+    }
+
+
+def _shown(rules: list[dict], ask: Mapping, last: Mapping | None, cannot: Mapping) -> tuple[list[dict], dict[str, int]]:
+    """(the rules the search, the tool and the threat leave, how many of them stand on each tab)"""
+    words, att = ask['q'].casefold().split(), attack(S().core)
+    text = lambda r: ' '.join(
+        [r['name'], r.get('system') or '', r.get('note') or '', *(f'{t} {att.name(t)}' for t in r['techniques'])]
+    ).casefold()
+    left = [r for r in rules if all(w in text(r) for w in words)]
+    if last and ask['threat']:
+        left = [r for r in left if last['ids'] & set(r['techniques'])]
+    if ask['tool']:
+        left = [r for r in left if (r.get('system') or '').casefold() == ask['tool'].casefold()]
+    for r in left:
+        r['_tabs'] = {
+            '': True,
+            'open': any(w['open'] for w in r['_ways']),
+            'owner': any(w['owner'] for w in r['_ways']),
+            'records': r['score'] == 0,
+            'cannot': id(r) in cannot.get('rules', {}),
+        }
+    return left, {t: sum(r['_tabs'][t] for r in left) for t in TABS}
+
+
+def rules_list(request: Request, name: str, status_code: int = 200, **kw: object) -> Response:
+    core, s = S().core, S()
+    rules, att, rs, keys = my_rules(name), attack(core), rulestore(), smp.rule_keys(s)
+    ways_now, env = rulesets.read_ways(s, name), rulesets.env(s, name)
+    todo = review.of_set(s, name)
+    waits = asked.waiting(rules, rulesets.read_asked(s, name))
+    days = {(x['rule'], x['technique']): x['day'] for x in waits}
     for i, r in enumerate(rules):
-        r['_i'] = i
-        r['_sample'] = mr.is_sample(r, keys)
-        r['_ways'] = wy.rule_summary(S().core, ways_now, r, env)
+        r['_i'], r['_sample'], label = i, mr.is_sample(r, keys), mr.label(r)
+        r['_ways'] = wy.rule_summary(core, ways_now, r, env)
         for w in r['_ways']:
-            w['open'] = mr.label(r) in todo['open'].get(w['id'], {})
-            w['r'] = review.rule_id(mr.label(r))
+            w['open'] = label in todo['open'].get(w['id'], {})
+            w['owner'] = days.get((label, w['id']), '')
+            w['r'] = review.rule_id(label)
+    ask, last, cannot = _asked_for(request), overview.last_threat(s, name), _cannot(rules)
+    left, tabs = _shown(rules, ask, last, cannot)
+    listed = [r for r in left if r['_tabs'][ask['tab']]]
+    pages = max(1, -(-len(listed) // PAGE))
+    page = min(max(1, ask['page']), pages)
+    here = listed[(page - 1) * PAGE : page * PAGE]
+    if ask['tab'] == 'cannot' and cannot['ids']:
+        for r in here:
+            r['_why'] = cannot['rules'][id(r)]
+    by_tool = [(t, sum((r.get('system') or '').casefold() == t.casefold() for r in rules)) for t in mr.tools(rules)]
+    keep = {'set': name, **{k: ask[k] for k in ('tab', 'tool', 'q', 'threat') if ask[k]}}
     saved = kw.get('saved')
     ctx = {
         'rules': rules,
+        'shown': here,
+        'n_listed': len(listed),
+        'first': (page - 1) * PAGE + 1,
+        'page': page,
+        'pages': pages,
+        'tabs': tabs,
+        'ask': ask,
+        'link': lambda **new: '/rules?' + urlencode({k: v for k, v in (keep | new).items() if v}),
+        'tools': by_tool,
+        'last': last,
+        'last_open': len({*todo['quick'], *todo['choice']} & last['ids']) if last else 0,
+        'cannot': cannot,
+        'waits': waits,
         'att': att,
         'set_name': name,
-        'sets': rulesets.table(S()),
+        'sets': rulesets.table(s),
         'todo': todo,
-        'sums': wy.summary(S().core, ways_now, env),
+        'named': len({t for r in rules for t in r['techniques']}),
+        'sums': wy.summary(core, ways_now, env),
         'saved_rule': next((r for r in rules if saved and mr.label(r) == saved), None),
         'base': base_of(name),
         'history': rs.history(name) if rs.exists(name) else [],
         'errors': [],
         'saved': '',
-        'det_scale': score_scale(S().core, 'detection'),
-        'sample': smp.status(S()),
+        'det_scale': score_scale(core, 'detection'),
+        'sample': smp.status(s),
     }
     ctx.update(kw)
     return render(request, 'rules.html', status_code=status_code, **ctx)
@@ -86,13 +175,23 @@ def _rules_page(request: Request, name: str, status_code: int = 200, **kw: objec
 
 @router.get('/rules', response_class=HTMLResponse)
 def rules_page(
-    request: Request, saved: str = '', left: str = '', was: str = '', now: str = '', name: SetName = ''
+    request: Request,
+    saved: str = '',
+    left: str = '',
+    was: str = '',
+    now: str = '',
+    deleted: str = '',
+    name: SetName = '',
 ) -> Response:
-    """Detection rules: the rule sets, and the rules of one of them, versioned. was, now = the versions before and after a save that
-    cleared answers: Undo is offered while nothing came after it."""
-    name = known_set(name)
+    """The rules of one set, versioned: 25 on a page, by tab, tool, threat and search (_asked_for). was, now = the versions before and
+    after a save that cleared answers: Undo is offered while nothing came after it."""
+    # the set the Map uses, until the address names another one
+    name = known_set(name or lightmap.pair(S(), *(prefs.load(S())[k] for k in ('home_logs', 'home_rules')))[1])
     undo = was if now and now == base_of(name) else ''
-    return _rules_page(request, name, saved=saved, undo=undo, left=left if re.fullmatch('[0-9a-f]{16}', left) else '')
+    if deleted:
+        gone = {'name': deleted[:300], 'set': name, 'was': undo, 'now': now} if undo else None
+        return rules_list(request, name, saved='' if gone else 'deleted', undo_rule=gone)
+    return rules_list(request, name, saved=saved, undo=undo, left=left if re.fullmatch('[0-9a-f]{16}', left) else '')
 
 
 @router.post('/rules/new', response_class=HTMLResponse)
@@ -101,9 +200,9 @@ def rules_new(request: Request, name: str = Form(''), copy_na: str = Form('')) -
     """Make an empty rule set. copy_na = the set whose "Cannot happen in my environment" ways it starts with."""
     new = slug_name(name)
     if problem := rulesets.name_error(S(), new):
-        return _rules_page(request, known_set(''), 422, errors=[problem], new_name=name)
+        return rules_list(request, known_set(''), 422, errors=[problem], new_name=name)
     na = wy.not_applicable(rulesets.read_ways(S(), known_set(copy_na))) if copy_na else None
-    note = f' (ways that cannot happen copied from {copy_na})' if na else ''
+    note = f' (exclusions copied from {copy_na})' if na else ''
     save_rules([], f'New rule set: {new}{note}', new, ways=na)
     return RedirectResponse(f'/rules?set={quote(new)}', status_code=303)
 
@@ -125,7 +224,7 @@ def _sections(name: str, rule: dict, before: dict | None, ticked: dict[str, list
             w['on'] = wy.norm(w['way']) in on
             w['others'] = [r for r in w['rules'] if r.casefold() != label]
             w['look'] = look.get(wy.norm(w['way']), [])
-            w['reason'] = f'repeats “{w["repeats"]}”' if w['repeats'] else wy.REASONS.get(w['choice'], '').lower()
+            w['reason'] = f'duplicate of “{w["repeats"]}”' if w['repeats'] else wy.REASONS.get(w['choice'], '').lower()
         extra = [n for n in (ticked or {}).get(tid, []) if wy.norm(n) not in {wy.norm(w['way']) for w in ways_rows}]
         out.append(
             {
@@ -148,9 +247,10 @@ def _rule_form(
     errors: Iterable[str] = (),
     ticked: dict[str, list[str]] | None = None,
     clears: Mapping[str, list[str]] | None = None,
+    missing: Iterable[str] = (),
 ) -> Response:
-    """The form of one rule. ticked = {technique: ways} as posted; None = the ways saved for the rule. clears = the answers that saving
-    would clear (asked.cleared): the page says so, and the next press saves."""
+    """The form of one rule. missing = the fields that were left empty. ticked = {technique: ways} as posted; None = the ways
+    saved for the rule. clears = the answers that saving would clear (asked.cleared): the page says so, and the next press saves."""
     att = attack(S().core)
     before = my_rules(name)[index] if index is not None and index < len(my_rules(name)) else None
     found = sorted(
@@ -169,6 +269,7 @@ def _rule_form(
         rule=rule or {'name': '', 'system': '', 'techniques': [], 'score': '', 'note': '', 'applies_to': ['all']},
         index=index,
         errors=list(errors),
+        missing=list(missing),
         clears=[{'id': t, 'name': att.name(t), 'ways': ws} for t, ws in (clears or {}).items()],
         set_name=name,
         base=base_of(name),
@@ -221,6 +322,13 @@ def _rule_save(request: Request, form: FormData, name: str) -> Response:
     idx = form.get('index')
     index = int(idx) if (idx or '').isdigit() else None
     rule, errors = mr.check(raw, att)
+    missing = [
+        k for k in ('name', 'techniques', 'score') if not str(raw[k]).strip()
+    ]  # each has its message under the field
+    if missing:
+        errors = [
+            e for e in errors if not e.startswith(('the rule has no name', 'add at least one', 'detection score must'))
+        ]
     if len(to) > 1 and 'all' in [x.lower() for x in to]:
         errors.append('Machine groups: tick “all”, or the groups the rule runs on, not both.')
     rules = my_rules(name)
@@ -228,28 +336,27 @@ def _rule_save(request: Request, form: FormData, name: str) -> Response:
         typed = {**raw, 'techniques': mr.split_ids(raw['techniques'])}
         return _rule_form(request, name, rule=typed, index=index, ticked=ticked)
     if (form.get('base') or '') != base_of(name):
-        errors = [
-            'Your rules changed in another window since you opened this page. Nothing was saved; open the rule again.'
-        ]
+        errors = ['Not saved: the rules were changed in another window. Open the rule again.']
     if index is not None and not 0 <= index < len(rules):
         errors.append('This rule no longer exists.')
-    if not errors:
+    if not errors and not missing:
         others = [r for i, r in enumerate(rules) if i != index]
         rule = mr.same_spelling(rule, others)
         if any(mr.key(r) == mr.key(rule) for r in others):
             errors.append(f"A rule called '{mr.label(rule)}' already exists. Give it another name or edit that rule.")
     renamed, old = None, None
-    if not errors:
+    if not errors and not missing:
         old = rules[index] if index is not None else None
         after = [*rules, rule] if index is None else [rule if i == index else r for i, r in enumerate(rules)]
         renamed = {mr.key(old): mr.key(rule)} if old else None
         out = _rule_ways(name, after, rule, old, ticked, renamed)
         errors = out.errors
-    if errors:
+    if errors or missing:
         return _rule_form(
             request,
             name,
             422,
+            missing=missing,
             rule={**raw, 'techniques': mr.split_ids(raw['techniques']), 'applies_to': to},
             index=index,
             errors=errors,
@@ -300,15 +407,33 @@ def rule_delete(request: Request, index: int, base: str = Form(''), name: SetNam
     name = known_set(name)
     rules = my_rules(name)
     if base != base_of(name) or not 0 <= index < len(rules):
-        return _rules_page(
+        return rules_list(
             request,
             name,
             409,
-            errors=['Your rules changed since you opened this page. Nothing was deleted; try again.'],
+            errors=['Not deleted: the rules were changed in another window. Try again.'],
         )
     gone = rules.pop(index)
     save_rules(rules, f'Delete rule: {mr.label(gone)}', name)
-    return _back(name, 'deleted')
+    said = urlencode({'set': name, 'deleted': mr.label(gone), 'was': base, 'now': base_of(name)})
+    return RedirectResponse(f'/rules?{said}', status_code=303)
+
+
+@router.post('/rules/undelete', response_class=HTMLResponse)
+@one_change
+def rule_undelete(
+    was: Annotated[str, Form()], now: Annotated[str, Form()], rule: Annotated[str, Form()] = '', name: SetName = ''
+) -> Response:
+    """Undo a delete: the rule set gets the text back that it had before. Not when something was saved in it since."""
+    name = known_set(name)
+    if now != base_of(name):
+        raise HTTPException(
+            409,
+            f'The rule set changed after the rule “{rule}” was deleted. Later changes stay; the rule was not put back.',
+        )
+    rs = common.rulestore()
+    rs.save_version(name, rs.read(name, was), f'Undo: delete rule {rule}')
+    return RedirectResponse(f'/rules?{urlencode({"set": name, "saved": "undeleted"})}', status_code=303)
 
 
 def _upload_page(request: Request, set_name: str, new: str = '', **kw: object) -> Response:
@@ -361,6 +486,15 @@ def rules_upload(
         )
     if (file.filename or '').lower().endswith(('.xlsx', '.csv')):
         table = mr.raw_table(file.filename, data)
+        if ways_excel.is_questions(table):
+            to = 'Rules, tab “Waiting for the owner”'
+            return _upload_page(
+                request,
+                name,
+                new,
+                status_code=422,
+                errors=[f'This file holds the answers of rule owners. Upload it here: {to}.'],
+            )
         if ways_excel.is_ways(table):
             looks = mr.xlsx_table(data, ways_excel.RULES_SHEET) if file.filename.lower().endswith('.xlsx') else []
             return ways.upload_preview(request, name, file.filename, table, looks, new)

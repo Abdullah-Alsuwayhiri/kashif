@@ -1,4 +1,3 @@
 {# The files of a folder that cannot be read. Needs: folder. #}
-{% set bad = broken(folder) %}{% if bad %}<div class="box warn" id="broken-files"><strong>{{ bad|length }} file{{ 's' if bad|length != 1 }} cannot be read.</strong> Everything else works as before.
-<table class="plain"><tbody>{% for x in bad %}<tr><td><b>{{ x.name }}</b></td><td>cannot be read: {{ x.why }}</td>
-  <td class="right nowrap"><a href="/items/{{ folder }}/{{ x.name|urlencode }}/file">Download</a> · <a class="danger-link" href="/items/{{ folder }}/{{ x.name|urlencode }}/delete">Delete</a></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% set bad = broken(folder) %}{% if bad %}<div class="box warn" id="broken-files"><strong>Files that cannot be read: {{ bad|length }}</strong>
+<ul>{% for x in bad %}<li><b>{{ x.name }}</b>: {{ x.why }} <a href="/items/{{ folder }}/{{ x.name|urlencode }}/file">Download</a> · <a class="danger-link" href="/items/{{ folder }}/{{ x.name|urlencode }}/delete">Delete</a></li>{% endfor %}</ul></div>{% endif %}

@@ -58,9 +58,9 @@ def test_attack_catalogue_16_1():
 
 
 def test_threat_page_lists_attack_groups_searchable(client):
-    t = text(client.get('/threats'))
+    t = text(client.get('/threats/new?from=attack'))
     assert 'data-q="g0049 oilrig' in t and 'id="actor-q"' in t
-    assert 'Threat scenarios' in t and 'Build scenario' in t
+    assert 'No threats' in text(client.get('/threats')) and 'Custom threat' in text(client.get('/threats/new'))
 
 
 def test_import_sample_group_file(client, data_dir):
@@ -136,16 +136,16 @@ def test_builder_saves_group_file_that_dettect_reads(client, data_dir):
     r = client.post(
         '/threats/save', data={'name': 'phish', 'group_name': 'x', 'technique': picked, 'editing': '1', 'base': base}
     )
-    assert r.status_code == 422 and 'changed since you opened' in text(r)
+    assert r.status_code == 422 and 'was changed in another window' in text(r)
     # duplicate name refused for a new scenario
     r = client.post('/threats/save', data={'name': 'phish', 'group_name': 'x', 'technique': picked, 'editing': '0'})
-    assert r.status_code == 422 and 'already exists' in text(r)
+    assert r.status_code == 422 and 'The name “phish” is taken' in text(r)
 
 
 def test_builder_validation(client):
     r = client.post('/threats/save', data={'name': 'x1', 'group_name': '', 'editing': '0'})
     t = text(r)
-    assert r.status_code == 422 and 'Pick at least one technique' in t and 'Give the scenario a group name' in t
+    assert r.status_code == 422 and 'No technique chosen' in t and 'Name is missing' in t
 
 
 def test_builder_seeded_from_attack_groups(client):

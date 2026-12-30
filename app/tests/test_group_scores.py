@@ -14,6 +14,7 @@ from kashif.services import wizard as wz
 from kashif.web import common
 from tests.conftest import CORE, DETTECT
 from tests.formparse import as_dict, form_fields
+from tests.shown import shown
 from tests.test_numbers import _wait, assessed, by_id, rule, two_groups, ways_of  # noqa: F401 (_wait is a fixture)
 
 T = 'T1003.001'
@@ -63,17 +64,24 @@ def test_rules_that_reach_every_group_together_give_one_score_per_group(client, 
     assert x['detection'] == 3 and x['score_from'] == 'rules' and 'limited' not in x
     assert x['ways']['covered'] == x['ways']['applicable']
     page = client.get(f'/assess/{aid}/results').text
-    assert (
-        '(workstations 4, servers 2)' in page
-        and 'set by hand' not in page.split('id="tech-table"')[-1].split('</table>')[0]
-    )
+    assert shown(page, 'detection_groups', T) == '(workstations 4, servers 2)' and shown(page, 'detection', T) == '3'
     assert by_plain_dettect(common.tfstore().read(wz.get(common.S(), aid)['techniques']), tmp_path) == 3
     page, data = step3(client, aid)  # and the page shows both the next time
-    assert 'Together <b>3</b>' in page and [data[f't-0-d-{n}-score'] for n in (0, 1)] == ['4', '2']
-    editor = client.get(f'/techniques/{wz.get(common.S(), aid)["techniques"]}').text
-    assert f'aria-label="Detection {T} servers"' in editor
+    assert shown(page, 'detection', T) == '3' and [data[f't-0-d-{n}-score'] for n in (0, 1)] == ['4', '2']
     down = client.get(f'/techniques/{wz.get(common.S(), aid)["techniques"]}/download')
     assert down.status_code == 200 and down.text.count('applicable_to: [servers]') + down.text.count('- servers') >= 1
+
+
+def test_the_pages_name_the_groups_and_do_not_say_set_by_hand(client):
+    two_groups()
+    rulesets.save(common.S(), [WS_RULE, SRV_RULE], 'x')
+    aid, _, _ = assessed(client, ids=[T])
+    page = client.get(f'/assess/{aid}/results').text
+    assert 'set by hand' not in page.split('id="tech-table"')[-1].split('</table>')[0]
+    page, _ = step3(client, aid)
+    assert 'All machines together' in page
+    editor = client.get(f'/techniques/{wz.get(common.S(), aid)["techniques"]}').text
+    assert f'aria-label="Detection {T} servers"' in editor
 
 
 def test_a_group_without_a_rule_keeps_one_score_and_says_so(client):
@@ -99,7 +107,7 @@ def test_a_score_set_by_hand_wins_until_the_user_takes_the_rules(client):
     client.post(f'/assess/{aid}/detection', data={**data, 't-0-d-0-score': '1', 't-0-d-0-note': 'seen by hand'})
     rulesets.save(common.S(), [WS_RULE, SRV_RULE], 'x')
     page, data = step3(client, aid)
-    assert data['t-0-d-0-score'] == '1' and 'Use one score per machine group' in page
+    assert data['t-0-d-0-score'] == '1' and 'Use one score for each group' in page
     client.post(
         f'/assess/{aid}/detection',
         data={k: v for k, v in data.items() if not k.endswith('-group')} | {'t-0-d-0-score': '1'},
@@ -123,9 +131,7 @@ def test_when_a_group_loses_its_rule_one_score_for_all_is_offered_back(client):
     aid, run, res = assessed(client, ids=[T])
     rulesets.save(common.S(), [WS_RULE], 'x')
     page, data = step3(client, aid)
-    assert (
-        'Not every machine group has a rule any more' in page and data['t-0-d-1-score'] == '2'
-    )  # nothing changes by itself
+    assert 'Machine groups without a rule' in page and data['t-0-d-1-score'] == '2'  # nothing changes by itself
     one = {k: v for k, v in data.items() if '-d-' not in k} | {'t-0-d-0-group': 'all', 't-0-d-0-score': '-1'}
     client.post(f'/assess/{aid}/detection', data=one)
     e = entries(aid)

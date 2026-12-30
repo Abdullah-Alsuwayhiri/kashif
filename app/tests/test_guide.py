@@ -34,14 +34,14 @@ def test_the_pictures_are_there_in_both_themes_and_small():
 def test_pictures_show_the_pages_as_they_are_now(client, monkeypatch):
     """A page changed? Run scripts/guide_pictures.sh, look at the new pictures, and commit them with the change."""
     monkeypatch.setattr(common, 'BACKGROUND_RUNS', False)
-    with open(os.path.join(guide.FOLDER, '..', 'style.css'), encoding='utf-8') as f:
+    with open(os.path.join(guide.FOLDER, '..', 'kashif.css'), encoding='utf-8') as f:
         css = f.read()
     old = []
     for name, url in guide_pages.make(client).items():
         page = client.get(url).text
         if guide_pages.fingerprint(page, css) != guide.boxes()[name]['page']:
             old.append(name)
-        assert f'data-guide="{name}"' in page and f'data-seen="{name}"' in page, name
+        assert f'data-guide="{name}"' in page and f'data-guide-of="{name}"' in page, name
         window = re.search(r'<dialog class="gd".*?</dialog>', page, re.S).group()
         assert not re.search(r'(?:src|href)="(?!/static/)', window), 'nothing from another place'
         for text in (guide.GUIDES[name]['why'], *guide.GUIDES[name]['points']):
@@ -65,26 +65,30 @@ def test_what_counts_as_a_changed_page(change, same):
     assert (guide_pages.fingerprint(*change(page, css)) == guide_pages.fingerprint(page, css)) is same
 
 
-def test_the_log_sources_guide_is_offered_on_the_list_and_on_a_set_but_never_opens_by_itself(client, monkeypatch):
+def test_the_log_sources_guide_is_offered_on_the_list_and_says_what_its_picture_shows(client, monkeypatch):
     monkeypatch.setattr(common, 'BACKGROUND_RUNS', False)
     guide_pages.make(client)
-    for url in ('/datasources', '/datasources/head-office'):
-        page = client.get(url).text
-        assert 'data-guide="logs"' in page and 'id="guide" data-asked' in page, url
-        assert 'The picture shows the page “Set up my log sources”' in page, url
-    assert 'data-asked' not in client.get('/datasources/new').text
+    page = client.get('/datasources').text
+    assert 'data-guide="logs"' in page and 'data-guide-of="logs"' in page
+    assert 'Picture: “New log sources”' in page
+    # a set has its own words behind "Explain this page", not the picture of another page
+    page = client.get('/datasources/head-office').text
+    assert 'Explain this page' in page and '<dt>Not reviewed</dt>' in page and 'Picture: “' not in page
+    assert 'Picture: “' not in client.get('/datasources/new').text
 
 
 def test_every_question_mark_is_a_real_button():
-    """The mouse, the keyboard and a finger: static/tips.js shows the text of a short one, static/guide.js opens the window of a long one."""
+    """The mouse, the keyboard and a finger: static/guide.js opens its window. A short text stands on the page itself."""
     folder, n = os.path.join(os.path.dirname(guide.FOLDER), '..', 'templates'), 0
     for name in os.listdir(folder):
         with open(os.path.join(folder, name), encoding='utf-8') as f:
             for tag in re.findall(r'<[^<>]*class="tip\b[^>]*>', f.read()):
                 n += 1
+                if tag.startswith('<summary') and name == '_parts.html':
+                    continue  # the browser opens it, with every key and without a script
                 assert tag.startswith('<button type="button"'), (name, tag)
-                assert any(x in tag for x in ('data-tip', 'data-guide', 'data-score-help')), (name, tag)
-    assert n >= 12
+                assert 'data-score-help' in tag, (name, tag)
+    assert n >= 1
 
 
 def test_the_help_with_the_detection_score_is_in_one_place(client):

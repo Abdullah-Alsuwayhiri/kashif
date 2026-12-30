@@ -1,42 +1,24 @@
 {% extends "base.html" %}
-{% import "_guide.html" as g %}
-{% block title %}What can my logs see?{% endblock %}
+{% import "_parts.html" as p %}
+{% block title %}Coverage{% endblock %}
 {% block body %}
-{{ g.head('What can my logs see?', 'Step 1 of 2: pick your log sources. Kashif checks them against every attack technique in MITRE ATT&CK® and shows the blind spots.') }}
-{{ g.bar([('logs', 'My logs'), ('results', 'Results')], 'logs', {}) }}
+<h1>Coverage</h1>
 {% include "_messages.html" %}
 {% set back = '/coverage' %}
 <form method="post" action="/coverage" id="coverage-form">
   {% include "_ds_picker.html" %}
   {% if files|selectattr('filled')|list %}
-  <details class="tech" id="cov-options"><summary>Only one machine group? (optional)</summary>
-    <label>Machine group
-      <select name="system" id="cov-system"><option value="">All of them</option></select>
-      <span class="help">Only the log sources and platforms of this group (DeTT&amp;CT <code>-a</code>).</span></label>
-  </details>{% endif %}
-  <div class="wizard-nav"><a class="btn secondary" href="/">← Home</a>
-    {% if files|selectattr('filled')|list %}<button class="btn" type="submit">See what my logs can see →</button>
-    {% else %}<a class="btn" href="/datasources/new?then=/coverage">Set up my log sources →</a>{% endif %}</div>
+  <label>Machine group <select name="system" id="cov-system"><option value="">All</option></select></label>{% endif %}
+  <div class="bar"><a href="/">Map</a>
+    {% if files|selectattr('filled')|list %}<button class="go" type="submit">Calculate</button>
+    {% else %}<a class="go" href="/datasources/new?then=/coverage">Add log sources</a>{% endif %}</div>
 </form>
 {% if runs %}
-<h2>Earlier results</h2>
-<ul class="recent" id="cov-runs">{% for r in runs[:8] %}<li><a href="/coverage/result/{{ r.id }}">{{ r.params.datasource_file }}{{ ' · ' ~ r.params.system if r.params.system }}</a>
-  <span class="muted small">{% if r.summary and r.summary.techniques %}{{ r.summary.visible }} of {{ r.summary.techniques }} techniques visible ({{ r.summary.pct }}%){% else %}{{ r.status }}{% endif %}</span>
-  <span class="r-when">{{ r.created_local }}</span></li>{% endfor %}</ul>
+<h2>Results</h2>
+{% set lines = [] %}{% for r in runs[:8] %}{% set what %}<a href="/coverage/result/{{ r.id }}">{{ r.params.datasource_file }}{{ ' · ' ~ r.params.system if r.params.system }}</a>{% endset %}
+{% set seen %}{% if r.summary and r.summary.techniques %}{{ r.summary.visible }} of {{ r.summary.techniques }} ({{ pct_of(r.summary.visible, r.summary.techniques) }}){% else %}{{ r.status }}{% endif %}{% endset %}
+{% set _ = lines.append([what, seen, p.num(r.created_local)]) %}{% endfor %}
+{{ p.table(['Logs', 'Visible, parent techniques', 'Date'], lines, id='cov-runs') }}
 {% endif %}
 {% endblock %}
-{% block scripts %}<script>
-(function () {
-  const s = document.getElementById('cov-system');
-  if (!s) return;
-  function fill() {
-    const f = document.querySelector('input[name=file]:checked');
-    if (!s) return;
-    const sys = f ? (f.dataset.systems || '').split('|').filter(Boolean) : [];
-    s.innerHTML = '<option value="">All of them</option>';
-    sys.forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = x; s.appendChild(o); });
-  }
-  document.getElementById('coverage-form').addEventListener('change', e => { if (e.target.name === 'file') fill(); });
-  fill();
-})();
-</script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('pages.js') }}"></script>{% endblock %}

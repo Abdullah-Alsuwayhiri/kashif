@@ -1,0 +1,24 @@
+{# Plugins in Settings: what is there, what each may read, on and off. p = _parts.html #}
+{% macro reads(parts) %}<ul>{% for x in plain_parts(parts) %}<li>{{ x }}</li>{% endfor %}</ul>{% endmacro %}
+{% macro use(e, text, on='') %}<form class="inline" method="post" action="/settings/programs/use"><input type="hidden" name="name" value="{{ e.plugin.id }}">{% if on %}<input type="hidden" name="on" value="on">{% endif %}<button class="ghost" type="submit" aria-label="{{ text }}: {{ e.plugin.manifest.name }}">{{ text }}</button></form>{% endmacro %}
+{% set seen = plugin_overview() %}{% set own = seen.entries.values()|selectattr('plugin.builtin')|list %}{% set others = seen.entries.values()|rejectattr('plugin.builtin')|list %}
+<section class="card" id="programs"><h2>Plugins</h2>
+{% if program_problem %}{% call p.note(True) %}<p id="program-problem">{{ program_problem }}</p>{% endcall %}{% endif %}
+{% if own %}<h3>Built in</h3>
+{% set lines = [] %}{% for e in own %}{% set m = e.plugin.manifest %}{% set what %}<b>{{ m.name }}</b> <span class="mid">{{ m.version }}</span><small>{{ m.about }}</small>{% endset %}
+{% set state %}{{ p.tag('on', 'fine') if e.state == 'on' else p.tag('off') }}{% endset %}
+{% set _ = lines.append([what, reads(m.reads), state, use(e, 'Turn off') if e.state == 'on' else use(e, 'Turn on', 'on')]) %}{% endfor %}
+{{ p.table(['Plugin', 'Reads', 'State', ''], lines, id='programs-own') }}{% endif %}
+<h3>From somebody else</h3>
+{% call p.note(not seen.external) %}<p id="programs-warning">A plugin is a program somebody else wrote. Kashif gives it only the data you approve, stops it when it hangs, and blocks the common ways to send data away or change your files. This protects against mistakes. It does not protect against a plugin that was written to do harm. Turn this on only for plugins you have read or trust.</p>{% endcall %}
+<form method="post" action="/settings/programs/others" id="programs-switch">{% if seen.external %}<p>State: <b>on</b> <button class="ghost" type="submit">Turn off</button></p>{% else %}<input type="hidden" name="on" value="on"><p>State: <b>off</b> <button class="ghost" type="submit">Turn on</button></p>{% endif %}</form>
+{% if seen.external %}<p class="mid"><a href="/settings#programs" onclick="location.reload()">Reload plugin folder</a></p>
+{% if not others %}<p class="mid" id="programs-none">Plugin folder: empty</p>{% endif %}
+{% for e in others %}{% set m = e.plugin.manifest %}<div class="ask-here" id="program-{{ m.id }}"><h3>{{ m.name }} <span class="mid">{{ m.version }}</span> {{ {'on': p.tag('approved', 'fine'), 'changed': p.tag('changed after the approval', 'warning')}.get(e.state, p.tag('not approved')) }}</h3>
+<p>{{ m.about }}</p><p class="mid">Author: {{ m.author }} · Licence: {{ m.licence }} · Checksum: <span class="id">{{ e.plugin.hash[:16] }}</span> · Time limit: {{ m.seconds|many('second') }}</p>
+{% if e.state == 'on' %}<p>May read:</p>{{ reads(e.reads) }}{% set no = m.reads|reject('in', e.reads)|list %}{% if no %}<p>Asked for, not approved:</p>{{ reads(no) }}{% endif %}{{ use(e, 'End approval') }}
+{% else %}{% if e.state == 'changed' %}<p>Files changed: it does not run.{% if not e.new and not e.gone %} It reads the same data as before.{% endif %}</p>{% if e.new %}<p><b>New:</b></p>{{ reads(e.new) }}{% endif %}{% if e.gone %}<p>No longer read:</p>{{ reads(e.gone) }}{% endif %}{% endif %}
+<form method="post" action="/settings/programs/approve"><input type="hidden" name="name" value="{{ m.id }}"><input type="hidden" name="shown" value="{{ e.plugin.hash }}">
+<fieldset><legend>{{ 'May read' if m.reads else 'Reads no data' }}</legend>{% for x in m.reads %}<label><input type="checkbox" name="reads" value="{{ x }}"> {{ plain_parts([x])[0] }}</label>{% endfor %}</fieldset>
+<button class="go" type="submit">Approve plugin</button></form>{% endif %}</div>{% endfor %}{% endif %}
+{% if seen.problems %}{% call p.note(True) %}<div id="programs-problems">{% for _, words in seen.problems %}<p>{{ words }}</p>{% endfor %}</div>{% endcall %}{% endif %}</section>

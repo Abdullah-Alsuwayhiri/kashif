@@ -217,7 +217,7 @@ def test_a_pdf_is_read_in_a_process_of_its_own_with_limits(monkeypatch):
     assert len(big) < 1024 * 1024
     monkeypatch.setattr(cti, 'PDF_SECONDS', 5, raising=False)
     t0 = time.monotonic()
-    with pytest.raises(cti.Unreadable, match='limits'):
+    with pytest.raises(cti.Unreadable, match='needs more than'):
         cti.pdf_text(big)
     assert time.monotonic() - t0 < 10
 
@@ -349,7 +349,7 @@ def test_an_upload_is_stopped_at_the_limit(client):
     }  # fmt: skip
     asyncio.run(app(scope, receive, send))
     assert sent[0]['status'] == 413 and got['n'] <= 8
-    assert b'larger than 6 MB' in b''.join(m.get('body', b'') for m in sent[1:])
+    assert b'6 MB' in b''.join(m.get('body', b'') for m in sent[1:])
 
 
 # ------------------------------------------------------------------
@@ -371,9 +371,7 @@ def test_damaged_reference_data_is_said_with_the_repair(client, settings, tmp_pa
         monkeypatch.setattr(m, 'S', lambda: damaged)
     for url in ('/', '/settings'):
         r = client.get(url, headers=PAGE)
-        assert (
-            r.status_code == 200 and 'The reference data is damaged' in said(r) and 'docker compose pull' in said(r)
-        ), url
+        assert r.status_code == 200 and 'Reference data damaged' in said(r) and 'docker compose pull' in said(r), url
     r = client.get('/healthz')
     assert r.status_code == 500 and 'manifest.yaml' in r.text
 

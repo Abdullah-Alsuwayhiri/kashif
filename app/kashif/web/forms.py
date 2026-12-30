@@ -47,7 +47,7 @@ def too_large(limit: int) -> HTTPException:
     """The refusal of a request that sends more than its limit."""
     return HTTPException(
         413,
-        f'What you sent is larger than {size(limit)}, the limit here. Kashif stopped reading it; nothing was saved.',
+        f'Too large: the limit is {size(limit)}. Nothing was saved.',
     )
 
 

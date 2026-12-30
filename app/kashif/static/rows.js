@@ -1,42 +1,41 @@
-// Add / remove system rows (wizard and file page). New rows get the next free index.
+// Machine groups (add page and the page of one set). A new row gets the next free number.
 (function () {
-  const list = document.querySelector('[data-sys-list]');
-  const tpl = document.getElementById('sys-template');
-  const add = document.getElementById('add-system');
+  const list = document.querySelector('[data-sys-list]'), tpl = document.getElementById('sys-template'), add = document.getElementById('add-system');
   if (!list || !tpl || !add) return;
-  function nextIndex() {
-    let max = -1;
-    list.querySelectorAll('input[name^="sys-"]').forEach(i => {
-      const m = i.name.match(/^sys-(\d+)-/); if (m) max = Math.max(max, +m[1]);
-    });
-    return max + 1;
+  const rows = () => Array.from(list.querySelectorAll('[data-sys]')), nameOf = r => r.querySelector('input[type=text]');
+  const boxes = r => Array.from(r.querySelectorAll('input[type=checkbox][name$="-platform"]'));
+  const changed = () => list.dispatchEvent(new Event('change', { bubbles: true }));
+  const chips = Array.from(document.querySelectorAll('[data-suggest-name]')), toggles = chips.some(b => b.hasAttribute('aria-pressed'));
+  function say() {   // the line "Platforms: ..." of each row, and which suggestions are in use
+    rows().forEach(r => { r.querySelector('[data-platforms-said]').textContent = boxes(r).filter(c => c.checked).map(c => c.value).join(', ') || 'every platform'; });
+    if (toggles) chips.forEach(b => b.setAttribute('aria-pressed', rows().some(r => nameOf(r).value.trim() === b.dataset.suggestName)));
   }
+  function addRow() {
+    const used = Array.from(list.querySelectorAll('input[name^="sys-"]')).map(i => +(i.name.match(/^sys-(\d+)-/) || [0, -1])[1]);
+    list.insertAdjacentHTML('beforeend', tpl.innerHTML.replace(/__I__/g, String(Math.max(-1, ...used) + 1)));
+    return list.lastElementChild;
+  }
+  const empty = () => rows().find(r => !nameOf(r).value.trim() && !boxes(r).some(c => c.checked));
+  // on the add page the empty first row is for a browser without scripts: here the buttons above make the rows
+  if (toggles && empty() && rows().length === 1) empty().hidden = true;
+
   add.addEventListener('click', () => {
-    const html = tpl.innerHTML.replace(/__I__/g, String(nextIndex()));
-    list.insertAdjacentHTML('beforeend', html);
-    list.lastElementChild.querySelector('input[type=text]').focus();
-    list.dispatchEvent(new Event('change', { bubbles: true }));
+    const r = empty() || addRow();
+    r.hidden = false; nameOf(r).focus(); changed();
   });
   list.addEventListener('click', ev => {
     const b = ev.target.closest('[data-remove-row]');
-    if (!b) return;
-    b.closest('[data-sys]').remove();
-    list.dispatchEvent(new Event('change', { bubbles: true }));
+    if (b) { b.closest('[data-sys]').remove(); changed(); }
   });
-})();
-
-// One-click system suggestions: fill the last empty row, or add a row.
-(function () {
-  const list = document.querySelector('[data-sys-list]');
-  const add = document.getElementById('add-system');
-  if (!list || !add) return;
-  document.querySelectorAll('[data-suggest-name]').forEach(b => b.addEventListener('click', () => {
-    let rows = Array.from(list.querySelectorAll('[data-sys]'));
-    let row = rows.find(r => !r.querySelector('input[type=text]').value.trim());
-    if (!row) { add.click(); rows = Array.from(list.querySelectorAll('[data-sys]')); row = rows[rows.length - 1]; }
-    row.querySelector('input[type=text]').value = b.dataset.suggestName;
-    const ps = b.dataset.suggestPlatforms.split('|');
-    row.querySelectorAll('input[type=checkbox][name$="-platform"]').forEach(c => { c.checked = ps.includes(c.value); });
-    list.dispatchEvent(new Event('change', { bubbles: true }));
+  chips.forEach(b => b.addEventListener('click', () => {   // one press adds a suggested group; on the add page a second press takes it out
+    const there = rows().find(r => nameOf(r).value.trim() === b.dataset.suggestName);
+    if (there && toggles) { there.remove(); changed(); return; }
+    const r = rows().find(x => !nameOf(x).value.trim()) || addRow(), want = b.dataset.suggestPlatforms.split('|');
+    r.hidden = false; nameOf(r).value = b.dataset.suggestName;
+    boxes(r).forEach(c => { c.checked = want.includes(c.value); });
+    r.querySelector('details.platforms').open = false;
+    changed();
   }));
+  list.addEventListener('change', say); list.addEventListener('input', say);
+  say();
 })();

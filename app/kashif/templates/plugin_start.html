@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "_parts.html" as p with context %}
+{% block title %}{{ m.name }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/reports">Reports</a> / <a href="/reports/new">New report</a></p>
+<h1>{{ m.name }}</h1>
+{% if error %}{% call p.note(True) %}<p id="start-problem">{{ error }}</p>{% if printed %}<details><summary>Output</summary><pre id="printed">{{ printed }}</pre></details>{% endif %}{% endcall %}{% endif %}
+{% if m.environment and not logs %}{% call p.empty() %}<p id="start-empty">No log sources <a class="ghost" href="/datasources/new">New set</a></p>{% endcall %}
+{% else %}<form method="post" action="/other-reports/{{ m.id }}" class="card" id="start">
+{% for x in m.params %}{% set v = values[x.name] %}{% if x.type == 'environment' %}<label>Logs <select name="logs">{% for n in sets.logs %}<option{% if n == logs %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label>Rules <select name="rules">{% for n in sets.rules %}<option{% if n == rules %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+{% elif x.type == 'choice' %}<label>{{ x.label }} <select name="{{ x.name }}">{% for value, text in x.choices %}<option value="{{ value }}"{% if value == v %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+{% elif x.type == 'number' %}<label>{{ x.label }} <input type="number" name="{{ x.name }}" value="{{ v }}" min="{{ x.min }}" max="{{ x.max }}" required></label>
+{% elif x.type == 'flag' %}<label class="inline-l"><input type="checkbox" name="{{ x.name }}"{% if v %} checked{% endif %}> {{ x.label }}</label>
+{% else %}<label>{{ x.label }} <input name="{{ x.name }}" value="{{ v }}" maxlength="200"></label>{% endif %}{% endfor %}
+<p><button class="go" type="submit">Create report</button></p></form>{% endif %}
+{% if m.environment and logs and not source %}<p class="mid" id="no-scores">Not calculated: {{ logs }} <a class="ghost" href="/">Open map</a></p>{% endif %}
+<details class="tech" id="start-reads"><summary>Data it reads</summary><ul>{% for x in reads %}<li>{{ x }}</li>{% endfor %}</ul></details>
+{% endblock %}

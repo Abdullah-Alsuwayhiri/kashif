@@ -43,6 +43,20 @@ def brace(what: str) -> str:
     return f'{what} has a "}}" in it. DeTT&CT cannot write a layer with that sign in a name: leave it out.'
 
 
+def typed(form: Any) -> list[str]:
+    """The techniques of a form: the ticked ones, then the IDs that were pasted into the search field (without a script)."""
+    ids = [
+        x.upper() for x in re.split(r'[\s,;|]+', str(form.get('ids') or '')) if re.fullmatch(r'[Tt]\d{4}(\.\d{3})?', x)
+    ]
+    return list(dict.fromkeys([*(t.strip() for t in form.getlist('technique') if t.strip()), *ids]))
+
+
+def unknown(ids: Iterable[str], att: 'Attack') -> list[str]:
+    """The chosen IDs that are no techniques of this ATT&CK version, in one line ([] = all are known)."""
+    bad = [att.why_not(t) for t in ids if t not in att.techniques]
+    return ['Unknown techniques: ' + ' '.join(bad)] if bad else []
+
+
 def validate(text: str, att: 'Attack') -> tuple[dict | None, list[str], list[str]]:
     """(doc, errors, warnings) in plain words."""
     if not text or not text.strip():
@@ -136,6 +150,12 @@ def build_groups(groups: list[tuple[str, list[str]]], platform: Iterable[str] = 
     buf = io.StringIO()
     y.dump(doc, buf)
     return buf.getvalue()
+
+
+def title(doc: dict, name: str) -> str:
+    """The name of a threat: the one a person gave it. A file with several groups has no other name than that of the file."""
+    groups = doc.get('groups') or []
+    return str(groups[0].get('group_name') or name) if len(groups) == 1 else name
 
 
 def summary(doc: dict) -> dict:

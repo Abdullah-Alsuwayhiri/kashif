@@ -38,7 +38,7 @@ FILE = os.path.join('ways', 'implementation_catalog_with_attack_components.xlsx'
 RULE, NONE, NA, OTHER = 'rule', 'none', 'na', 'other'
 CHOICES = (RULE, NONE, NA, OTHER)
 NO_RULE = 'No rule'
-REASONS = {NA: 'Cannot happen in my environment', OTHER: 'Repeats another way of this technique'}  # not counted
+REASONS = {NA: 'Not applicable', OTHER: 'Duplicate'}  # not counted
 NOTE = (
     'The list of ways comes from MITRE (CTID, Summiting the Pyramid) and was written with the help of a language model. '
     'Some ways overlap, and some may be missing. The count is a guide, not a measurement.'
@@ -264,7 +264,7 @@ def rules_text(w: Mapping) -> str:
     """The rules of a way, with what limits them: "SIEM: Name; workstations only"."""
     text, state = ', '.join(w['rules']), w.get('state', FULL)
     if state == LOGGED:
-        return f'{text}: logged only, no alert'
+        return f'{text}: records only'
     if state == PART:
         return f'{text}; {only_on(w["at"])}'
     return f'{text} runs on {only_on(w["at"])}' if state == ELSEWHERE else text
@@ -319,18 +319,18 @@ def left_out(ways_rows: Iterable[Mapping]) -> dict[str, int]:
 
 
 def left_text(left: Mapping[str, int], where: str = 'here') -> str:
-    """left_out() in words: "2 counted as repeats; 1 cannot happen here" ('' = every way is counted)."""
+    """left_out() in words: "2 duplicates; 1 not applicable" ('' = every way is counted)."""
     n, na = left.get(OTHER, 0), left.get(NA, 0)
-    out = [f'{n} counted as {"a repeat" if n == 1 else "repeats"}'] if n else []
-    return '; '.join(out + ([f'{na} cannot happen {where}'] if na else []))
+    out = [f'{n} duplicate{"" if n == 1 else "s"}'] if n else []
+    return '; '.join(out + ([f'{na} not applicable'] if na else []))
 
 
 def tally(r: Mapping, where: str = 'here') -> str:
     """The count of a reviewed technique in words. It never says a bare "2 of 2" when ways were left out: "2 of 2 ways; 6 counted
     as repeats". Runs from before the second reason keep their words."""
     left = left_text(left_out(r['list']), where) if 'not_counted' in r else ''
-    some = f'{n} more on some machines only' if (n := partly(r['list'])) else ''
-    one = 'the catalogue lists one way' if sum(not w.get('own') for w in r['list']) == 1 else ''
+    some = f'{n} on some machines only' if (n := partly(r['list'])) else ''
+    one = 'one way listed' if sum(not w.get('own') for w in r['list']) == 1 else ''
     count_ = f'{r["covered"]} of {r["applicable"]} way{"" if r["applicable"] == 1 else "s"}'
     return '; '.join(x for x in (count_, some, left, one) if x)
 
@@ -348,8 +348,8 @@ def lines(r: Mapping, where: str = 'here') -> list[dict]:
 
     def reason(w: Mapping) -> str:
         if w['choice'] == NA:
-            return f'cannot happen {where}'
-        return f'a repeat of “{w["repeats"]}”' if w.get('repeats') else 'marked as a repeat, without the way it repeats'
+            return 'not applicable'
+        return f'duplicate of “{w["repeats"]}”' if w.get('repeats') else 'duplicate, other way not named'
 
     parts = [
         ('covered', 'Covered', shared, [own(w) + ('' if shared else f' ({", ".join(w["rules"])})') for w in full]),
@@ -594,7 +594,7 @@ def apply(core: str, att: Attack, rules: list[dict], ways: dict, posted: Mapping
             k = norm(name)
             if not name:
                 if c.get('choice'):
-                    out.errors.append(f'{tid}: write the name of your own way.')
+                    out.errors.append(f'{tid}: write the name of the own way.')
                 continue
             where = f'{tid}, “{name}”'
             w = at.get(k)
@@ -618,7 +618,7 @@ def apply(core: str, att: Attack, rules: list[dict], ways: dict, posted: Mapping
             if choice == w['choice'] == OTHER:
                 repeats = repeats or w['repeats']
             elif choice == OTHER and not repeats and not c.get('unnamed'):
-                out.errors.append(f'{where}: say which way it repeats. A way without that name stays in the count.')
+                out.errors.append(f'{where}: duplicate of which way? Without that name it stays in the count.')
                 continue
             if choice and (choice, _same(labels), norm(repeats)) != (
                 w['choice'],
@@ -657,11 +657,11 @@ def _pointer(w: dict, at: Mapping[str, dict]) -> str:
         return ''
     other = at.get(norm(w['repeats']))
     if other is None:
-        return f'it is marked as a repeat of “{w["repeats"]}”, which is not a way of this technique.'
+        return f'duplicate of “{w["repeats"]}”, which is not a way of this technique.'
     if other is w:
-        return 'a way cannot be a repeat of itself.'
+        return 'a way cannot be a duplicate of itself.'
     if other['choice'] in REASONS:
-        return f'it is marked as a repeat of “{other["way"]}”, which is not counted either. Then neither counts. Count one of them.'
+        return f'duplicate of “{other["way"]}”, which is not counted either. Count one of them.'
     w['repeats'] = other['way']
     return ''
 
@@ -675,17 +675,17 @@ def _choice(c: Mapping, k: str, name: str, w: dict | None) -> tuple[list[str], s
     if not k or len(name) > MAX_NAME:
         return [], f'a way needs a name of at most {MAX_NAME} characters, with letters or digits.'
     if not w and not c.get('own'):
-        return [], 'this way is not in MITRE’s list. Mark it as your own way, or correct the name.'
+        return [], 'this way is not in the list. Mark it as an own way, or correct the name.'
     if w and c.get('own') and not w['own']:
         return [], 'this way is in MITRE’s list already.'
     choice = c.get('choice') or ''
     labels = list(dict.fromkeys(x for x in (' '.join(str(r).split()) for r in c.get('rules') or []) if x))
     if choice and choice not in CHOICES:
-        return [], f'choose your rules, or a reason why it is not counted: “{"” or “".join(REASONS.values())}”.'
+        return [], f'choose rules, or a reason why it is not counted: “{"” or “".join(REASONS.values())}”.'
     if labels and choice != RULE:
         return [], 'a rule detects it, and it is also left out of the count. Take off the rule, or the reason.'
     if choice == RULE and not labels:
-        return [], 'choose one of your rules, or type the name of a new one.'
+        return [], 'choose a rule, or type the name of a new one.'
     return labels, ''
 
 

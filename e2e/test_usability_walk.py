@@ -41,49 +41,49 @@ def shot(pg, name):
     pg.screenshot(path=os.path.join(OUT, name + '.png'), full_page=True)
 
 
-def question_marks(pg, least):
-    """Every short "?" of the page shows its text with a click and with the keyboard."""
-    marks, text = pg.locator('[data-tip]:visible'), pg.locator('.tip-text')
-    assert marks.count() >= least
-    for one in marks.all():
-        one.click()
-        expect(text).to_have_text(one.get_attribute('title'))
-        one.click()
-        expect(text).to_be_hidden()
-        one.press('Enter')
-        expect(text).to_be_visible()
-        pg.keyboard.press('Escape')
-        expect(text).to_be_hidden()
+def explained(pg):
+    """ "Explain this page" shows its text with a click and with the keyboard, and never by itself."""
+    ask = pg.locator('.explain > summary')
+    expect(ask).to_have_text('? Explain this page')
+    text = pg.locator('.explain .panel')
+    expect(text).to_be_hidden()
+    ask.click()
+    expect(text).to_be_visible()
+    ask.click()
+    expect(text).to_be_hidden()
+    ask.press('Enter')
+    expect(text).to_be_visible()
+    ask.press('Enter')
+    expect(text).to_be_hidden()
 
 
 def does(pg):
-    """Every guided screen says in one line what it does."""
-    expect(pg.locator('[data-does]').first).to_be_visible()
+    """Every page says what it is for: the first line behind "Explain this page"."""
+    expect(pg.locator('.explain > summary')).to_be_visible()
+    expect(pg.locator('.explain dd').first).not_to_be_empty()
 
 
 def test_1_first_visit_home(page):
     page.goto(KASHIF + '/')
-    expect(page.locator('h1')).to_have_text('What do you want to do?')
-    does(page)
-    expect(page.locator('#setup')).to_be_visible()  # setup checklist on a fresh Kashif
-    expect(page.locator('#goals.dimmed a.choice')).to_have_count(2)
-    expect(page.locator('#goals')).to_contain_text('Needs log sources first')
-    expect(page.locator('#recent, .empty').first).to_be_visible()
-    expect(page.get_by_role('button', name=re.compile('Try it with sample data'))).to_be_visible()
+    expect(page.locator('h1')).to_have_text('Map')
+    expect(page.locator('#say-logs')).to_be_visible()  # what to do first on a fresh Kashif
+    assert page.locator('#map .v0').count() > 691
+    expect(page.locator('#do-next')).to_contain_text('Log sources')
+    expect(page.locator('#assessments')).to_have_count(0)  # they have their own page
+    expect(page.locator('#sample-load button')).to_be_visible()
     shot(page, '01-home-first-visit')
-    page.click('#nav-env summary')
-    expect(page.locator('#nav-env .nav-menu a', has_text='Detection rules')).to_be_visible()
-    shot(page, '02-home-menu-my-environment')
+    expect(page.locator('.k-nav a')).to_have_text(
+        ['Map', 'Log sources', 'Rules', 'Threats', 'Assessments', 'Reports', 'More']
+    )
     page.goto(KASHIF + '/settings')
     expect(page.locator('#data-card')).to_contain_text('18.1')
     expect(page.locator('#edition-card')).to_contain_text(EDITION)
     expect(page.locator('#about')).to_contain_text('Built by Abdullah Alsuwayhiri')
     shot(page, '03-settings')
-    page.goto(KASHIF + '/')
-    page.click('#nav-advanced summary')
-    expect(page.locator('#nav-advanced')).to_contain_text('Export layer (JSON)')
-    expect(page.locator('#nav-open-navigator')).to_have_count(1 if EDITION == 'Full' else 0)
-    shot(page, '04-expert-tools-menu')
+    page.click('.k-nav a:has-text("More")')
+    expect(page.locator('main a[href="/expert/export"]')).to_be_visible()
+    expect(page.locator('main a', has_text='Open in Navigator')).to_have_count(1 if EDITION == 'Full' else 0)
+    shot(page, '04-more')
 
 
 def test_2_wizard_email_sample_with_rules_csv(page):
@@ -97,7 +97,7 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     page.set_input_files('#ds-upload-form input[type=file]', os.path.join(SAMPLES, 'sample-datasources-email.yaml'))
     page.fill('#ds-upload-form input[name=name]', 'email-logs')
     page.click('#ds-upload-form button[type=submit]')
-    expect(page.locator('h1')).to_have_text(re.compile(r'^email-logs\b'))
+    expect(page.locator('.crumbs')).to_contain_text('email-logs')
     shot(page, '12-logsources-editor')
     # My rules: empty state, then CSV upload with preview
     page.goto(KASHIF + '/rules')
@@ -113,20 +113,21 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     page.click('#rules-confirm')
     expect(page.locator('#rules-table tbody tr')).to_have_count(12)
     shot(page, '23-rules-list')
-    question_marks(page, 4)
     # wizard step 1: threat choice cards -> upload the email threat
-    page.click('#nav-analyze summary')
-    page.click('#nav-analyze a:has-text("Threat assessment")')
-    expect(page.locator('a.choice')).to_have_count(4)  # and one that says that nothing is saved yet
+    page.click('.k-nav a:has-text("Assessments")')
+    page.click('#new-assessment')
+    expect(page.locator('.choices a')).to_have_count(1)  # and one that says that nothing is saved yet
     expect(page.locator('#how-saved.off')).to_be_visible()
-    expect(page.locator('.wizard-bar li.now')).to_contain_text('Threat')
+    expect(page.locator('.rail [aria-current=step]')).to_have_text('Threat')
     shot(page, '30-assess-step1-cards')
-    page.click('#how-upload')
+    page.click('#how-new')
+    expect(page.locator('.choices a')).to_have_count(4)
+    page.click('#from-file')
     shot(page, '31-assess-step1-upload')
     page.set_input_files('#wz-upload input[type=file]', os.path.join(SAMPLES, 'sample-groups-email.yaml'))
     page.click('#wz-upload button[type=submit]')
     # step 2: pick the log sources
-    expect(page.locator('.wizard-bar li.now')).to_contain_text('My logs')
+    expect(page.locator('.rail [aria-current=step]')).to_have_text('Logs')
     shot(page, '32-assess-step2-pick')
     page.check('input[name=file][value=email-logs]')
     page.click('#wz-logs button[type=submit]')
@@ -136,28 +137,31 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     expect(page.locator('#vis-table')).to_be_visible(timeout=180000)
     expect(page.locator('#vis-table tbody tr')).to_have_count(10)
     shot(page, '33-assess-step2-visibility')
-    question_marks(page, 1)
+    explained(page)
     # step 3: the threat's 10 techniques at once, prefilled from the rules CSV
     page.click('#to-detection')
-    expect(page.locator('#det-table tbody tr')).to_have_count(10)
-    assert page.locator('#det-table .badge.from-rules').count() >= 8
-    row = page.locator('#det-table tr[data-tid="T1566.001"]')
-    expect(row.locator('select.det')).to_have_value('2')
+    expect(page.locator('#det li[data-for]')).to_have_count(10)
+    assert int(page.locator('#headline [data-k=from_rules]').inner_text()) >= 8
+    page.click('#det li[data-for="T1566.001"] a')
+    row = page.locator('#det section[data-tid="T1566.001"]')
+    expect(row.locator('.scale input:checked')).to_have_value('2')
     expect(row.locator('textarea[name$="-location"]')).to_have_value(
         re.compile('^Email gateway: Macro attachment from external sender')
     )
     shot(page, '34-assess-step3-detection')
-    page.click('[data-score-help=detection]')
+    row.locator('[data-score-help=detection]').click()
     page.click('#score-detection .gd-more summary')
     expect(page.locator('#score-detection .gd-more dt').first).to_contain_text('-1')
     shot(page, '35-assess-step3-guide')
     page.keyboard.press('Escape')
-    question_marks(page, 2)
+    explained(page)
     # a visibility override needs a reason (same screen, says what to do)
+    row.locator('details.vis-hand > summary').click()
     row.locator('select[name$="-v-0-score"]').select_option('1')
     expect(row.locator('input[name$="-v-0-reason"]')).to_have_attribute('required', '')
     row.locator('input[name$="-v-0-reason"]').fill('gateway logs kept 7 days only')
-    row.locator('.note-d summary').click()
+    if not row.locator('textarea[name$="-note"]').is_visible():
+        row.locator('details.basis summary').click()
     row.locator('textarea[name$="-note"]').fill('rules reviewed, not tested')
     page.click('#save-detection')
     if page.locator('.progress-box').count():
@@ -165,10 +169,9 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     # step 4: results with plain summary, next steps, report
     expect(page.locator('#plain-summary')).to_be_visible(timeout=300000)
     expect(page.locator('#next-panel')).to_be_visible()
-    expect(page.locator('#m-detection svg')).to_be_visible()
     expect(page.locator('#tech-table')).to_contain_text('gateway logs kept 7 days only')
     shot(page, '36-assess-step4-results')
-    question_marks(page, 2)
+    explained(page)
     page.click('#theme-toggle')
     shot(page, '36d-assess-step4-results-dark')
     page.click('#theme-toggle')
@@ -188,7 +191,7 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     )
     expect(page.locator('#save-state')).to_have_text('Not saved yet')
     shot(page, '39-report-live-preview')
-    page.click('#report-form button[type=submit]:has-text("Save report")')
+    page.click('#report-form .sticky-save button')
     expect(page.locator('#saved-box')).to_be_visible()
     if EDITION == 'Full':
         with page.expect_download() as d:
@@ -198,9 +201,13 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     else:
         expect(page.locator('#pdf-link')).to_have_attribute('href', re.compile('/print$'))
         pr = page.context.new_page()
-        pr.add_init_script('window.print = () => {}')
+        pr.add_init_script("window.print = () => {}; localStorage.setItem('kashif-theme', 'dark')")
         pr.goto(KASHIF + page.locator('#pdf-link').get_attribute('href'))
         expect(pr.locator('#printbar')).to_be_visible()
+        pr.emulate_media(media='print')
+        ground = pr.evaluate("getComputedStyle(document.querySelector('#report')).backgroundColor")
+        assert min(int(x) for x in re.findall(r'\d+', ground)[:3]) > 240, ground  # white paper, also in the dark theme
+        pr.emulate_media(media='screen')
         shot(pr, '39b-report-print-page')
         pr.close()
     # report matrices are readable on A4: never wider than the page, smallest text 13 px (about 10 pt)
@@ -229,8 +236,8 @@ def test_2_wizard_email_sample_with_rules_csv(page):
     expect(page.locator('#ds-files')).to_contain_text('email-logs')
     shot(page, '44-logsources-list')
     # reopen from home in one click
-    page.goto(KASHIF + '/')
-    expect(page.locator('#recent li').first).to_be_visible()
+    page.goto(KASHIF + '/assessments')
+    expect(page.locator('#assessments tbody a').first).to_be_visible()
     shot(page, '40-home-recent-work')
 
 
@@ -268,23 +275,22 @@ def test_4_coverage_flow(page):
     page.click('#ds-upload-form button[type=submit]')
     page.goto(KASHIF + '/coverage')
     does(page)
-    expect(page.locator('.pick.empty-set[data-name="no-scores"]')).to_contain_text('no quality scores yet')
+    expect(page.locator('.pick.empty-set[data-name="no-scores"]')).to_contain_text('no quality scores')
     expect(page.locator('input[name=file][value=email-logs]')).to_be_checked()
     shot(page, '60-coverage-pick')
     page.click('#coverage-form button[type=submit]')
-    expect(page.locator('.summary-line')).to_contain_text('Your logs let you see', timeout=240000)
-    expect(page.locator('#cov-scope')).to_contain_text('apply to')
+    expect(page.locator('#techniques')).to_be_visible(timeout=240000)
     shot(page, '61-coverage-result')
-    # the matrix uses the full page width: every tactic visible at 1440 px, no hidden scroll, no hint
-    page.set_viewport_size({'width': 1440, 'height': 950})
-    assert page.evaluate("(m => m.scrollWidth <= m.clientWidth + 1)(document.getElementById('cov-matrix'))")
-    expect(page.locator('#mx-hint')).to_be_hidden()
-    shot(page, '61b-coverage-result-1440')
-    # small screen: the matrix scrolls sideways and says so
-    page.set_viewport_size({'width': 820, 'height': 950})
-    page.evaluate("window.dispatchEvent(new Event('resize'))")
-    expect(page.locator('#mx-hint')).to_be_visible()
-    shot(page, '61c-coverage-result-narrow')
+    page.click('#cov-files > summary')
+    page.click('a:has-text("Matrix and commands")')
+    # every tactic is in sight at every width: no part of the matrix is hidden behind a sideways scroll
+    for width in (1440, 820, 360):
+        page.set_viewport_size({'width': width, 'height': 950})
+        assert page.evaluate(
+            "(m => m.scrollWidth <= m.clientWidth + 1)(document.getElementById('cov-matrix'))"
+            ' && document.documentElement.scrollWidth <= innerWidth'
+        ), width
+        shot(page, f'61b-coverage-result-{width}')
     page.set_viewport_size({'width': 1400, 'height': 950})
     # the log-source editor: compact rows, no horizontal scroll at 1400 px
     page.goto(KASHIF + '/datasources/email-logs')
@@ -305,7 +311,7 @@ def test_4_coverage_flow(page):
     expect(row.locator('[data-qbadge]')).to_have_text(re.compile(r'^Quality \d\.\d/5$'))
     shot(page, '64-edit-quality-open')
     page.click('#entries-form .sticky-save button')
-    expect(page.locator('#saved-box')).to_contain_text('Saved as new version')
+    expect(page.locator('#saved-box')).to_contain_text('✓ Saved')
     expect(page.locator('#versions tbody tr')).to_have_count(versions_before + 1)
     expect(page.locator('#saved-box')).to_contain_text('retention')
 
@@ -321,21 +327,20 @@ def test_4b_edit_quality_works_without_the_script(page):
     expect(row.locator('select[name$="-dq_retention"]')).to_be_visible()
     shot(page, '65-edit-quality-without-script')
     page.goto(KASHIF + '/')
-    expect(page.locator('#env-bar')).to_be_visible()
+    expect(page.locator('#map .hit, #map a').first).to_be_visible()
     shot(page, '63-home-after-setup')
 
 
 def test_5_sample_data_and_dark_theme(page):
     page.goto(KASHIF + '/')
-    page.get_by_role('button', name=re.compile('Try it with sample data')).click()
-    expect(page.locator('.sample-banner').first).to_be_visible()
+    page.goto(KASHIF + '/more')
+    page.click('#sample-load button')
+    expect(page.locator('main')).to_contain_text('Sample data')
     expect(page.locator('#vis-table, .box.ok').first).to_be_visible(timeout=180000)
     shot(page, '70-sample-step2')
     page.goto(KASHIF + '/')
     expect(page.locator('#sample-remove')).to_be_visible()
-    expect(page.locator('#env-sample')).to_contain_text(
-        'Sample: 1 log-source set, 12 sample rules'
-    )  # a rule set of its own, also when the user has uploaded the same rules (test 2)
+    expect(page.locator('#sample-here')).to_contain_text('Sample data')
     shot(page, '71-home-with-sample')
     page.click('#theme-toggle')
     shot(page, '72-home-dark')
@@ -343,5 +348,7 @@ def test_5_sample_data_and_dark_theme(page):
     shot(page, '73-rules-dark')
     page.goto(KASHIF + '/')
     page.click('#sample-remove button')
-    expect(page.locator('.box.ok')).to_contain_text('Sample data removed')
+    expect(page.locator('#sample-gone')).to_contain_text('Sample data deleted')
     shot(page, '74-sample-removed')
+    page.click('#sample-gone button')  # Undo
+    expect(page.locator('#sample-remove')).to_be_visible()

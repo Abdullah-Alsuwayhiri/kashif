@@ -89,8 +89,8 @@ def run_page(request: Request, run_id: str) -> Response:
             nav=nav,
             svgs=asm.matrices(res, S().core),
             one_group=asm.one_group(res),
-            det_scale=score_scale(S().core, 'detection'),
-            vis_scale=score_scale(S().core, 'visibility'),
+            det_scale={s['value']: s for s in score_scale(S().core, 'detection')},
+            vis_scale={s['value']: s for s in score_scale(S().core, 'visibility')},
             **ctx,
         )
     return render(request, 'run_generic.html', **ctx)

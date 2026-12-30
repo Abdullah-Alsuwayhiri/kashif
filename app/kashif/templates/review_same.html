@@ -1,33 +1,30 @@
 {% extends "base.html" %}
 {% import "_review.html" as rv %}
-{% set attack_ids = True %}
-{% block title %}{{ c.id }}: are these the same attack?{% endblock %}
+{% block title %}Compare ways: {{ c.id }}{% endblock %}
 {% macro diff(text, other) %}{% for piece, new in text|marked(other) %}{% if new %}<mark>{{ piece|hyphens }}</mark>{% else %}{{ piece|hyphens }}{% endif %}{% endfor %}{% endmacro %}
 {% block body %}
-<p class="crumbs"><a href="/rules">Detection rules</a> / <a href="/rules?set={{ set_name }}">{{ set_name }}</a>{% if assessment %} / for “{{ assessment }}”{% endif %} / which ways do my rules catch?</p>
-{{ rv.strip(q, left, total, sums, set_name, assessment) }}
+{{ rv.crumbs(set_name, assessment) }}
 {{ rv.messages(flash, undo, base, query, errors) }}
-<form method="post" action="{{ action }}" id="rv-same">
+{{ rv.strip(q, left, total, sums, set_name, assessment) }}
+{% call rv.tri(side) %}<form method="post" action="{{ action }}" id="rv-same">
 <input type="hidden" name="kind" value="same"><input type="hidden" name="t" value="{{ c.id }}"><input type="hidden" name="r" value="{{ r }}">
-<section class="card rv-card">
-  <p class="rv-tech"><code>{{ c.id }}</code> {{ c.name }} <span class="muted small">First: does MITRE’s list name one attack twice?</span></p>
-  <h1 id="rv-q">Are these the same attack?</h1>
-  <p class="rv-rulehelp">{{ 'One pair' if pairs|length == 1 else pairs|length ~ ' pairs' }} to look at. This is not about your rules yet. Choose “Different” if a rule could catch one and miss the other.</p>
+<section class="rv-card">
+  <p class="rv-tech"><code>{{ c.id }}</code> {{ c.name }}</p>
+  <h1 id="rv-q">Compare ways</h1>
+  <p class="rv-rulehelp">Pairs: {{ pairs|length }}. Different: a rule could find one and miss the other.</p>
   {% for p in pairs %}{% set drop = p.a if p.keep == p.b.way else p.b %}
-  <fieldset class="rv-twin"><legend class="sr">{{ p.a.way }} and {{ p.b.way }}</legend><input type="hidden" name="pair" value="{{ drop.n }}">
+  <fieldset class="rv-twin"><legend class="unseen">{{ p.a.way }} and {{ p.b.way }}</legend><input type="hidden" name="pair" value="{{ drop.n }}">
     <div class="rv-twins"><div><b>{{ p.a.way|hyphens }}</b></div><div><b>{{ p.b.way|hyphens }}</b></div></div>
     <p class="rv-reason">{{ p.reason }}{% for s in p.only_a %} Only in the first: {{ s.step|code }}.{% endfor %}{% for s in p.only_b %} Only in the second: {{ s.step|code }}.{% endfor %}
-      {% if p.acts_a or p.acts_b %}<span class="rv-differs">The similar steps do not say the same:{% for x in p.acts_a %} <mark>{{ x }}</mark>{{ ',' if not loop.last }}{% endfor %}{% if p.acts_a %} is only in the first{% endif %}{{ ';' if p.acts_a and p.acts_b }}{% for x in p.acts_b %} <mark>{{ x }}</mark>{{ ',' if not loop.last }}{% endfor %}{% if p.acts_b %} is only in the second{% endif %}.</span>{% endif %}</p>
+      {% if p.acts_a or p.acts_b %}<span class="rv-differs">Different words:{% for x in p.acts_a %} <mark>{{ x }}</mark>{{ ',' if not loop.last }}{% endfor %}{% if p.acts_a %} only in the first{% endif %}{{ ';' if p.acts_a and p.acts_b }}{% for x in p.acts_b %} <mark>{{ x }}</mark>{{ ',' if not loop.last }}{% endfor %}{% if p.acts_b %} only in the second{% endif %}</span>{% endif %}</p>
     <div class="rv-choice"><label><input type="radio" name="same/{{ drop.n }}" value="{{ p.keep }}" {% if p.one %}checked{% endif %}> Same</label>
-      <label><input type="radio" name="same/{{ drop.n }}" value="" {% if c.reviewed and not p.one %}checked{% endif %}> Different, or not sure</label></div>
-    <details class="rv-d"><summary>Compare the steps</summary><table class="rv-cmp"><thead><tr><th>{{ p.a.way }}</th><th>{{ p.b.way }}</th></tr></thead><tbody>
-      {% for x, y in p.rows %}<tr class="{{ 'only' if not x or not y }}"><td>{% if x %}{{ diff(x.step, y.step) if y else x.step|code }}<div class="rv-seen">{{ diff(x.seen, y.seen) if y else x.seen|code }}</div>{% else %}<span class="muted">– not here –</span>{% endif %}</td><td>{% if y %}{{ diff(y.step, x.step) if x else y.step|code }}<div class="rv-seen">{{ diff(y.seen, x.seen) if x else y.seen|code }}</div>{% else %}<span class="muted">– not here –</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
-      <p class="small">Marked words are only in that one. Kashif put the steps side by side by their words, so it can be wrong. “Similar” is not “the same”: one marked word can be the whole difference.</p></details>
+      <label><input type="radio" name="same/{{ drop.n }}" value="" {% if c.reviewed and not p.one %}checked{% endif %}> Different or not sure</label></div>
+    <details class="rv-d"><summary>Compare steps</summary><table class="rv-cmp"><thead><tr><th>{{ p.a.way }}</th><th>{{ p.b.way }}</th></tr></thead><tbody>
+      {% for x, y in p.rows %}<tr class="{{ 'only' if not x or not y }}"><td>{% if x %}{{ diff(x.step, y.step) if y else x.step|code }}<div class="rv-seen">{{ diff(x.seen, y.seen) if y else x.seen|code }}</div>{% else %}<span class="muted">–</span>{% endif %}</td><td>{% if y %}{{ diff(y.step, x.step) if x else y.step|code }}<div class="rv-seen">{{ diff(y.seen, x.seen) if x else y.seen|code }}</div>{% else %}<span class="muted">–</span>{% endif %}</td></tr>{% endfor %}</tbody></table></details>
   </fieldset>{% endfor %}
 </section>
-<div class="sticky-save rv-foot"><button class="btn" type="submit" id="rv-save">Go on to the ways</button>
-  <span class="small">Without an answer, two ways stay two.</span>
+<div class="rv-foot"><button class="go" type="submit" id="rv-save">Continue</button>
   <a class="rv-stop" href="{{ back }}">{{ back_text }}</a></div>
-</form>
+</form>{% endcall %}
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('review.js') }}"></script>{% endblock %}

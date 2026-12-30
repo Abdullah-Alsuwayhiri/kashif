@@ -81,7 +81,10 @@ def test_old_results_with_question_mark_are_normalised():
     assert res['totals']['detection_pct'] == 100 and res['totals']['outside'] == 1
     assert all(p['tactic'] != '?' for p in res['per_tactic'])
     g = rpt.generated(res)
-    assert 'outside Enterprise ATT&CK (ICS: T0895)' in g['threat_intro'] and 'not counted' in g['threat_intro']
+    assert (
+        'Outside Enterprise ATT&CK, not counted (ICS): T0895.' in g['threat_intro']
+        and 'not counted' in g['threat_intro']
+    )
     assert '?' not in ' '.join(g.values())
 
 
@@ -124,22 +127,18 @@ def test_campaign_with_ics_technique_end_to_end(client, data_dir, sync_runs):
 
 
 # ---------------------------------------------------------------- 1b  coverage matrix uses the full width
-def test_coverage_matrix_full_width_legend_above_and_hint(client, data_dir, sync_runs):
+def test_coverage_matrix_has_its_legend_above_and_fits(client, data_dir, sync_runs):
     put(client, data_dir, 'datasources', 'email-sample', open(f'{GOLD}/inputs/ds.yaml').read())
     r = client.post('/coverage', data={'file': 'email-sample', 'system': ''}, follow_redirects=True)
-    page = r.text
-    assert '<main class="wide">' in page
-    wrap = re.search(r'<div class="mx-wrap">.*', page, re.S).group(0)
-    assert wrap.index('class="mx-legend"') < wrap.index('id="cov-matrix"')  # legend above, not beside
-    assert 'id="mx-hint"' in page and 'Scroll sideways' in page
-    css = open(os.path.join(os.path.dirname(main.__file__), 'static', 'style.css')).read()
+    page = client.get(r.url.path.replace('/coverage/result/', '/runs/')).text  # beside the files of the run
+    assert page.index('<div class="legend">') < page.index('id="cov-matrix"')  # the legend above, not beside
     assert (
-        '.mx-hint { display:none' in css
-        and '@media (max-width:1439px) { .mx-hint.overflowing { display:block; } }' in css
-    )
-    assert 'main.wide { max-width:none; }' in css
-    # 12 tactics (PRE hidden) at 86 px minimum + 4 px gaps fit the 1440 px page (1384 px inside the padding)
-    assert 12 * 86 + 11 * 4 <= 1440 - 56
+        page.split('id="cov-matrix"')[1].split('<div class="grid2">')[0].count('<section>') == 12
+    )  # tactics, PRE hidden
+    css = open(os.path.join(os.path.dirname(main.__file__), 'static', 'kashif.css')).read()
+    assert (
+        'grid-template-columns:repeat(auto-fit, minmax(104px, 1fr))' in css
+    )  # as many columns as fit, and never a sideways scroll
 
 
 # ---------------------------------------------------------------- 1c  report matrices readable on A4
@@ -218,13 +217,17 @@ def test_home_counts_ready_not_scored_and_sample_apart(client, data_dir):
     )
     (data_dir / 'sample.yaml').write_text('datasource: sample-email-logs\nthreat: sample-email-phishing\nrules: []\n')
     page = html.unescape(client.get('/').text)
-    bar = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', re.search(r'id="env-bar".*?</p>', page, re.S).group(0)))
-    assert '1 log-source set ready' in bar
-    assert '1 not scored yet' in bar
-    assert 'Sample: 1 log-source set' in bar
-    assert 'without quality scores' not in bar
+    assert '<b>mine-ready</b>' in page and 'Sample data loaded' in page and 'no quality scores' not in page
+    # the three counts the bar on Home had: 1 ready, 1 not scored yet, 1 of the sample
+    picker = client.get('/coverage').text
+    ready = re.findall(r'<input type="radio" name="file" value="([^"]+)"', picker)
+    assert [n for n in ready if not n.startswith('sample-')] == ['mine-ready']
+    assert re.findall(r'class="pick empty-set" data-name="([^"]+)"', picker) == ['mine-empty']
+    assert client.get('/datasources').text.count('</span> sample</span>') == 1
     ds_list = client.get('/datasources').text
-    assert re.search(r'sample-email-logs</a> <span class="badge sample-b">sample', ds_list)
+    assert re.search(
+        r'sample-email-logs</b></a> <span class="tag information"><span aria-hidden="true">i</span> sample', ds_list
+    )
 
 
 # ---------------------------------------------------------------- 1e  report name, action bar
@@ -237,6 +240,4 @@ def test_report_name_cut_at_word_boundary():
 
 def test_report_editor_has_one_action_bar():
     t = open(os.path.join(os.path.dirname(main.__file__), 'templates', 'report_edit.html')).read()
-    assert t.count('class="action-bar"') == 1 and '<p class="actions">' not in t
-    css = open(os.path.join(os.path.dirname(main.__file__), 'static', 'style.css')).read()
-    assert '.action-bar { display:flex;' in css and 'white-space:nowrap' in css
+    assert t.count('id="report-actions"') == 1 and '<p class="actions">' not in t

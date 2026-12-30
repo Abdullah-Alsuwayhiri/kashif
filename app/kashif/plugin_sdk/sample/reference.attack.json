@@ -1,0 +1,772 @@
+{
+ "data": "1.0",
+ "version": "18.1",
+ "tactics": [
+  "Execution"
+ ],
+ "techniques": [
+  {
+   "id": "T1059",
+   "name": "Command and Scripting Interpreter",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [
+    "T1059.001",
+    "T1059.003"
+   ],
+   "groups": 40,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16",
+    "Invented group 17",
+    "Invented group 18",
+    "Invented group 19",
+    "Invented group 20",
+    "Invented group 21",
+    "Invented group 22",
+    "Invented group 23",
+    "Invented group 24",
+    "Invented group 25",
+    "Invented group 26",
+    "Invented group 27",
+    "Invented group 28",
+    "Invented group 29",
+    "Invented group 30",
+    "Invented group 31",
+    "Invented group 32",
+    "Invented group 33",
+    "Invented group 34",
+    "Invented group 35",
+    "Invented group 36",
+    "Invented group 37",
+    "Invented group 38",
+    "Invented group 39",
+    "Invented group 40"
+   ]
+  },
+  {
+   "id": "T1059.001",
+   "name": "PowerShell",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": "T1059",
+   "sub_techniques": [],
+   "groups": 30,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16",
+    "Invented group 17",
+    "Invented group 18",
+    "Invented group 19",
+    "Invented group 20",
+    "Invented group 21",
+    "Invented group 22",
+    "Invented group 23",
+    "Invented group 24",
+    "Invented group 25",
+    "Invented group 26",
+    "Invented group 27",
+    "Invented group 28",
+    "Invented group 29",
+    "Invented group 30"
+   ]
+  },
+  {
+   "id": "T1059.003",
+   "name": "Windows Command Shell",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": "T1059",
+   "sub_techniques": [],
+   "groups": 12,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12"
+   ]
+  },
+  {
+   "id": "T1105",
+   "name": "Ingress Tool Transfer",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 25,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16",
+    "Invented group 17",
+    "Invented group 18",
+    "Invented group 19",
+    "Invented group 20",
+    "Invented group 21",
+    "Invented group 22",
+    "Invented group 23",
+    "Invented group 24",
+    "Invented group 25"
+   ]
+  },
+  {
+   "id": "T1003.001",
+   "name": "LSASS Memory",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": "T1003",
+   "sub_techniques": [],
+   "groups": 8,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8"
+   ]
+  },
+  {
+   "id": "T1021.002",
+   "name": "SMB/Windows Admin Shares",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": "T1021",
+   "sub_techniques": [],
+   "groups": 7,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7"
+   ]
+  },
+  {
+   "id": "T1566.001",
+   "name": "Spearphishing Attachment",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": "T1566",
+   "sub_techniques": [],
+   "groups": 10,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10"
+   ]
+  },
+  {
+   "id": "T1047",
+   "name": "Windows Management Instrumentation",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 6,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6"
+   ]
+  },
+  {
+   "id": "T1055",
+   "name": "Process Injection",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 9,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9"
+   ]
+  },
+  {
+   "id": "T1112",
+   "name": "Modify Registry",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 4,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4"
+   ]
+  },
+  {
+   "id": "T1053.005",
+   "name": "Scheduled Task",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": "T1053",
+   "sub_techniques": [],
+   "groups": 11,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11"
+   ]
+  },
+  {
+   "id": "T1204.002",
+   "name": "Malicious File",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": "T1204",
+   "sub_techniques": [],
+   "groups": 13,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13"
+   ]
+  },
+  {
+   "id": "T1486",
+   "name": "Data Encrypted for Impact",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 15,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15"
+   ]
+  },
+  {
+   "id": "T1071",
+   "name": "Application Layer Protocol",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 50,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16",
+    "Invented group 17",
+    "Invented group 18",
+    "Invented group 19",
+    "Invented group 20",
+    "Invented group 21",
+    "Invented group 22",
+    "Invented group 23",
+    "Invented group 24",
+    "Invented group 25",
+    "Invented group 26",
+    "Invented group 27",
+    "Invented group 28",
+    "Invented group 29",
+    "Invented group 30",
+    "Invented group 31",
+    "Invented group 32",
+    "Invented group 33",
+    "Invented group 34",
+    "Invented group 35",
+    "Invented group 36",
+    "Invented group 37",
+    "Invented group 38",
+    "Invented group 39",
+    "Invented group 40",
+    "Invented group 41",
+    "Invented group 42",
+    "Invented group 43",
+    "Invented group 44",
+    "Invented group 45",
+    "Invented group 46",
+    "Invented group 47",
+    "Invented group 48",
+    "Invented group 49",
+    "Invented group 50"
+   ]
+  },
+  {
+   "id": "T1091",
+   "name": "Replication Through Removable Media",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 1,
+   "group_names": [
+    "Invented group 1"
+   ]
+  },
+  {
+   "id": "T1083",
+   "name": "File and Directory Discovery",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 45,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16",
+    "Invented group 17",
+    "Invented group 18",
+    "Invented group 19",
+    "Invented group 20",
+    "Invented group 21",
+    "Invented group 22",
+    "Invented group 23",
+    "Invented group 24",
+    "Invented group 25",
+    "Invented group 26",
+    "Invented group 27",
+    "Invented group 28",
+    "Invented group 29",
+    "Invented group 30",
+    "Invented group 31",
+    "Invented group 32",
+    "Invented group 33",
+    "Invented group 34",
+    "Invented group 35",
+    "Invented group 36",
+    "Invented group 37",
+    "Invented group 38",
+    "Invented group 39",
+    "Invented group 40",
+    "Invented group 41",
+    "Invented group 42",
+    "Invented group 43",
+    "Invented group 44",
+    "Invented group 45"
+   ]
+  },
+  {
+   "id": "T1190",
+   "name": "Exploit Public-Facing Application",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 14,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14"
+   ]
+  },
+  {
+   "id": "T1078",
+   "name": "Valid Accounts",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 16,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16"
+   ]
+  },
+  {
+   "id": "T1070",
+   "name": "Indicator Removal",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 3,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3"
+   ]
+  },
+  {
+   "id": "T1018",
+   "name": "Remote System Discovery",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 2,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2"
+   ]
+  },
+  {
+   "id": "T1082",
+   "name": "System Information Discovery",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 20,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16",
+    "Invented group 17",
+    "Invented group 18",
+    "Invented group 19",
+    "Invented group 20"
+   ]
+  },
+  {
+   "id": "T1016",
+   "name": "System Network Configuration Discovery",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 20,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16",
+    "Invented group 17",
+    "Invented group 18",
+    "Invented group 19",
+    "Invented group 20"
+   ]
+  },
+  {
+   "id": "T1033",
+   "name": "System Owner/User Discovery",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 20,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5",
+    "Invented group 6",
+    "Invented group 7",
+    "Invented group 8",
+    "Invented group 9",
+    "Invented group 10",
+    "Invented group 11",
+    "Invented group 12",
+    "Invented group 13",
+    "Invented group 14",
+    "Invented group 15",
+    "Invented group 16",
+    "Invented group 17",
+    "Invented group 18",
+    "Invented group 19",
+    "Invented group 20"
+   ]
+  },
+  {
+   "id": "T1057",
+   "name": "Process Discovery",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 5,
+   "group_names": [
+    "Invented group 1",
+    "Invented group 2",
+    "Invented group 3",
+    "Invented group 4",
+    "Invented group 5"
+   ]
+  },
+  {
+   "id": "T1007",
+   "name": "System Service Discovery",
+   "tactics": [
+    "Execution"
+   ],
+   "platforms": [
+    "Windows"
+   ],
+   "parent": null,
+   "sub_techniques": [],
+   "groups": 0,
+   "group_names": []
+  }
+ ]
+}

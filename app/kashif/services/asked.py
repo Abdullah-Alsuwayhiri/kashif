@@ -5,8 +5,13 @@ about. Without that, a new rule on a technique that was answered with another ru
 answer leaves a mark: the rule, and what it looked like then. A rule without a mark was never asked about (a rule that is on a way
 was, even when the answer is from before the marks). A rule whose telling words, search or machine groups changed since is asked
 about again; its earlier answer stays until then.
+
+"Not my rule" is a mark too, with the day it was pressed (`owner`): somebody else has to answer for this rule and this technique. It is not
+an answer. Until one comes, nothing is counted as covered by it. Its other fields are written so that Kashif 1.1.0, which does not know
+this mark, asks the question again.
 """
 
+import datetime as dt
 import hashlib
 from collections.abc import Iterable, Mapping
 
@@ -14,6 +19,8 @@ from . import hints, myrules
 from . import ways as wy
 
 NEW, NAME, GROUPS, SEARCH = 'new', 'name', 'groups', 'search'  # why a rule is asked about
+WAITS = 'owner'  # why it is not asked about, although nobody answered: its owner has to
+OWNER = 'waiting for the owner'  # in the place of the rule's words: no rule has them, so an older Kashif asks again
 
 
 def clean(raw: object) -> dict[str, list[dict]]:
@@ -31,9 +38,17 @@ def clean(raw: object) -> dict[str, list[dict]]:
                     'words': str(e.get('words') or ''),
                     'groups': [str(g) for g in groups],
                     'search': str(e.get('search') or ''),
+                    **({'owner': day} if (day := _day(e.get('owner'))) else {}),
                 }
             )
     return out
+
+
+def _day(value: object) -> str:
+    try:
+        return dt.date.fromisoformat(str(value)).isoformat()
+    except ValueError:
+        return ''
 
 
 def _words(rule: Mapping) -> str:
@@ -60,6 +75,44 @@ def mark(rule: Mapping) -> dict:
     }
 
 
+def not_mine(rule: Mapping, day: str) -> dict:
+    """The mark of "Not my rule": who owns the rule has to answer. day = when it was pressed."""
+    return {
+        'rule': [rule.get('system') or '', rule['name']],
+        'words': OWNER,
+        'groups': _groups(rule),
+        'search': '',
+        'owner': day,
+    }
+
+
+def hand_over(
+    asked: Mapping[str, list[dict]], rules: Iterable[Mapping], pairs: Iterable[tuple[str, tuple]], day: str
+) -> dict[str, list[dict]]:
+    """The marks after "Not my rule" on these (technique, rule key) pairs. The other marks stay as they are."""
+    by, out = {myrules.key(r): r for r in rules}, {t: list(es) for t, es in asked.items()}
+    for t, k in pairs:
+        out[t] = [e for e in out.get(t, []) if _key(e) != k] + [not_mine(by[k], day)]
+    return out
+
+
+def waiting(rules: Iterable[Mapping], asked: Mapping[str, list[dict]]) -> list[dict]:
+    """The questions that wait for the owner of a rule: [{'technique', 'rule' (label), 'tool', 'day'}], oldest first. Only while the rule
+    still names the technique."""
+    by = {myrules.key(r): r for r in rules}
+    out = [
+        {'technique': t, 'rule': myrules.label(r), 'tool': r.get('system') or '', 'day': e['owner']}
+        for t, es in asked.items()
+        for e in es
+        if e.get('owner') and (r := by.get(_key(e))) and t in (r.get('techniques') or [])
+    ]
+    return sorted(out, key=lambda x: (x['day'], x['tool'].casefold(), x['rule'].casefold(), x['technique']))
+
+
+def _reason(rule: Mapping, then: Mapping) -> str:
+    return WAITS if then.get('owner') else why(rule, then)
+
+
 def why(rule: Mapping, then: Mapping) -> str:
     """What changed in a rule since it was asked about, when that can change the answer ('' = nothing). Fewer machine groups change
     the count by themselves (ways.Env.reach), and a search that is written down for the first time says nothing new about the rule."""
@@ -79,7 +132,7 @@ def _key(e: Mapping) -> tuple[str, str]:
 
 def open_rules(core: str, rules: Iterable[Mapping], ways: dict, asked: Mapping[str, list[dict]]) -> dict[str, dict]:
     """{technique: {label of a rule that is tagged with it and has no answer yet: why it is asked about}}. Only techniques MITRE lists ways
-    for. While a technique is not reviewed, every rule of it is open."""
+    for. While a technique is not reviewed, every rule of it is open. A rule that waits for its owner is open too (WAITS)."""
     out: dict[str, dict] = {}
     done: dict[str, bool] = {}
     on = {t: {k for e in es for k in map(wy.rule_key, e.get('rules') or [])} for t, es in ways.items()}
@@ -95,7 +148,7 @@ def open_rules(core: str, rules: Iterable[Mapping], ways: dict, asked: Mapping[s
             if done[tid] is None:
                 continue
             then = marks.get(tid, {}).get(k)
-            reason = why(r, then) if then else '' if k in on.get(tid, ()) else NEW
+            reason = _reason(r, then) if then else '' if k in on.get(tid, ()) else NEW
             if reason or not done[tid]:
                 out.setdefault(tid, {})[myrules.label(r)] = reason or NEW
     return out

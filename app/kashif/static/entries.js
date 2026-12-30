@@ -5,7 +5,6 @@
   const table = form.querySelector('table.entries');
   const body = form.querySelector('[data-entries]');
   const tpl = document.getElementById('entry-template');
-  const gtpl = document.getElementById('group-template');
   let next = +table.dataset.next;
   const today = new Date().toLocaleDateString('en-CA');   // YYYY-MM-DD in the browser's zone
 
@@ -52,42 +51,41 @@
     }
   });
 
-  function lastRowOf(ds) {
-    const rows = Array.from(body.querySelectorAll('tr')).filter(r => r.dataset.ds === ds || r.dataset.group === ds);
-    return rows[rows.length - 1];
-  }
-  function addEntry(ds, tickAll) {
+  function lastRowOf(ds) { return Array.from(body.querySelectorAll('[data-entry]')).filter(r => r.dataset.ds === ds).pop(); }
+  const names = new Map(Array.from(document.querySelectorAll('#add-ds option')).map(o => [o.value, o.text]));
+  const from = new Map(Array.from(document.querySelectorAll('#add-ds option')).map(o => [o.value, o.dataset.from]));   // where a log usually comes from
+  function addEntry(ds) {
     const html = tpl.innerHTML.replace(/__K__/g, String(next++));
     const holder = document.createElement('tbody');
     holder.innerHTML = html;
     const row = holder.firstElementChild;
     row.dataset.ds = ds;
     row.querySelector('input[name$="-ds"]').value = ds;
-    row.querySelector('[data-dsname]').textContent = ds;
+    row.querySelector('[data-dsname]').textContent = names.get(ds) || ds;
+    const says = row.querySelector('[data-from]');
+    if (from.get(ds)) says.lastElementChild.textContent = from.get(ds); else says.remove();
+    row.querySelector('[data-add-entry]').dataset.addEntry = ds;
     row.querySelector('input[name$="-date_registered"]').value = today;
-    if (tickAll) row.querySelector('[data-all]').checked = true;
-    lastRowOf(ds).after(row);
+    const last = lastRowOf(ds); if (last) last.after(row); else body.appendChild(row);
     prepare(row);
     return row;
   }
   body.addEventListener('click', ev => {
     const b = ev.target.closest('[data-add-entry]');
-    if (b) addEntry(b.dataset.addEntry, false);
+    if (b) addEntry(b.dataset.addEntry);
   });
-  document.getElementById('add-ds-btn').addEventListener('click', () => {
-    const sel = document.getElementById('add-ds');
-    const ds = sel.value;
+  // a new row, already named: what was typed in other rows stays
+  document.getElementById('add-ds-form').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const sel = document.getElementById('add-ds'), ds = sel.value;
     if (!ds) return;
-    const g = document.createElement('tbody');
-    g.innerHTML = gtpl.innerHTML;
-    const head = g.firstElementChild;
-    head.dataset.group = ds;
-    head.querySelector('[data-group-name]').textContent = ds;
-    head.querySelector('[data-add-entry]').dataset.addEntry = ds;
-    body.appendChild(head);
-    addEntry(ds, true);
+    const row = addEntry(ds);
+    row.classList.add('here');
     sel.querySelector(`option[value="${CSS.escape(ds)}"]`).remove();
-    sel.value = '';
+    sel.value = ''; sel.dispatchEvent(new Event('change'));
+    document.getElementById('add-log').open = false;
+    row.scrollIntoView({ block: 'center' });
+    row.querySelector('input[name$="-applicable_to"]').focus({ preventScroll: true });
   });
 })();
 
@@ -97,17 +95,19 @@
   if (!form) return;
   const known = Array.from(document.querySelectorAll('#known-products option')).map(o => o.value);
   const canonical = name => known.find(k => k.toLowerCase() === name.toLowerCase()) || name;
+  const shown = new Map(Array.from(document.querySelectorAll('#known-products option')).map(o => [o.value, o.label])), named = v => shown.get(v) || v;   // the name on the page; the file keeps its own
   function cell(el) { return el.closest('[data-products]'); }
-  function values(c) { return Array.from(c.querySelectorAll('[data-chips] li span')).map(s => s.textContent); }
+  function values(c) { return Array.from(c.querySelectorAll('[data-chips] li [data-name]')).map(s => s.dataset.name); }
   function sync(c) { c.querySelector('[data-products-raw]').value = values(c).join('\n'); }
   function addChip(c, name) {
     name = canonical(name.trim());
     if (!name) return;                                     // empty items are never saved
-    if (values(c).some(v => v.toLowerCase() === name.toLowerCase())) return;
+    if (values(c).some(v => v.toLowerCase() === name.toLowerCase() || named(v).toLowerCase() === named(name).toLowerCase())) return;
     const li = document.createElement('li');
-    const sp = document.createElement('span'); sp.textContent = name;
+    const sp = document.createElement('span'); sp.textContent = named(name); sp.dataset.name = name;
+    if (named(name).toLowerCase() !== name.toLowerCase()) sp.append(' ', Object.assign(document.createElement('span'), { className: 'id mid', textContent: name }));
     const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×';
-    x.setAttribute('data-chip-remove', ''); x.setAttribute('aria-label', 'Remove ' + name);
+    x.setAttribute('data-chip-remove', ''); x.setAttribute('aria-label', 'Remove ' + named(name));
     li.append(sp, x); c.querySelector('[data-chips]').appendChild(li); sync(c);
   }
   form.addEventListener('change', ev => {
@@ -133,20 +133,19 @@
 
   // 'all' in one entry: that data source can have only that entry (Kashif rule; the server blocks it too)
   function checkGroups() {
-    form.querySelectorAll('tr[data-group]').forEach(g => {
-      const ds = g.dataset.group;
-      const rows = Array.from(form.querySelectorAll('tr[data-entry]')).filter(r => r.dataset.ds === ds && !r.querySelector('[data-remove]').checked);
-      const hasAll = rows.some(r => r.querySelector('[data-all]').checked);
-      const bad = hasAll && rows.length > 1;
-      g.querySelector('[data-group-msg]').textContent = bad ? "⚠ One entry is 'all': remove the other entries or change 'all' into machine groups." : '';
-      rows.forEach(r => r.classList.toggle('conflict', bad));
+    const by = new Map();
+    form.querySelectorAll('tr[data-entry]').forEach(r => { r.querySelector('[data-group-msg]').textContent = ''; r.classList.remove('conflict'); if (!r.querySelector('[data-remove]').checked) by.set(r.dataset.ds, [...(by.get(r.dataset.ds) || []), r]); });
+    by.forEach(rows => {
+      if (rows.length < 2 || !rows.some(r => r.querySelector('[data-all]').checked)) return;
+      rows[0].querySelector('[data-group-msg]').textContent = "⚠ One row is “all”: remove the other rows, or choose machine groups";
+      rows.forEach(r => r.classList.add('conflict'));
     });
   }
   form.addEventListener('change', checkGroups);
-  form.addEventListener('click', ev => { if (ev.target.closest('[data-add-entry], #add-ds-btn')) setTimeout(checkGroups, 0); });
+  form.addEventListener('click', ev => { if (ev.target.closest('[data-add-entry]')) setTimeout(checkGroups, 0); });
   checkGroups();
 
-  // search in the "Add data source" list
+  // search in the list of "Add log"
   const q = document.getElementById('add-ds-q'), sel = document.getElementById('add-ds');
   if (q && sel) q.addEventListener('input', () => {
     const term = q.value.trim().toLowerCase();
@@ -156,8 +155,11 @@
       g.hidden = !any;
     });
     const first = sel.querySelector('optgroup:not([hidden]) option:not([hidden])');
-    if (term && first) sel.value = first.value;
+    if (term && first) { sel.value = first.value; sel.dispatchEvent(new Event('change')); }
   });
+  const where = document.getElementById('add-ds-from');
+  const tell = () => { const o = sel.selectedOptions[0]; where.lastElementChild.textContent = (o && o.dataset.from) || ''; where.classList.toggle('off', !(o && o.dataset.from)); };
+  if (sel && where) { sel.addEventListener('change', tell); tell(); }
 })();
 
 // Compact rows – a real checkbox opens the row's quality panel (CSS :has + this class, so it works
@@ -170,20 +172,27 @@
     const v = Array.from(row.querySelectorAll('select[data-dq]')).map(s => +s.value || 0);
     const avg = v.length ? v.reduce((a, c) => a + c, 0) / v.length : 0;
     if (!v.some(x => x > 0)) { b.textContent = 'Quality: not scored'; b.className = 'qbadge q-none'; }
-    else { b.textContent = 'Quality ' + avg.toFixed(1) + '/5'; b.className = 'qbadge' + (avg >= 2.5 ? ' q-ok' : ''); }
+    else { b.textContent = 'Quality ' + avg.toFixed(1) + '/5'; b.className = 'qbadge'; }
+  }
+  function say(row) {   // the closed row says what its fields hold
+    const all = row.querySelector('[data-all]').checked;
+    row.querySelector('[data-said-groups]').textContent = all ? 'all' : Array.from(row.querySelectorAll('input[name$="-applicable_to"]:checked')).map(b => b.value).join(', ');
+    row.querySelector('[data-said-products]').textContent = Array.from(row.querySelectorAll('[data-chips] li [data-name]')).map(s => s.firstChild.textContent.trim()).join(', ') || '–';
+    row.querySelectorAll('select[data-dq]').forEach((s, i) => { row.querySelectorAll('[data-said-quality] b')[i].textContent = s.value; });
   }
   function sync(row) {
     const t = row.querySelector('.more-toggle'); if (!t) return;
     row.classList.toggle('open', t.checked);
-    const l = row.querySelector('[data-more]'); if (l) l.textContent = t.checked ? 'Close ▴' : 'Edit quality ▾';
+    const l = row.querySelector('[data-more]'); if (l) l.textContent = t.checked ? 'Close' : 'Open';
   }
   form.querySelectorAll('tr[data-entry]').forEach(r => { badge(r); sync(r); });
   form.addEventListener('change', e => {
     const r = e.target.closest('tr[data-entry]'); if (!r) return;
-    if (e.target.classList.contains('more-toggle')) sync(r); else badge(r);
+    if (e.target.classList.contains('more-toggle')) sync(r); else { badge(r); say(r); }
   });
+  form.addEventListener('click', e => { const r = e.target.closest('tr[data-entry]'); if (r && e.target.closest('[data-products]')) setTimeout(() => say(r), 0); });
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
-    if (n.matches && n.matches('tr[data-entry]')) { const t = n.querySelector('.more-toggle'); if (t) t.checked = true; badge(n); sync(n); }
+    if (n.matches && n.matches('tr[data-entry]')) { const t = n.querySelector('.more-toggle'); if (t) t.checked = true; badge(n); sync(n); say(n); }
   }))).observe(form.querySelector('[data-entries]'), {childList: true});
 })();
 

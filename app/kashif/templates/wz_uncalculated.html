@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% import "_parts.html" as p %}
+{% block title %}Rules: {{ doc.title }}{% endblock %}
+{% block body %}
+{{ p.rail('detection', done, wbase) }}
+{{ p.formula(doc.datasource, rule_set, threat_label) }}
+<h1>Rules</h1>
+{% if rules_deleted %}{% call p.note(True) %}<p id="rules-gone">Rule set deleted: <b>{{ rules_deleted }}</b>, with its scores <a class="ghost" href="/trash">Deleted items</a></p>{% endcall %}{% endif %}
+<p>{{ words.NOT_CALCULATED.label }}</p>
+<div class="tools"><form method="post" action="{{ wbase }}/calculate" id="calculate"><input type="hidden" name="then" value="detection"><button class="go" type="submit">Calculate</button></form><a class="ghost" href="{{ wbase }}/rules">Change rules</a></div>
+{% endblock %}

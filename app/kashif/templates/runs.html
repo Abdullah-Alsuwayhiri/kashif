@@ -1,42 +1,25 @@
 {% extends "base.html" %}
-{% import "_guide.html" as g %}
+{% import "_parts.html" as p %}
 {% block title %}Runs{% endblock %}
 {% block body %}
-<p class="crumbs"><a href="/">Home</a> / runs</p>
 <h1>Runs</h1>
-<p class="lead">Every coverage run, technique-file generation and assessment has its own folder with the input files exactly as used,
-the commands as executed, and all outputs. Open one to see its results, commands and files; tick two of the same kind to compare them.</p>
 {% include "_messages.html" %}
-{% if broken_runs %}<div class="box warn" id="broken-files"><strong>{{ broken_runs|length }} run{{ 's' if broken_runs|length != 1 }} cannot be read</strong> (run.yaml is damaged or missing):
-  {% for r in broken_runs %}<code>{{ r }}</code> <a class="danger-link" href="/items/runs/{{ r|urlencode }}/delete">Delete</a>{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
-<form method="get" action="/runs" class="toolbar" id="kind-form"><label class="inline-l">Kind
-  <select name="kind" onchange="this.form.submit()"><option value="">all</option>{% for k in kinds %}<option {% if k == kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label></form>
+{% if broken_runs %}<div class="box warn" id="broken-files"><strong>Runs that cannot be read: {{ broken_runs|length }}</strong> (run.yaml damaged or missing):
+  {% for r in broken_runs %}<span class="id">{{ r }}</span> <a class="danger-link" href="/items/runs/{{ r|urlencode }}/delete">Delete</a>{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+<div class="tools">{% set xs = [('/runs', 'All', not kind)] %}{% for k in kinds %}{% set _ = xs.append(('/runs?kind=' ~ k, {'coverage': 'Map', 'assessment': 'Assessments', 'techgen': 'Score files'}[k], k == kind)) %}{% endfor %}{{ p.switch('Kind', xs) }}</div>
 {% if runs %}
 <form method="get" action="/runs/compare" id="compare-form">
-<table id="runs"><thead><tr><th>Compare</th><th>When (Asia/Riyadh)</th><th>Kind</th><th>Title</th><th>Inputs</th><th>Status</th><th>Result</th><th></th></tr></thead><tbody>
-{% for r in runs %}<tr><td><input type="checkbox" value="{{ r.id }}" data-kind="{{ r.kind }}" aria-label="Compare {{ r.id }}" {% if r.status != 'done' %}disabled{% endif %}></td>
-<td><a href="/runs/{{ r.id }}">{{ r.created_local }}</a></td><td>{{ r.kind }}</td><td>{{ r.title }}</td>
-<td class="small">{% for i in r.inputs %}{{ i.source }}{% if i.version %} <code>{{ i.version }}</code>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
-<td>{{ r.status }}</td>
-<td class="small">{% if r.kind == 'coverage' and r.summary %}{{ r.summary.pct }}% techniques visible{% elif r.kind == 'assessment' and r.summary %}vis {{ r.summary.visibility_pct|pct }} · det {{ r.summary.detection_pct|pct }}{% elif r.summary.technique_file %}→ {{ r.summary.technique_file }}{% endif %}</td>
-<td class="right">{% if r.status not in ('created', 'running') %}{{ g.actions('runs', r.id, '/runs/' ~ r.id, rename=False, duplicate=False) }}{% endif %}</td></tr>{% endfor %}
-</tbody></table>
+{% set lines = [] %}{% for r in runs %}
+{% set tick %}<label class="inline-l"><input type="checkbox" value="{{ r.id }}" data-kind="{{ r.kind }}" aria-label="Compare {{ r.id }}" {% if r.status != 'done' %}disabled{% endif %}></label>{% endset %}
+{% set when %}<a class="num" href="/runs/{{ r.id }}">{{ r.created_local }}</a>{% endset %}
+{% set what %}{{ r.title }}<small>{{ r.kind }}</small>{% endset %}
+{% set from %}<small>{% for i in r.inputs %}{{ i.source }}{% if i.version %} <span class="id">{{ i.version }}</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</small>{% endset %}
+{% set out %}{% if r.kind == 'coverage' and r.summary %}Visible: {{ pct_of(r.summary.visible, r.summary.techniques) if r.summary.techniques else r.summary.pct|pct }}{% elif r.kind == 'assessment' and r.summary %}{% set said = pct_run(r.id, r.summary) %}average visibility {{ said.visibility }}, average score {{ said.detection }}{% elif r.summary.technique_file %}score file {{ r.summary.technique_file }}{% endif %}{% endset %}
+{% set menu %}{% if r.status not in ('created', 'running') %}{{ p.row_menu('runs', r.id, rename=False, duplicate=False) }}{% endif %}{% endset %}
+{% set _ = lines.append([tick, when, what, from, r.status, out, menu]) %}{% endfor %}
+{{ p.table(['Compare', 'Date', 'Name', 'Inputs', 'Status', 'Result', ''], lines, id='runs') }}
 <input type="hidden" name="a" id="cmp-a"><input type="hidden" name="b" id="cmp-b">
-<p><button class="btn" type="submit" id="compare-btn" disabled>Compare the two ticked runs</button> <span class="muted small" id="cmp-msg">Tick two finished runs of the same kind.</span></p>
-</form>
-{% else %}<p class="muted">No run yet.</p>{% endif %}
+<div class="bar"><span class="mid" id="cmp-msg">Two finished runs of one kind</span><button class="go" type="submit" id="compare-btn" disabled>Compare</button></div>
+</form>{% else %}{% call p.empty() %}<p>No runs</p>{% endcall %}{% endif %}
 {% endblock %}
-{% block scripts %}<script>
-(function () {
-  const f = document.getElementById('compare-form'); if (!f) return;
-  const boxes = Array.from(f.querySelectorAll('tbody input[type=checkbox]')), btn = document.getElementById('compare-btn'), msg = document.getElementById('cmp-msg');
-  f.addEventListener('change', () => {
-    const on = boxes.filter(b => b.checked);
-    const ok = on.length === 2 && on[0].dataset.kind === on[1].dataset.kind;
-    btn.disabled = !ok;
-    msg.textContent = on.length === 2 && !ok ? 'These runs are of different kinds.' : 'Tick two finished runs of the same kind.';
-    document.getElementById('cmp-a').value = on[0] ? on[0].value : '';
-    document.getElementById('cmp-b').value = on[1] ? on[1].value : '';
-  });
-})();
-</script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('pages.js') }}"></script>{% endblock %}

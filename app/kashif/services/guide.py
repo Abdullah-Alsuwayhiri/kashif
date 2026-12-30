@@ -1,4 +1,4 @@
-"""The first-time guide: a small window with a picture of the page, that explains it point by point (static/guide.js).
+"""The guide behind "? Explain this page": a small window with a picture of the page, that explains it point by point (static/guide.js).
 
 The pictures and the places of the points are made by scripts/guide_pictures.sh from the real pages, with invented data. boxes.json has,
 for each picture, its size, the place of every point, and a fingerprint of the page it was made from (tests/test_guide.py compares it).
@@ -16,52 +16,52 @@ FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'gui
 # name -> title, what the page is for, and at most four points in a few short sentences each
 GUIDES = {
     'logs': {
-        'title': 'Log sources',
-        'page': 'Set up my log sources',  # the page in the picture, for the pages that only offer this guide
-        'why': 'Which logs do you collect, and from which machines? Every number in Kashif starts from here.',
+        'title': 'New log sources',
+        'page': 'New log sources',  # the page in the picture, for the pages that only offer this guide
+        'why': 'The logs that are collected, and the machines they come from. Every number starts from here.',
         'points': (
-            'Name your machine groups, for example workstations and servers, and tick the platform of each. The platform decides which '
-            'attacks matter; the name does not.',
-            'Tick only the logs you really collect. Alerts are not logs. Not sure? Leave it empty. A log that is ticked but not collected '
-            'makes you look safer than you are, and nothing shows the mistake.',
-            'Set the quality where you know it. You can change it later.',
+            'The machine groups, for example workstations and servers, and the platform of each. The platform decides which techniques '
+            'can happen; the name does not.',
+            'The products, and the logs of each. Tick only what is really collected: the findings of a tool are not its logs. A log that '
+            'is ticked and not collected makes the map too good, and nothing shows the mistake.',
+            'The starting quality. It can be changed later, for each log.',
         ),
     },
     'rules': {
-        'title': 'Detection rules',
-        'why': 'Add your rules, then see which attacks they really catch.',
+        'title': 'Rules',
+        'why': 'The rules of one set, the techniques they name, and the ways of each technique they cover.',
         'points': (
-            'Your rules live in a rule set. One set is enough to start.',
-            'Upload your list: an Excel or CSV file. You see every row before anything is saved.',
-            'Press Continue. Kashif asks what each rule catches. Many rules? Start with the ones for one threat.',
+            'The rule set. One set is enough to start.',
+            'Upload rules: an Excel or CSV file. Every row is shown before anything is saved.',
+            'Review ways: one question for each rule and technique. With many rules, the rules for one threat come first.',
         ),
     },
     'questions': {
-        'title': 'Which attacks do your rules catch?',
-        'why': 'One attack can be done in several ways. A rule may catch only some of them.',
+        'title': 'Review ways',
+        'why': 'One technique can be done in several ways. A rule may cover only some of them.',
         'points': (
-            'This is the rule you added.',
-            'The attack, from MITRE. It can be done in several ways.',
-            'Tick what your rule would catch. It looks for schtasks? Then it misses the PowerShell way. Leave that one empty: that is your gap.',
-            'Details has the rare cases: it cannot happen here, it is a repeat, or another rule catches it.',
+            'The rule.',
+            'The technique. It can be done in several ways.',
+            'Yes: the rule finds this way. A rule that looks for schtasks misses the PowerShell way: No. That is a gap.',
+            'Details: the rare cases. Not applicable, a duplicate, or covered by another rule.',
         ),
     },
     'yesno': {
-        'title': 'Which attacks do your rules catch?',
-        'why': 'One attack can be done in several ways. A rule may catch only some of them. These attacks have one way each.',
+        'title': 'Review ways',
+        'why': 'One technique can be done in several ways. These techniques have one way each.',
         'points': (
-            'This is the rule you added.',
-            'The attack, from MITRE. It has one known way.',
-            'Yes, if your rule would raise an alert. Not sure? Say No: that is your gap.',
+            'The rule.',
+            'The technique. It has one known way.',
+            'Yes: the rule finds one of the steps. Not sure: No. That is a gap.',
         ),
     },
     'detection': {
-        'title': 'My detection',
-        'why': 'These scores came from your rules.',
+        'title': 'Rules',
+        'why': 'The scores come from the rules of the set.',
         'points': (
-            'Detection: how strong the rule is. Press the ? beside Detection or Visibility for help with that score.',
-            'Ways: how many of the attack’s methods it catches.',
-            'Change what you disagree with, then save.',
+            'The score: how good the rule is. Another number changes it. The “?” explains the scale.',
+            'The ways a rule covers.',
+            'One button saves all scores together.',
         ),
     },
 }
@@ -70,34 +70,34 @@ GUIDES = {
 # scores - by aspects": coverage, timing, bypass, false negatives, false positives); `scale` adds plain words to its official score names.
 SCORES = {
     'detection': {
-        'title': 'How good is your detection of this attack?',
-        'why': 'One score for five questions, from DeTT&CT’s scoring table:',
+        'title': 'Detection score',
+        'why': 'One score for five questions, from the scoring table of DeTT&CT:',
         'asks': (
-            ('Coverage', 'how much of the attack does it catch?'),
-            ('Speed', 'does it alert right away, or later?'),
+            ('Coverage', 'how much of the technique does it catch?'),
+            ('Speed', 'does it report right away, or later?'),
             ('Bypass', 'how easily can an attacker avoid it?'),
             ('Misses', 'how many real attacks would go unnoticed?'),
-            ('False alarms', 'how many alerts are wrong?'),
+            ('False positives', 'how often is it wrong?'),
         ),
-        'scale': {0: 'logged only, no alert'},
+        'scale': {0: 'records only'},
         'examples': {
             -1: 'No rule, and the logs are not used for this technique.',
-            0: 'The logs are kept and you can search them during an investigation, but nothing alerts.',
+            0: 'The logs are kept and can be searched during an investigation, but no rule reports it.',
             1: 'A simple signature: one known file name, process name, hash, domain or IP. Easy to get around.',
             2: 'A correlation rule, for example an Office program starting a command shell, or an email link followed by a click.',
-            3: 'Behaviour analytics that catch many known ways of doing the technique, alerting in real time.',
+            3: 'Behaviour analytics that catch many known ways of doing the technique, in real time.',
             4: 'Real-time analytics that catch almost all known ways of doing the technique; hard to get around.',
             5: 'Like 4, and every known way of doing the technique is covered.',
         },
-        'end': 'The ways help you with the first question. The other four only you know. Choose the score that fits best.',
+        'end': 'The ways help with the first question. A score is what a person enters: Kashif tests no rule.',
     },
     'visibility': {
-        'title': 'How much of this attack can your logs show?',
+        'title': 'Visibility',
         'why': '',
         'asks': (),
         'scale': {0: 'nothing', 1: 'one part', 2: 'more parts', 3: 'almost all', 4: 'all known parts'},
-        'end': 'Auto means DeTT&CT counted how many of the log sources this attack needs you have. It does not look at their quality. '
-        'If your logs are weak, choose a lower score by hand.',
+        'end': 'Auto: DeTT&CT counts how many of the logs that the technique needs are collected. Their quality is not part of it. '
+        'With weak logs, a lower score can be set by hand.',
     },
 }
 

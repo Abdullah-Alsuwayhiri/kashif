@@ -11,7 +11,7 @@ from ..config import Settings
 from ..engine.attack import Attack, attack
 from . import hints, machines, myrules, rulesets
 from . import ways as wy
-from .asked import open_rules
+from .asked import WAITS, open_rules
 
 QUICK = 8  # yes-or-no questions on one screen
 # words in the name of a way that say where it happens, and the ATT&CK platforms of those places
@@ -44,12 +44,13 @@ def queue(
 ) -> dict:
     """What the user still has to answer, for the techniques the rules are tagged with (only = of these techniques):
     {'quick' (one known way), 'choice' (several), 'answered', 'open': {technique: {rule without an answer: why it is asked about}},
-    'no_ways' (MITRE lists none)}."""
+    'no_ways' (MITRE lists none), 'owner' (nothing is open but a rule waits for its owner: neither open nor answered)}."""
     tagged = {
         t for r in rules for t in r.get('techniques') or [] if t in att.techniques and (only is None or t in only)
     }
-    waiting = open_rules(core, rules, ways, asked)
-    out: dict = {'quick': [], 'choice': [], 'answered': [], 'open': {}, 'no_ways': []}
+    found = open_rules(core, rules, ways, asked)
+    waiting = {t: mine for t, rs in found.items() if (mine := {r: why for r, why in rs.items() if why != WAITS})}
+    out: dict = {'quick': [], 'choice': [], 'answered': [], 'open': {}, 'no_ways': [], 'owner': []}
     for tid in in_order(att, tagged):
         rows = wy.rows(core, ways, tid)
         if not rows:
@@ -57,6 +58,8 @@ def queue(
         elif tid in waiting:
             out['quick' if len(rows) == 1 else 'choice'].append(tid)
             out['open'][tid] = waiting[tid]
+        elif tid in found:
+            out['owner'].append(tid)
         else:
             out['answered'].append(tid)
     return out
@@ -102,6 +105,12 @@ def questions(
         if labels:
             out.append({'id': rule_id(labels[0]), 'rules': labels, 'n': n, 'of': len(groups)})
     return out
+
+
+def first(q: Mapping, ids: Collection[str]) -> dict:
+    """A queue() with the techniques of these ids in front (those of the threat that was assessed last); nothing else changes."""
+    front = lambda tids: [t for t in tids if t in ids] + [t for t in tids if t not in ids]
+    return {**q, 'quick': front(q['quick']), 'choice': front(q['choice'])}
 
 
 def screens(q: Mapping, rules: list[dict], ways: dict) -> list[tuple[str, str]]:

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_parts.html" as p %}
 {% block title %}{{ meta.title }}{% endblock %}
 {% block body %}
-<p class="crumbs"><a href="/">Home</a> / <a href="/runs">runs</a> / {{ run.id }}</p>
+<p class="crumbs"><a href="/runs">Runs</a> / {{ run.id }}</p>
 <h1>{{ meta.title }}</h1>
-{% if meta.status == 'failed' %}<div class="box error"><strong>The run failed.</strong><pre class="out">{{ meta.error }}</pre></div>{% endif %}
-{% if meta.status == 'interrupted' %}<div class="box warn" id="interrupted"><strong>This run was interrupted.</strong> <p>{{ meta.error }}</p>{% with rid = meta.id %}{% include "_again.html" %}{% endwith %}</div>{% endif %}
-{% if meta.status == 'done' %}<div class="box ok">✓ Done.
-{% if meta.summary.technique_file %} Technique file <a href="/techniques/{{ meta.summary.technique_file }}">{{ meta.summary.technique_file }}</a> created ({{ meta.summary.techniques }} techniques). Next: score detection, then <a href="/assess">run the assessment</a>.{% endif %}</div>{% endif %}
+{% if meta.status == 'failed' %}<div class="box error"><strong>Run failed</strong><pre class="out">{{ meta.error }}</pre></div>{% endif %}
+{% if meta.status == 'interrupted' %}<div class="box warn" id="interrupted"><strong>Run interrupted</strong> <p>{{ meta.error }}</p>{% with rid = meta.id %}{% include "_again.html" %}{% endwith %}</div>{% endif %}
+{% if meta.status == 'done' %}<p>{{ p.tag('Done', 'fine') }}
+{% if meta.summary.technique_file %} Score file: <a href="/techniques/{{ meta.summary.technique_file }}">{{ meta.summary.technique_file }}</a> ({{ meta.summary.techniques|many('technique') }}) <a class="ghost" href="/assess">New assessment</a>{% endif %}</p>{% endif %}
 {% include "_run_audit.html" %}
 {% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "_parts.html" as p with context %}
+{% block title %}{{ m.name }}{% endblock %}
+{% block body %}
+{% if working %}<meta http-equiv="refresh" content="2">{% endif %}
+<p class="crumbs"><a href="/reports">Reports</a> / {{ m.name }}</p>
+{% if working %}<h1>{{ m.name }}</h1>
+{% include "_progress.html" %}
+{% elif run.status == 'done' %}<h1>{{ m.name }}</h1>
+<form method="post" action="/other-reports/{{ m.id }}" id="make-now">{% for k, v in said.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button class="go" type="submit">Create report</button></form>
+<script>document.getElementById('make-now').submit()</script>
+{% else %}<h1>{{ m.name }}</h1>
+{% call p.note(True) %}<p role="alert"><b>Calculation failed.</b> {{ run.error|truncate(400) }}</p><p><a href="/runs/{{ run.id }}">Show output</a></p>{% endcall %}
+<form method="post" action="/other-reports/{{ m.id }}/renew">{% for k, v in said.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button class="go" type="submit">Try again</button></form>{% endif %}
+{% endblock %}

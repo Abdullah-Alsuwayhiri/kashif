@@ -4,6 +4,75 @@ All notable changes to Kashif are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] – 2026-12-30
+
+The short version is in the [release notes](release-notes-1.2.0.md).
+
+A new design and a new language. The data, the files of DeTT&CT and every score stay as they were, and every address of 1.1.0 still opens its page.
+
+### Where things are now
+
+| In 1.1.0 | Now |
+|---|---|
+| Home with cards | **Map**: every technique as one square, with the next steps under it |
+| My environment → Log sources | **Log sources** |
+| My environment → Detection rules | **Rules** |
+| Detection rules → Continue | **Rules** → *Review*, or the tab *Not reviewed* |
+| Analyze → Threat assessment | **Assessments** → *New assessment* |
+| Analyze → Coverage | **Map** → *Show as table* |
+| Results & tools → My assessments | **Assessments** |
+| Results & tools → Reports | **Reports** |
+| Results & tools → Sigma suggestions | **Rules** → *Published rules* |
+| Expert tools → Threat scenarios | **Threats** |
+| Expert tools → Detection scores | **More** → *Score files* |
+| Expert tools → Runs, Export layer, Navigator, Editor | **More** |
+| Settings, Trash | **More** → *Settings*, *Deleted items* |
+| The three matrices of a result | In the report, and on the page of the run |
+| The guide that opened by itself | **? Explain this page**, on every page |
+| The **U** key in the questions (take back) | The button *Undo*. **U** now means *Not my rule* |
+
+### New
+
+- **Map** for all machine groups. It has a search, works with the keyboard, and has a table with the same numbers.
+- **One set of words** on every page and in every report: *Visible, Weak visibility, Not visible, Some machines only, With a rule, Rule on some machines, Visible, no rule, Records only,
+  Rule without score, Rule without logs*. The same label has the same number on the Map, in a result and in the reports.
+- **Outdated**: when logs, rules, ways or scores changed after a calculation, the page says so. Opening a page never starts a calculation.
+- **New log sources** starts with the machines and the products. The page of a set is one table; the fields of a log open in its row.
+- **Log sources by Excel or CSV.** The template has short steps, an example and the usual source of each log, for example "Windows 4688, Sysmon 1". The sources are from ATT&CK, the CTID sensor mappings and the documentation of Microsoft. New, changed and wrong rows are shown
+  before anything is saved. A log that nobody reviewed stays *Not reviewed* until all five scores of its row are filled in.
+- **Not my rule** puts a question aside for the owner of the rule. These questions go out as Excel and come back with the answers.
+- **Every way needs an answer** before a question is saved; *No to the rest* fills in the others.
+- **Undo** after a change, instead of a question before it.
+- **The step Rules** of an assessment shows one technique at a time, with keys for the scores. *Hide* takes out what is complete.
+- **Result**: all machine groups, one, or a comparison, and at most three next steps.
+- **Two reports without a threat**, under **Reports → New report**:
+  - **Environment**: up to ten priorities with the visibility of each machine group, logs to add, and lists that together have every technique. All techniques as CSV.
+  - **Data check**: rules, scores and logs that do not fit together, each with a link to its page.
+- **Plugins that write a report**, as programs of their own, with limits. *Settings* decides which ones run and what each may read. Plugins from somebody else are off at first, and a change of their files ends the
+  approval. Kashif writes every score in a report, never the plugin. This protects against mistakes, not against a plugin that was written to do harm ([what was tried](SECURITY.md)). The interface is
+  **experimental** and may change in any release: [PLUGIN_INTERFACE.md](PLUGIN_INTERFACE.md), [PLUGIN_DATA.md](PLUGIN_DATA.md). `python -m kashif.plugin_check <folder>` tries a plugin without Kashif running.
+  Rule sources (`KASHIF_PLUGINS`) work as before.
+- **Published rules** in the table of the map, for *Visible, no rule*. They are ideas: no number counts them.
+- **Every page fits a phone.**
+
+### Changed
+
+- **All texts are short**: names, numbers and buttons. Explanations are behind **? Explain this page** and the small **?**.
+- **The report of an assessment shows the visibility of the best machine group**, as the map and the result do. The number of DeTT&CT for all machine groups together is a column of the appendix, *All machines together*. The
+  averages still use it, so they are the same as in 1.1.0. *-1* is printed as "None".
+- **Page 1 of that report** has the figures, the decision and the next steps, with the names of the techniques and their published rules. The three matrices stand at its end.
+- **With a rule** counts a technique when a rule with a score of 1 or more runs on at least one machine group that has a log for it. 1.1.0 needed a score for all machine groups together.
+- **Rule without logs** has one meaning everywhere: on at least one machine group where the rule runs, no log shows the technique.
+- When a machine group has no log for a technique, the map shows no number for all groups together, but each group.
+- **100% means all, and 0% means none.** 471 of 472 is 99.8%; 1.1.0 rounded it to 100%. The calculation is the same.
+- **Logs to add** counts the techniques that are not visible, as the map does. With several machine groups a number can be smaller than in 1.1.0.
+- *Mark all as reviewed* asks first.
+- **New colours**, light and dark. The first visit follows the setting of the system. Print is always on white.
+- A product has one name on every page, for example *Windows Security log*, with the name in the file beside it. The files did not change.
+- The head of a long table stays in sight.
+- The first page after a start waits for the work that is already running, and does not do it a second time.
+- The font of the pages is Schibsted Grotesk. It replaces IBM Plex Sans. Nothing is loaded from the internet.
+
 ## [1.1.0] – 2026-12-29
 
 The short version is in the [release notes](release-notes-1.1.0.md).

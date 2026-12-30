@@ -116,7 +116,7 @@ def compare(core: str, a: Mapping, b: Mapping) -> dict:
     only_a = [x for x, y in rows if y is None]
     n = len(at)
     if not left or not right:
-        reason = 'One of them is your own way. It has no steps to compare.'
+        reason = 'One of them is an own way, without steps to compare.'
     elif not only_a and not only_b:
         reason = 'Every step of one has a similar step in the other.'
     else:

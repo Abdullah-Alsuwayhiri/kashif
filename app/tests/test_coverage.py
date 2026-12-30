@@ -84,7 +84,7 @@ def test_run_folder_page_and_navigator(client, data_dir, sync_runs, monkeypatch)
     assert 'export PYTHONHASHSEED=0' in sh and dettect_cmds[2] in sh
     # result page
     t = client.get(f'/runs/{rid}').text
-    assert 'What you can see, per attack technique' in t and 'Commands executed' in t
+    assert '<h2>Matrix</h2>' in t and 'Commands (' in t
     for c in dettect_cmds:
         assert c in t.replace('&amp;', '&')
     nav = re.search(r'id="open-nav-vis"', t) and re.search(r'href="([^"]+)"[^>]*id="open-nav-vis"', t).group(1)
@@ -134,7 +134,7 @@ def test_coverage_page_lists_runs_and_validates(client, data_dir, sync_runs):
     assert client.post('/coverage', data={'file': 'missing'}).status_code == 404
     rid, _ = run_cov(client)
     t = client.get('/coverage').text
-    assert f'/coverage/result/{rid}' in t and 'techniques visible' in t
+    assert f'/coverage/result/{rid}' in t and 'Visible, parent techniques' in t
     assert f'/runs/{rid}' in client.get('/runs').text
 
 
@@ -144,7 +144,7 @@ def test_failed_run_is_shown(client, data_dir, sync_runs, monkeypatch):
     rid, run = run_cov(client)
     assert run.meta()['status'] == 'failed'
     t = client.get(f'/runs/{rid}').text
-    assert 'The run failed' in t and 'simulated failure' in t
+    assert 'Run failed' in t and 'simulated failure' in t
 
 
 def test_file_viewer_highlights_read_only(client, data_dir, sync_runs):

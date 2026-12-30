@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% import "_parts.html" as p %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/reports">Reports</a> / {{ doc.title }}</p>
+{% if newer %}{% call p.band(True, id='newer-results') %}<span><b>{{ words.OLD_NUMBERS.label }}:</b> newer result</span><a class="ghost" href="/assess/{{ newer.id }}/results">Open result</a>{% endcall %}{% endif %}
+<div class="tools"><a class="go" href="/reports/{{ name }}">Edit</a> <a class="ghost" href="/reports/{{ name }}/print" target="_blank">Print</a> <a class="ghost" href="/reports/{{ name }}/export.html">Download</a></div>
+<iframe class="read-sheet" src="/reports/{{ name }}/preview" title="{{ doc.title }}"></iframe>
+{% endblock %}

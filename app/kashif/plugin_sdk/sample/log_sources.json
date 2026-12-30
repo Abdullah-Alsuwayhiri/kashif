@@ -1,0 +1,289 @@
+{
+ "data": "1.0",
+ "sets": [
+  {
+   "name": "sample-logs",
+   "version": "0000001",
+   "machine_groups": [
+    {
+     "name": "workstations",
+     "platforms": [
+      "Windows"
+     ]
+    },
+    {
+     "name": "servers",
+     "platforms": [
+      "Windows"
+     ]
+    }
+   ],
+   "logs": [
+    {
+     "log": "Process Creation",
+     "group": "workstations",
+     "products": [
+      "WinEventLog:Sysmon"
+     ],
+     "comment": "",
+     "registered": "2026-01-01",
+     "connected": "2026-01-01",
+     "collected": true,
+     "quality": {
+      "device_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "data_field_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "timeliness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "consistency": {
+       "score": 4,
+       "reviewed": true
+      },
+      "retention": {
+       "score": 4,
+       "reviewed": true
+      }
+     }
+    },
+    {
+     "log": "Process Creation",
+     "group": "servers",
+     "products": [
+      "WinEventLog:Sysmon"
+     ],
+     "comment": "",
+     "registered": "2026-01-01",
+     "connected": "2026-01-01",
+     "collected": true,
+     "quality": {
+      "device_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "data_field_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "timeliness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "consistency": {
+       "score": 4,
+       "reviewed": true
+      },
+      "retention": {
+       "score": 4,
+       "reviewed": true
+      }
+     }
+    },
+    {
+     "log": "Command Execution",
+     "group": "workstations",
+     "products": [
+      "WinEventLog:Sysmon"
+     ],
+     "comment": "",
+     "registered": "2026-01-01",
+     "connected": "2026-01-01",
+     "collected": true,
+     "quality": {
+      "device_completeness": {
+       "score": 1,
+       "reviewed": true
+      },
+      "data_field_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "timeliness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "consistency": {
+       "score": 4,
+       "reviewed": true
+      },
+      "retention": {
+       "score": 4,
+       "reviewed": true
+      }
+     }
+    },
+    {
+     "log": "Command Execution",
+     "group": "servers",
+     "products": [
+      "WinEventLog:Sysmon"
+     ],
+     "comment": "",
+     "registered": "2026-01-01",
+     "connected": "2026-01-01",
+     "collected": true,
+     "quality": {
+      "device_completeness": {
+       "score": 3,
+       "reviewed": true
+      },
+      "data_field_completeness": {
+       "score": 3,
+       "reviewed": true
+      },
+      "timeliness": {
+       "score": 3,
+       "reviewed": true
+      },
+      "consistency": {
+       "score": 3,
+       "reviewed": true
+      },
+      "retention": {
+       "score": 3,
+       "reviewed": true
+      }
+     }
+    },
+    {
+     "log": "File Creation",
+     "group": "workstations",
+     "products": [
+      "WinEventLog:Sysmon"
+     ],
+     "comment": "",
+     "registered": "2026-01-01",
+     "connected": "2026-01-01",
+     "collected": true,
+     "quality": {
+      "device_completeness": {
+       "score": 1,
+       "reviewed": false
+      },
+      "data_field_completeness": {
+       "score": 1,
+       "reviewed": false
+      },
+      "timeliness": {
+       "score": 1,
+       "reviewed": false
+      },
+      "consistency": {
+       "score": 1,
+       "reviewed": false
+      },
+      "retention": {
+       "score": 1,
+       "reviewed": false
+      }
+     }
+    },
+    {
+     "log": "Module Load",
+     "group": "workstations",
+     "products": [
+      "WinEventLog:Sysmon"
+     ],
+     "comment": "",
+     "registered": "2026-01-01",
+     "connected": "2026-01-01",
+     "collected": true,
+     "quality": {
+      "device_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "data_field_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "timeliness": {
+       "score": 1,
+       "reviewed": true
+      },
+      "consistency": {
+       "score": 4,
+       "reviewed": true
+      },
+      "retention": {
+       "score": 2,
+       "reviewed": true
+      }
+     }
+    },
+    {
+     "log": "Network Traffic Flow",
+     "group": "servers",
+     "products": [
+      "WinEventLog:Sysmon"
+     ],
+     "comment": "",
+     "registered": "2026-01-01",
+     "connected": "2026-01-01",
+     "collected": true,
+     "quality": {
+      "device_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "data_field_completeness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "timeliness": {
+       "score": 4,
+       "reviewed": true
+      },
+      "consistency": {
+       "score": 4,
+       "reviewed": true
+      },
+      "retention": {
+       "score": 4,
+       "reviewed": true
+      }
+     }
+    },
+    {
+     "log": "Logon Session Creation",
+     "group": "workstations",
+     "products": [
+      "WinEventLog:Sysmon"
+     ],
+     "comment": "",
+     "registered": "2026-01-01",
+     "connected": "2026-01-01",
+     "collected": false,
+     "quality": {
+      "device_completeness": {
+       "score": 0,
+       "reviewed": true
+      },
+      "data_field_completeness": {
+       "score": 0,
+       "reviewed": true
+      },
+      "timeliness": {
+       "score": 0,
+       "reviewed": true
+      },
+      "consistency": {
+       "score": 0,
+       "reviewed": true
+      },
+      "retention": {
+       "score": 0,
+       "reviewed": true
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

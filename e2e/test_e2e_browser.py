@@ -62,8 +62,10 @@ def test_create_log_sources_in_browser(page):
     page.goto(KASHIF + '/datasources/new')
     page.fill('input[name=name]', NAME)
     # system 1: workstations on Windows; system 2 added with the button: mail servers on Linux
+    page.click('#add-system')
     page.fill('input[name="sys-0-name"]', 'workstations')
     page.check('input[name="sys-0-platform"][value=Windows]')
+    page.click('#long-list > summary')
     # a PRE-only name is hidden while the only system is Windows
     expect(page.locator('input[name=ds][value="Active DNS"]')).to_be_hidden()
     expect(page.locator('input[name=ds][value="Process Creation"]')).to_be_visible()
@@ -72,10 +74,10 @@ def test_create_log_sources_in_browser(page):
     page.check('input[name="sys-1-platform"][value=Linux]')
     for n in PICK + ['Active Directory Credential Request']:
         page.check(f'input[name=ds][value="{n}"]')
-    expect(page.locator('#count')).to_contain_text('4 switched on')
+    expect(page.locator('#count')).to_contain_text('ticked 4')
     shot(page, 'm1-form')
-    page.click('button[type=submit]')
-    expect(page.locator('.box.ok')).to_contain_text('Created and checked')
+    page.get_by_role('button', name='Save', exact=True).click()
+    expect(page.locator('.box.ok')).to_contain_text('✓ Saved')
     shot(page, 'm1-created')
     doc = YAML(typ='safe').load(httpx.get(f'{KASHIF}/datasources/{NAME}/download').text)
     assert doc['systems'] == [
@@ -113,11 +115,10 @@ def test_editor_round_trip_unchanged(page):
     open(src, 'wb').write(httpx.get(f'{KASHIF}/datasources/{NAME}/download').content)
     saved = _editor_round_trip(page, src)
     _import(page, saved)
-    expect(page.locator('body')).to_contain_text('checks passed')
-    expect(page.locator('body')).to_contain_text('No change in content')
+    expect(page.locator('body')).to_contain_text('No changes')
     shot(page, 'm2-import-unchanged')
-    page.click('button:has-text("Save as new version")')
-    expect(page.locator('.box.ok')).to_contain_text('Imported and saved as version')
+    page.get_by_role('button', name='Save', exact=True).click()
+    expect(page.locator('.box.ok')).to_contain_text('✓ Imported')
     if FIXTURES:
         shutil.copy(src, os.path.join(FIXTURES, 'ds_created.yaml'))
         shutil.copy(saved, os.path.join(FIXTURES, 'editor_saved.yaml'))
@@ -156,7 +157,7 @@ def test_editor_round_trip_filled(page):
     saved = _editor_round_trip(page, src, fill=_fill_first_data_source)
     _import(page, saved)
     body = page.locator('body')
-    expect(body).to_contain_text('checks passed')
+    expect(body).to_contain_text('Not saved yet')
     for txt in [
         'Email [DeTT&CT data source]: products',
         'E2E Mail Gateway',
@@ -165,8 +166,8 @@ def test_editor_round_trip_filled(page):
     ]:
         expect(body).to_contain_text(txt)
     shot(page, 'm2-import-filled')
-    page.click('button:has-text("Save as new version")')
-    expect(page.locator('.box.ok')).to_contain_text('Imported and saved as version')
+    page.get_by_role('button', name='Save', exact=True).click()
+    expect(page.locator('.box.ok')).to_contain_text('✓ Imported')
     shot(page, 'm2-saved-detail')
     # what Kashif stored is exactly the Editor's file, and holds the values typed in the Editor
     stored = httpx.get(f'{KASHIF}/datasources/{NAME}/download').text
@@ -196,7 +197,9 @@ def test_editor_round_trip_filled(page):
 def _row(page, ds, n=0):
     """The entry row, opened (quality, dates, analytics and comment are inside the row's panel)."""
     r = page.locator(f'#entries-form tr[data-entry][data-ds="{ds}"]').nth(n)
-    if r.count() and 'open' not in (r.get_attribute('class') or ''):
+    if (
+        r.count() and not r.locator('.more-toggle').is_checked()
+    ):  # not the class: the script of the page sets it a moment later
         r.locator('[data-more]').click()
     return r
 
@@ -205,7 +208,7 @@ def test_inapp_edit_entries_scores_and_platform_warning(page):
     page.goto(f'{KASHIF}/datasources/{NAME}')
     # platform warning: AD Credential Request is not a Linux data source
     expect(page.locator('#warnings')).to_contain_text(
-        "'Active Directory Credential Request' is not a data source of the platform(s) of machine group 'mail-servers'"
+        "'Active Directory Credential Request' is not a data source of the platforms of machine group 'mail-servers'"
     )
     # Process Creation: entry 1 -> workstations, scores via 'enabled' + typing; add entry 2 -> mail-servers
     r = _row(page, 'Process Creation')
@@ -232,9 +235,8 @@ def test_inapp_edit_entries_scores_and_platform_warning(page):
     r2.locator('select[name$="-dq_retention"]').select_option('3')
     r2.locator('label.switch:has(input[name$="-analytics"])').click()
     shot(page, 'edit-before-save')
-    page.click('#entries-form button[type=submit]')
-    expect(page.locator('#saved-box')).to_contain_text('Saved as new version')
-    expect(page.locator('#saved-box')).to_contain_text('Checks passed')
+    page.click('#entries-form .sticky-save button')
+    expect(page.locator('#saved-box')).to_contain_text('✓ Saved')
     shot(page, 'edit-saved')
     doc = YAML(typ='safe').load(httpx.get(f'{KASHIF}/datasources/{NAME}/download').text)
     pc = next(d for d in doc['data_sources'] if d['data_source_name'] == 'Process Creation')['data_source']
@@ -257,6 +259,7 @@ def test_inapp_systems_and_restore(page):
     page.goto(f'{KASHIF}/datasources/{NAME}')
     n_before = page.locator('#versions tbody tr').count()
     # removing a system still in use is blocked
+    page.click('#groups-fold > summary')
     page.locator('#systems-form [data-sys]').nth(1).locator('input[name$="-remove"]').check()
     page.click('#systems-form button[type=submit]')
     expect(page.locator('#systems-form .box.error')).to_contain_text(
@@ -264,9 +267,10 @@ def test_inapp_systems_and_restore(page):
     )
     # restore the version made by the create form (last row)
     page.goto(f'{KASHIF}/datasources/{NAME}')
+    page.click('#versions-fold > summary')
     page.once('dialog', lambda d: d.accept())
     page.locator('#versions tbody tr').last.locator('button:has-text("Restore")').click()
-    expect(page.locator('#saved-box')).to_contain_text('restored as a new version')
+    expect(page.locator('#saved-box')).to_contain_text('✓ Restored')
     assert page.locator('#versions tbody tr').count() == n_before + 1
     first = httpx.get(
         f'{KASHIF}/datasources/{NAME}/download?rev='
@@ -282,12 +286,12 @@ def test_inapp_systems_and_restore(page):
 def test_theme_toggle_persists_after_reload(browser):
     ctx = browser.new_context(viewport={'width': 1400, 'height': 1000})
     page = ctx.new_page()
-    page.goto(KASHIF + '/')
+    page.goto(KASHIF + '/datasources')
     assert page.evaluate('document.documentElement.dataset.theme') == 'light'  # default
     page.click('#theme-toggle')
     assert page.evaluate('document.documentElement.dataset.theme') == 'dark'
     bg = page.evaluate('getComputedStyle(document.body).backgroundColor')
-    assert bg == 'rgb(13, 18, 22)'
+    assert sum(int(x) for x in re.findall(r'\d+', bg)[:3]) < 3 * 60, bg  # a dark ground
     page.reload()
     assert page.evaluate('document.documentElement.dataset.theme') == 'dark'  # remembered
     for url, name in [
@@ -365,24 +369,20 @@ def test_score_dropdowns_readable_in_both_themes(browser, theme):
 # ---------------------------------------------------------------- home
 @pytest.mark.parametrize('theme', ['light', 'dark'])
 def test_home_pipeline(browser, theme):
-    """Home: goal cards with when / you need / you get; a card opens its guided screen."""
+    """Home: the map or, before the first logs, every square in the dark; at most three things to do, and each leads to its page."""
     ctx = browser.new_context(viewport={'width': 1500, 'height': 1000})
     page = ctx.new_page()
     page.goto(KASHIF + '/')
     page.evaluate(f"localStorage.setItem('kashif-theme', '{theme}')")
     page.reload()
-    cards = page.locator('#goals a.choice')
-    expect(cards).to_have_count(2)
-    assert cards.locator('.c-title').all_inner_texts() == ['Am I ready for a specific threat?', 'What can my logs see?']
-    for i in range(2):
-        expect(cards.nth(i).locator('dt').first).to_have_text('When')
-    expect(page.locator('#goal-reports')).to_be_visible()
+    assert page.locator('#map .sq > *').count() > 400
+    expect(page.locator('#assess-threat, #assessments')).to_have_count(0)  # an assessment starts on its own page only
     page.screenshot(path=os.path.join(OUT, f'home-{theme}.png'), full_page=True)
-    # no scored log sources yet: the setup cards; otherwise the environment bar. Never both.
-    expect(page.locator('#setup, #env-bar')).to_have_count(1)
-    page.locator('#setup a[href^="/datasources"], #env-bar a[href="/datasources"]').first.click()
-    expect(page).to_have_url(re.compile(r'/datasources(/[^/?]+\?then=/)?$'))
-    expect(page.locator('h1')).to_be_visible()
+    steps = page.locator('#do-next a.do')
+    assert steps.count() <= 3
+    for url in steps.evaluate_all('x => x.map(a => a.getAttribute("href"))'):
+        page.goto(KASHIF + url)
+        expect(page.locator('h1').first).to_be_visible()
     ctx.close()
 
 
@@ -406,18 +406,19 @@ def test_b_products_toggles_all_rule_and_search(page):
     expect(r.locator('ul.pchips li span')).to_have_text(['Trellix EDR'])
     # 'all' + another entry -> message at once, server refuses
     page.click('button[data-add-entry="File Creation"]')
-    expect(page.locator('tr[data-group="File Creation"] [data-group-msg]')).to_contain_text("One entry is 'all'")
-    page.click('#entries-form button[type=submit]')
+    expect(page.locator('tr[data-ds="File Creation"] [data-group-msg]').first).to_contain_text('One row is “all”')
+    page.click('#entries-form .sticky-save button')
     expect(page.locator('#entries-form .box.error')).to_contain_text("'File Creation': one entry is for 'all'")
     # remove the extra entry again and save
     _row(page, 'File Creation', 1).locator('[data-remove]').check()
-    expect(page.locator('tr[data-group="File Creation"] [data-group-msg]')).to_have_text('')
-    page.click('#entries-form button[type=submit]')
-    expect(page.locator('#saved-box')).to_contain_text('Saved as new version')
+    expect(page.locator('tr[data-ds="File Creation"] [data-group-msg]').first).to_have_text('')
+    page.click('#entries-form .sticky-save button')
+    expect(page.locator('#saved-box')).to_contain_text('✓ Saved')
     doc = YAML(typ='safe').load(httpx.get(f'{KASHIF}/datasources/{NAME}/download').text)
     fc = next(d for d in doc['data_sources'] if d['data_source_name'] == 'File Creation')['data_source']
     assert len(fc) == 1 and fc[0]['products'] == ['Trellix EDR'] and fc[0]['available_for_data_analytics'] is True
     # search in the grouped "Add data source" list
+    page.click('#add-log > summary')
     page.fill('#add-ds-q', 'registry key cre')
     assert page.locator('#add-ds').input_value() == 'Windows Registry Key Creation'
     shot(page, 'b-datasource-page')
@@ -441,24 +442,25 @@ def test_coverage_run_and_open_in_navigator(browser):
     # change a score first (the restore test put the starting quality back)
     page.goto(f'{KASHIF}/datasources/{NAME}')
     _row(page, 'Process Creation').locator('select[name$="-dq_retention"]').select_option('3')
-    page.click('#entries-form button[type=submit]')
-    expect(page.locator('#saved-box')).to_contain_text('Saved as new version')
+    page.click('#entries-form .sticky-save button')
+    expect(page.locator('#saved-box')).to_contain_text('✓ Saved')
     page.goto(KASHIF + '/coverage')
     page.check(f'input[name=file][value="{NAME}"]')
-    page.click('#cov-options summary')
     page.select_option('#cov-system', 'workstations')
     page.click('#coverage-form button[type=submit]')
-    expect(page.locator('.summary-line')).to_contain_text('Your logs let you see', timeout=240000)  # background run
-    page.click('details.tech:has(#commands) > summary')
-    expect(page.locator('.kpi').first).to_contain_text('of techniques have some visibility')
-    expect(page.locator('.mx-col')).to_have_count(12)  # PRE tactics hidden
+    expect(page.locator('#techniques')).to_be_visible(timeout=120000)  # background run
+    expect(page.locator('.formula')).to_contain_text('Machine group: workstations')
+    href = page.get_attribute('#open-nav-vis', 'href')
+    page.click('#cov-files > summary')
+    page.click('a:has-text("Matrix and commands")')
+    expect(page.locator('main')).to_contain_text('Techniques visible')
+    expect(page.locator('#cov-matrix section')).to_have_count(12)  # PRE tactics hidden
     expect(page.locator('#hidden-tactics')).to_contain_text('Reconnaissance')
-    expect(page.locator('.mx-legend .lg-row')).to_have_count(6)
-    assert page.locator('.mx-cell.v1, .mx-cell.v2, .mx-cell.v3, .mx-cell.v4').count() > 0
+    expect(page.locator('.legend > span')).to_have_count(6)
+    assert page.locator('#cov-matrix .v1, #cov-matrix .v2, #cov-matrix .v3, #cov-matrix .v4').count() > 0
     page.locator('#commands').click()
     expect(page.locator('#commands pre.cmd').nth(2)).to_contain_text('-a workstations -y -ya --local-stix-path')
     page.screenshot(path=os.path.join(OUT, 'c-coverage.png'), full_page=True)
-    href = page.get_attribute('#open-nav-vis', 'href')
     assert '#layerURL=' in href
     nav = ctx.new_page()
     nav.goto(href)
@@ -467,7 +469,6 @@ def test_coverage_run_and_open_in_navigator(browser):
     nav.screenshot(path=os.path.join(OUT, 'c-navigator-layer.png'))
     # file viewer
     page.goto(page.url.split('#')[0])
-    page.click('details.tech:has(#files) > summary')
     page.locator('#files').click()
     page.locator('#files a', has_text='view').first.click()
     expect(page.locator('#file-code')).to_be_visible()
@@ -483,24 +484,25 @@ def test_d_full_flow(browser):
     T = NAME + '-threat'
     # ATT&CK search, then the builder
     page.goto(KASHIF + '/threats')
+    page.click('text=New threat')
+    page.click('a[href="/threats/new?from=attack"]')
     page.fill('#actor-q', 'apt34')
     expect(page.locator('#actors tbody tr:not([hidden])')).to_have_count(1)
     expect(page.locator('#actors tbody tr:not([hidden])')).to_contain_text('OilRig')
-    page.goto(KASHIF + '/threats/new')
-    page.fill('input[name=name]', T)
-    page.fill('input[name=group_name]', 'E2E phishing scenario')
+    page.goto(KASHIF + '/threats/new?from=techniques')
+    page.fill('input[name=group_name]', T)  # the address of the threat is made from its name
     for tid in ('T1566.001', 'T1204.002', 'T1059.001'):
         page.fill('#tq', tid)
         page.locator(f'#techs input[value="{tid}"]').check()
     expect(page.locator('#sel-chips li')).to_have_count(3)
     page.click('#builder-form button[type=submit]')
-    expect(page.locator('h1')).to_have_text(f'Scenario: {T}')
+    expect(page.locator('#threat-name')).to_have_text(T)
     # Generate a technique file and score it
     page.goto(KASHIF + '/techniques')
     page.select_option('#gen-form select[name=file]', NAME)
     page.fill('#gen-form input[name=name]', NAME + '-tech')
     page.click('#gen-form button[type=submit]')
-    expect(page.locator('.box.ok')).to_contain_text('created', timeout=180000)
+    expect(page.locator(f'main a[href*="/techniques/{NAME}-tech"]').first).to_be_visible(timeout=180000)
     page.goto(f'{KASHIF}/techniques/{NAME}-tech?threat={T}')
     row = page.locator('tr[data-tid="T1059.001"]').first
     row.locator('select[name$="-d-0-score"]').select_option('2')
@@ -512,14 +514,14 @@ def test_d_full_flow(browser):
     row.locator('input[name$="-v-0-reason"]').fill('EDR data only in the console')
     page.screenshot(path=os.path.join(OUT, 'd-tech-editor.png'), full_page=True)
     page.click('#tech-form button[type=submit]')
-    expect(page.locator('#saved-box')).to_contain_text('Saved as new version')
+    expect(page.locator('#saved-box')).to_contain_text('Saved, version')
     expect(page.locator('tr[data-tid="T1059.001"] .reason-now').first).to_contain_text('EDR data only in the console')
     # Assessment
     page.goto(f'{KASHIF}/assess/manual?threat={T}')  # Advanced path (the guided wizard is in test_usability_walk.py)
     page.select_option('#assess-form select[name=ds]', NAME)
     page.select_option('#assess-form select[name=tech]', NAME + '-tech')
     page.click('#assess-form button[type=submit]')
-    expect(page.locator('h1')).to_contain_text('Assessment:', timeout=300000)
+    expect(page.locator('#make-report')).to_be_visible(timeout=120000)
     expect(page.locator('.paper svg')).to_have_count(3)
     expect(page.locator('#tech-table')).to_contain_text('EDR rule: encoded PowerShell')
     expect(page.locator('#tech-table')).to_contain_text('EDR data only in the console')
@@ -538,7 +540,7 @@ def test_d_full_flow(browser):
     prev = pv.value
     expect(prev.locator('#r-purpose')).to_contain_text('Purpose written in the browser.')
     expect(prev.locator('svg.matrix-svg')).to_have_count(3)
-    expect(prev.locator('#r-visibility')).to_contain_text('set by hand')
+    expect(prev.locator('#r-visibility')).to_contain_text('by hand')
     prev.screenshot(path=os.path.join(OUT, 'd-report-preview.png'), full_page=True)
     r = httpx.get(f'{KASHIF}/reports/{NAME}-report/export.pdf', timeout=120)
     assert r.content[:5] == b'%PDF-'
@@ -557,9 +559,7 @@ def test_runs_compare_and_viewer(browser):
     page.check(f'input[name=file][value="{NAME}"]')
     page.click('#coverage-form button[type=submit]')
     page.wait_for_load_state()
-    if not page.locator('.summary-line').count():
-        page.screenshot(path=os.path.join(OUT, 'e-debug.png'), full_page=True)
-    expect(page.locator('.summary-line')).to_contain_text('Your logs let you see', timeout=240000)
+    expect(page.locator('#techniques')).to_be_visible(timeout=120000)
     page.goto(KASHIF + '/runs')
     cov = page.locator('#runs tbody tr:has(input[data-kind="coverage"])', has_text=NAME)
     assert cov.count() >= 2
@@ -572,11 +572,11 @@ def test_runs_compare_and_viewer(browser):
     cov.nth(1).locator('input[type=checkbox]').check()
     expect(page.locator('#compare-btn')).to_be_enabled()
     page.click('#compare-btn')
-    expect(page.locator('h1')).to_have_text('Compare two coverage runs')
+    expect(page.locator('main')).to_contain_text('Kind: coverage')
     expect(page.locator('#cmp-totals')).to_be_visible()
     page.screenshot(path=os.path.join(OUT, 'e-compare-dark.png'), full_page=True)
     page.goto(f'{KASHIF}/datasources/{NAME}')
-    page.click('details.tech summary:has-text("Details for power users")')
+    page.click('details.tech summary:text-is("Files")')
     page.click('text=View the YAML')
     expect(page.locator('#file-code')).to_contain_text('data-source-administration')
     page.screenshot(path=os.path.join(OUT, 'e-viewer-dark.png'), full_page=True)
@@ -588,7 +588,6 @@ def test_sigma_suggestions(page):
     page.goto(KASHIF + '/runs?kind=assessment')
     page.locator('#runs tbody tr', has_text=NAME).first.locator('a').first.click()
     page.click('#sigma-link')
-    expect(page.locator('.box.warn').first).to_contain_text('A Sigma tag is a hint, not the truth')
     sec = page.locator('#sig-T1566\\.001')
     expect(sec).to_be_visible()
     sec.locator('table a').first.click()

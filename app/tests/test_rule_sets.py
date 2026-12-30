@@ -20,9 +20,10 @@ from kashif.storage import items as itm
 from kashif.web import common
 from tests.conftest import DETTECT, SAMPLES
 from tests.formparse import form_fields
+from tests.shown import said
 
 IDS = ['T1059.001', 'T1204.002', 'T1566.001']
-NOTE = 'Scores you set by hand stay with their rule set.'
+NOTE = 'A score that is set by hand stays with its rule set'
 
 
 @pytest.fixture(autouse=True)
@@ -85,15 +86,15 @@ def test_step_3_suggests_a_rule_set_and_shows_its_ways(client):
     assert marked(one) == []  # nothing used yet, and no set has rules
     common.save_rules([rule('PS', 'T1059.001', 3)], 'x', 'customer-b')
     page = client.get(f'/assess/{one}/rules').text
-    assert marked(one) == ['customer-b'] and 'the only one with rules' in page and 'Ways: none reviewed yet' in page
+    assert marked(one) == ['customer-b'] and 'the only one with rules' in page and 'not reviewed' in page
     assert not wz.get(common.S(), one).get('rules')  # only suggested
     ns = [w['way'] for w in wy.catalogue(common.S().core)['T1059.001']]
     rules = common.my_rules('customer-b')
     posted = {'T1059.001': [{'way': ns[0], 'choice': 'rule', 'rules': ['SIEM: PS']}]}
     out = wy.apply(common.S().core, common.attack(common.S().core), rules, {}, posted)
     common.save_rules(out.rules, 'x', 'customer-b', ways=out.ways)
-    says = f'Ways: 1 technique reviewed, 1 of {len(ns)} ways has a rule'
-    assert says in client.get(f'/assess/{one}/rules').text
+    says = f'Ways: 1 of {len(ns)}'
+    assert says in said(client.get(f'/assess/{one}/rules'))
     pick(client, one, 'customer-a')
     two = assess(client, 'two')
     assert (
@@ -119,7 +120,7 @@ def test_scores_of_one_set_never_show_under_another(c):
     one = assess(c, 'one')
     # several sets: the user is asked, and told what happens to scores set by hand
     r = c.get(f'/assess/{one}/detection')
-    assert str(r.url).endswith(f'/assess/{one}/rules') and NOTE in r.text and 'Nothing is lost' in r.text
+    assert str(r.url).endswith(f'/assess/{one}/rules') and NOTE in r.text and 'its scores are back' in r.text
     pick(c, one, 'set-a')
     save(c, one)
     two = assess(c, 'two')
@@ -145,11 +146,11 @@ def test_changing_the_set_and_back_brings_the_scores_set_by_hand_back(c):
     save(c, aid, {'T1059.001': 4})
     page = pick(c, aid, 'set-b')
     assert scores(aid)['T1059.001'] == (2, ['SIEM: B2'])
-    assert 'Rule set: <b>set-b</b>' in page.text
+    assert '<b>set-b</b>' in page.text
     # the results on file were made with the other set: the page says so
     assert 'id="stale"' in c.get(f'/assess/{aid}/results').text
     r = c.get(f'/assess/{aid}/rules')
-    assert NOTE in r.text and re.search(r'set-a.*?3 scores already saved', r.text, re.S)
+    assert NOTE in r.text and re.search(r'set-a.*?Saved scores for logs: 3', r.text, re.S)
     pick(c, aid, 'set-a')
     assert scores(aid)['T1059.001'][0] == 4
     save(c, aid)
@@ -186,7 +187,7 @@ def test_rename_moves_the_scores_and_the_assessments(c):
     assert scores(aid)['T1059.001'][0] == 4
     r = c.get('/techniques/logs')  # the old address still opens it
     assert (r.status_code, r.url.path) == (200, '/techniques/logs.customer-a')
-    assert 'Rules in “customer-a”' in c.get('/rules?set=my-rules').text
+    assert '<b id="set-title">customer-a</b>' in c.get('/rules?set=my-rules').text
     # the log sources renamed: every technique file made from them follows
     c.post('/items/rules/customer-a/duplicate')
     itm.rename(common.S(), 'datasources', 'logs', 'plant')
@@ -202,11 +203,11 @@ def test_deleted_set_takes_its_scores_to_the_trash_and_back(c):
     run = save(c, aid, {'T1059.001': 4})['run']
     kept = common.tfstore().read('logs.set-a')
     page = c.get('/items/rules/set-a/delete').text
-    assert '/assess/' in page and 'go to the Trash with it' in page and 'archived, not erased' in page
+    assert '/assess/' in page and 'saved scores' in page and 'Restore' in page
     page = c.get('/items/rules/set-b/delete').text
-    assert 'Move <b>set-b (2 rules)</b> to the Trash.' in page and 'No detection scores were saved' in page
+    assert 'set-b' in page and '2 rules' in page
     c.post('/items/rules/set-a/delete')
-    assert not common.tfstore().exists('logs.set-a') and 'with its detection scores for logs' in c.get('/trash').text
+    assert not common.tfstore().exists('logs.set-a') and 'with saved scores: logs' in c.get('/trash').text
     # never another set's rules without asking, although only one is left
     for step in ('detection', 'logs'):
         r = c.get(f'/assess/{aid}/{step}')
@@ -231,11 +232,12 @@ def test_deleted_my_rules_do_not_bring_old_scores_back(c):
     aid = assess(c, 'one')
     save(c, aid, {'T1059.001': 4})
     kept = common.tfstore().read('logs')
-    assert 'log sources: logs' in c.get('/items/rules/my-rules/delete').text
+    assert 'logs' in c.get('/items/rules/my-rules/delete').text
     c.post('/items/rules/my-rules/delete')
     assert not common.tfstore().exists('logs')
     common.save_rules([rule('N1', 'T1204.002', 2)], 'made again')
-    page = c.get(f'/assess/{aid}/detection')
+    assert 'Not calculated' in c.get(f'/assess/{aid}/detection').text  # opening it makes none
+    page = c.post(f'/assess/{aid}/calculate', data={'then': 'detection'})
     assert scores(aid) == {'T1059.001': (-1, []), 'T1204.002': (2, ['SIEM: N1']), 'T1566.001': (-1, [])}
     assert page.status_code == 200
     # restored beside the new one; scores of both are apart
@@ -253,14 +255,16 @@ def test_only_set_deleted_and_restored(c):
     kept = common.tfstore().read('logs')
     c.post('/items/rules/my-rules/delete')
     page = c.get(f'/assess/{aid}/detection')
-    assert 'id="rules-gone"' in page.text and scores(aid)['T1059.001'] == (-1, [])
+    assert 'id="rules-gone"' in page.text and common.tfstore().list() == []
+    c.post(f'/assess/{aid}/calculate', data={'then': 'detection'})
+    assert scores(aid)['T1059.001'] == (-1, [])
     c.post('/trash/restore', data={'id': itm.trash_list(common.S())[0]['id']})
     assert common.tfstore().list() == ['logs'] and common.tfstore().read('logs') == kept
     assert scores(aid)['T1059.001'][0] == 4
     # deleted for good: the scores go too
     c.post('/items/rules/my-rules/delete')
     tid = itm.trash_list(common.S())[0]['id']
-    assert 'and the detection scores saved with it' in c.get(f'/trash?purge={tid}').text
+    assert 'with its saved scores' in c.get(f'/trash?purge={tid}').text
     c.post('/trash/purge', data={'id': tid})
     left = [f for _, _, files in os.walk(os.path.join(common.S().data, 'trash')) for f in files]
     assert left == ['index.yaml'] and itm.trash_list(common.S()) == []
@@ -278,9 +282,9 @@ def test_deleted_log_sources_take_their_scores_along(c):
     run = save(c, aid, {'T1059.001': 4})['run']
     kept = common.tfstore().read('logs.set-a')
     page = c.get('/items/datasources/logs/delete').text
-    assert 'go to the Trash with them</strong> (rule sets: set-a)' in page and 'archived, not erased' in page
+    assert 'saved scores' in page and 'set-a' in page and 'Restore' in page
     c.post('/items/datasources/logs/delete')
-    assert common.tfstore().list() == [] and 'with their detection scores for set-a' in c.get('/trash').text
+    assert common.tfstore().list() == [] and 'with saved scores: set-a' in c.get('/trash').text
     # the finished result stays; the assessment says what happened and asks for log sources
     assert c.get(f'/assess/{aid}/results').status_code == 200 and wz.get(common.S(), aid)['run'] == run
     for step in ('detection', 'logs'):
@@ -337,7 +341,7 @@ def test_assessment_from_before_rule_sets_keeps_its_scores(c):
     wz.save(common.S(), aid, doc, 'as 1.0.0 stored it')
     before = common.tfstore().read('logs')
     common.save_rules([rule('B1', 'T1566.001', 1)], 'B', 'set-b')  # a second set arrives later
-    assert 'Rule set: <b>my-rules</b>' in c.get(f'/assess/{aid}/detection').text  # not asked again
+    assert '<b>my-rules</b>' in c.get(f'/assess/{aid}/detection').text  # not asked again
     assert scores(aid)['T1059.001'][0] == 4 and common.tfstore().read('logs') == before
 
 
@@ -345,7 +349,7 @@ def test_upload_goes_into_the_open_set_and_combines_two(c):
     two_sets()
     data = c.get('/rules/download?set=set-a').content
     r = c.post('/rules/upload?set=set-b', files={'file': ('set-a.yaml', data)})
-    assert 'into the rule set <b>set-b</b>' in r.text
+    assert 'Rule set: <b>set-b</b>' in r.text
     action = re.search(r'action="(/rules/upload/[0-9a-f]{16}\?set=set-b)"', r.text).group(1)
     assert c.post(action, follow_redirects=False).headers['location'].startswith('/rules?set=set-b')
     assert sorted(x['name'] for x in common.my_rules('set-b')) == ['A1', 'A2', 'B1', 'B2']

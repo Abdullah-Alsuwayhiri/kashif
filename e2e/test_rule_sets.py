@@ -36,28 +36,29 @@ def add_rule(page, name, technique, score):
     page.click('#rules-add')
     page.fill('input[name=name]', name)
     page.fill('input[name=techniques]', technique)
-    page.select_option('select[name=score]', str(score))
+    page.check(f'#score-field input[value="{score}"]')
     page.click('#rule-form button[type=submit]')
     expect(page.locator('#rules-table')).to_contain_text(name)
 
 
 def row(page, technique):
-    return page.locator(f'#det-table tr[data-tid="{technique}"]')
+    page.click(f'#det li[data-for="{technique}"] a')
+    return page.locator(f'#det section[data-tid="{technique}"]')
 
 
 def score(page, technique):
-    return row(page, technique).locator('select.det')
+    return row(page, technique).locator('.scale input:checked')
 
 
 def test_1_make_two_rule_sets(page):
     for name, rule in ((A, ('Rule of A', 'T1566.001', 3)), (B, ('Rule of B', 'T1059.001', 2))):
-        page.goto(KASHIF + '/rules')
+        page.goto(KASHIF + '/rules?sets=1')
         page.fill('#rules-new input[name=name]', name)
         page.click('#rules-new button')
         expect(page.locator('#set-title')).to_contain_text(name)
         add_rule(page, *rule)
+    page.click('#rule-sets > summary')
     expect(page.locator('#sets-table')).to_contain_text(A)
-    expect(page.locator('#scores-note')).to_contain_text('Scores you set by hand stay with their rule set')
     shot(page, '1-sets')
 
 
@@ -82,14 +83,17 @@ def test_2_pick_a_set_and_set_a_score_by_hand(page):
     expect(page.locator('#vis-table')).to_be_visible(timeout=120000)
     page.goto(f'{KASHIF}/assess/{page.aid}/detection')
     expect(page).to_have_url(re.compile('/rules$'))  # several sets: Kashif asks
-    expect(page.locator('#scores-note')).to_be_visible()
     shot(page, '2-pick')
     page.check(f'#rules-picker input[value="{A}"]')
     page.click('#wz-rules button[type=submit]')
     expect(page.locator('#rule-set-line')).to_contain_text(A, timeout=120000)
     expect(score(page, 'T1566.001')).to_have_value('3')
-    score(page, 'T1566.001').select_option('4')
-    row(page, 'T1566.001').locator('textarea[name$="-note"]').fill('tested by hand')
+    one = row(page, 'T1566.001')
+    one.locator('.scale input[value="4"]').check(force=True)
+    note = one.locator('textarea[name$="-note"]')
+    if not note.is_visible():
+        one.locator('details.basis summary').click()
+    note.fill('tested by hand')
     page.click('#save-detection')
     expect(page.locator('#plain-summary')).to_be_visible(timeout=180000)
 
@@ -97,8 +101,8 @@ def test_2_pick_a_set_and_set_a_score_by_hand(page):
 def test_3_another_set_and_back(page):
     page.goto(f'{KASHIF}/assess/{page.aid}/detection')
     shot(page, '3-detection')
-    page.click('#change-rules')
-    expect(page.locator('#rules-picker label', has_text=A)).to_contain_text('1 score already saved')
+    page.click('#rule-set-line > summary')
+    expect(page.locator('#rules-picker label', has_text=A)).to_contain_text(f'Saved scores for {LOGS}: 1')
     page.check(f'#rules-picker input[value="{B}"]')
     page.click('#wz-rules button[type=submit]')
     expect(page.locator('#rule-set-line')).to_contain_text(B, timeout=120000)
@@ -113,7 +117,7 @@ def test_3_another_set_and_back(page):
 
 
 def test_4_duplicate_takes_the_scores_along_and_rename(page):
-    page.goto(f'{KASHIF}/rules?set={A}')
+    page.goto(f'{KASHIF}/rules?set={A}&sets=1')
     line = page.locator('#sets-table tr', has_text=A)
     line.locator('.row-menu summary').click()
     line.get_by_role('button', name='Duplicate').click()
@@ -122,7 +126,7 @@ def test_4_duplicate_takes_the_scores_along_and_rename(page):
     shot(page, '4-rename')
     page.fill('input[name=new]', f'{A}-new')
     page.click('#rename-form button[type=submit]')
-    expect(page.locator('.box.ok')).to_contain_text('Renamed from')
+    expect(page.locator('main, .k').filter(has_text='Renamed from').first).to_be_visible()
     page.goto(f'{KASHIF}/assess/{page.aid}/rules')
     page.check(f'#rules-picker input[value="{A}-new"]')
     page.click('#wz-rules button[type=submit]')
@@ -208,8 +212,8 @@ def test_6_out_to_the_editor_and_back_without_losing_history(page):
     page.locator('#tech-form tr[data-tid="T1566.001"] select[aria-label^="Detection"]').select_option('2')
     page.click('#tech-form button[type=submit]')
     expect(page.locator('#saved-box')).to_contain_text('Saved')
-    expect(page.locator('#download-note')).to_contain_text('one score per day')
-    expect(page.locator('#download-note')).to_contain_text('full history stays here in Kashif')
+    expect(page.locator('#download-note')).to_contain_text('the last score of each day')
+    expect(page.locator('#download-note')).to_contain_text('full history')
     shot(page, '7-steps')
     with page.expect_download() as dl:
         page.click('#tech-download')
@@ -237,11 +241,11 @@ def test_6_out_to_the_editor_and_back_without_losing_history(page):
 
 def test_7_delete_says_where_the_scores_go(page):
     page.goto(f'{KASHIF}/items/rules/{A}/delete')
-    expect(page.locator('#scores-go-too')).to_contain_text('go to the Trash with it')
+    expect(page.locator('#scores-go-too')).to_contain_text('saved scores')
     shot(page, '9-delete')
     page.click('#delete-form button')
     page.goto(KASHIF + '/trash')
-    expect(page.locator('#trash tr', has_text=A).first).to_contain_text(f'with its detection scores for {LOGS}')
+    expect(page.locator('#trash tr', has_text=A).first).to_contain_text(f'with saved scores: {LOGS}')
     shot(page, '10-trash')
     page.locator('#trash tr', has_text=A).first.get_by_role('button', name='Restore').click()
     page.goto(f'{KASHIF}/techniques/{LOGS}.{A}')

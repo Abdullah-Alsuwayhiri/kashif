@@ -9,6 +9,7 @@ from starlette.responses import Response
 from ..engine import runs as runsmod
 from ..services import report as rpt
 from ..services import wizard as wz
+from ..services.ext import results
 from ..storage import items as itm
 from ..storage.store import Store
 from .common import S, my_rules, one_change, render, rstore, slug_name
@@ -25,6 +26,8 @@ def _item_title(kind: str, name: str) -> str:
             return (wz.get(S(), name) or {}).get('title') or name
         if kind == 'runs':
             return runsmod.Run(S(), name).meta().get('title') or name
+        if kind == 'results':
+            return results.meta(S(), name).get('title') or name
         if kind == 'rules':
             n = len(my_rules(name))
             return f'{name} ({n} rule{"s" if n != 1 else ""})'
@@ -94,7 +97,7 @@ def item_rename_form(request: Request, kind: str, name: str) -> Response:
         title=_item_title(kind, name),
         users=itm.users(S(), kind, name),
         errors=[],
-        new=name,
+        new=_item_title(kind, name) if kind == 'results' else name,
     )
 
 
@@ -102,8 +105,11 @@ def item_rename_form(request: Request, kind: str, name: str) -> Response:
 def item_rename(request: Request, kind: str, name: str, new: str = Form('')) -> Response:
     """Rename an item (old links redirect to the new name)."""
     _require_item(kind, name)
-    new = slug_name(new)
+    new = new if kind == 'results' else slug_name(new)
     try:
+        if kind == 'results':
+            results.rename(S(), name, new)
+            return RedirectResponse('/reports', status_code=303)
         itm.rename(S(), kind, name, new)
     except ValueError as e:
         return render(
@@ -128,15 +134,34 @@ def item_rename(request: Request, kind: str, name: str, new: str = Form('')) -> 
     )
 
 
+def _duplicate_page(
+    request: Request, kind: str, name: str, new: str, errors: list[str], status_code: int = 200
+) -> Response:
+    k = itm.KINDS[kind]
+    ctx = {'action': 'duplicate', 'kind': kind, 'name': name, 'k': k, 'new': new, 'errors': errors}
+    return render(request, 'item_action.html', status_code=status_code, **ctx)
+
+
+@router.get('/items/{kind}/{name}/duplicate', response_class=HTMLResponse)
+def item_duplicate_form(request: Request, kind: str, name: str) -> Response:
+    """Asks for the name of the copy."""
+    _require_item(kind, name)
+    if not itm.KINDS[kind]['duplicate']:
+        raise HTTPException(404, 'This item cannot be duplicated')
+    return _duplicate_page(request, kind, name, itm.free_name(S(), kind, name), [])
+
+
 @router.post('/items/{kind}/{name}/duplicate', response_class=HTMLResponse)
 @one_change
-def item_duplicate(kind: str, name: str) -> Response:
-    """Make a copy of an item under a free name."""
+def item_duplicate(request: Request, kind: str, name: str, new: str = Form('')) -> Response:
+    """Make a copy of an item, under the name that was typed or under a free one."""
     _require_item(kind, name)
-    new = itm.free_name(S(), kind, name)
+    typed, new = bool(new), slug_name(new) if new else itm.free_name(S(), kind, name)
     try:
         itm.duplicate(S(), kind, name, new)
     except ValueError as e:
+        if typed:
+            return _duplicate_page(request, kind, name, new, [str(e)], 422)
         raise HTTPException(400, str(e)) from None
     return RedirectResponse(itm.KINDS[kind]['url'].format(n=new), status_code=303)
 
@@ -155,7 +180,7 @@ def trash_restore(id: str = Form(...)) -> Response:
     try:
         kind, name = itm.restore(S(), id)
     except FileNotFoundError:
-        raise HTTPException(404, 'Not in the Trash') from None
+        raise HTTPException(404, 'Not in Deleted items') from None
     return RedirectResponse(itm.KINDS[kind]['url'].format(n=name), status_code=303)
 
 
@@ -165,5 +190,5 @@ def trash_purge(id: str = Form(...)) -> Response:
     try:
         it = itm.purge(S(), id)
     except FileNotFoundError:
-        raise HTTPException(404, 'Not in the Trash') from None
+        raise HTTPException(404, 'Not in Deleted items') from None
     return RedirectResponse('/trash?purged=' + quote(it['title']), status_code=303)

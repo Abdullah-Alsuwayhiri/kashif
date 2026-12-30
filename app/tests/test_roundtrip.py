@@ -185,7 +185,7 @@ def test_edited_file_comes_back_and_no_history_is_lost(c, tmp_path):
     page = c.post('/techniques/logs/return', files={'file': ('logs.yaml', back)})
     assert page.status_code == 200 and common.tfstore().read('logs') == text  # only a preview
     assert re.findall(r'<tr data-tid="([^"]+)"', page.text) == ['T1566.001', 'T1059.001']
-    assert '<strong>2</strong> scores' in page.text and '<b>5 – Excellent</b>' in page.text
+    assert 'Changed scores: <strong>2</strong>' in page.text and '<b>5 – Excellent</b>' in page.text
     action = re.search(r'action="(/techniques/logs/return/\w+)"', page.text).group(1)
     base = re.search(r'name="base" value="(\w+)"', page.text).group(1)
     assert c.post(action, data={'base': base}, follow_redirects=False).status_code == 303
@@ -265,7 +265,7 @@ def test_techniques_left_out_stay_and_new_ones_are_added(c):
     )
     assert [t['technique_id'] for t in tf.load(now)['techniques']] == ['T1566.001', 'T1059.001', 'T1204.002', 'T1105']
     assert [(x['id'], x['old'], x['new']) for x in changes] == [('T1105', None, 2)]
-    assert notes[0].startswith('2 techniques are not in the file you uploaded and stay')
+    assert notes[0].startswith('2 techniques are not in the uploaded file and stay')
 
 
 def test_upload_page_recognises_a_file_that_comes_back(c):
@@ -290,7 +290,7 @@ def test_every_way_to_get_the_file_gives_one_score_per_day_and_the_page_says_so(
     assert c.get(f'/runs/{run.id}/raw/{rel}').text == stored()  # what the run used, unchanged
     for url in ('/techniques/logs', f'/runs/{run.id}/view/{rel}', '/files/techniques/logs'):
         page = c.get(url).text
-        assert 'holds one score per day' in page and 'full history' in page, url
+        assert 'last score of each day' in page and 'full history' in page.lower(), url
 
 
 @pytest.mark.parametrize('techniques', ['techniques: []\n', 'techniques:\n', ''])
@@ -308,7 +308,7 @@ def test_empty_technique_file_never_reaches_dettect(c, monkeypatch, techniques):
     run = runsmod.Run.create(common.S(), 'assessment', 't', {})
     work = asm.run_work(common.S(), {'kind': 'all'}, 'l', '', '', 't', text, '')
     runsmod.start(run, work, background=False)
-    assert run.meta()['status'] == 'failed' and 'nothing to assess yet' in run.meta()['error']
+    assert run.meta()['status'] == 'failed' and 'Nothing to assess' in run.meta()['error']
 
 
 def test_assessment_with_log_sources_that_see_nothing(c, monkeypatch):
@@ -323,7 +323,7 @@ def test_assessment_with_log_sources_that_see_nothing(c, monkeypatch):
     page = c.get(f'/assess/{aid}/detection').text
     data = dict(form_fields(page, 'tech-form'))
     r = c.post(f'/assess/{aid}/detection', data=data)
-    assert r.status_code == 422 and 'There is nothing to assess yet' in r.text and 'Traceback' not in r.text
+    assert r.status_code == 422 and 'Nothing to assess' in r.text and 'Traceback' not in r.text
     data.update({'t-0-d-0-score': '2'})
     r = c.post(f'/assess/{aid}/detection', data=data)
     assert str(r.url).endswith('/results') and 'id="plain-summary"' in r.text

@@ -1,5 +1,7 @@
 """Starting runs from the files as they are now: the expert pages start theirs here, and "Run again" repeats one."""
 
+import threading
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
@@ -17,9 +19,19 @@ from .forms import PageRoute
 router = APIRouter(route_class=PageRoute)
 
 
+_starting = threading.Lock()
+
+
 def coverage(file: str, head: str, text: str, system: str) -> runsmod.Run:
-    """Start a coverage run of one set of log sources (text = its version `head`)."""
-    run = runsmod.Run.create(S(), 'coverage', f'{file} {system or "all"}', {'datasource_file': file, 'system': system})
+    """Start a coverage run of one set of log sources (text = its version `head`). While one is working for the same set and the same
+    machines, that one is the answer: a second press starts nothing."""
+    with _starting:
+        for m in runsmod.list_runs(S(), 'coverage'):
+            if m['status'] in runsmod.WORKING and m['params'] == {'datasource_file': file, 'system': system}:
+                return runsmod.Run(S(), m['id'])
+        run = runsmod.Run.create(
+            S(), 'coverage', f'{file} {system or "all"}', {'datasource_file': file, 'system': system}
+        )
     return runsmod.start(run, cov.run_work(S(), file, text, head, system), background=common.BACKGROUND_RUNS)
 
 
@@ -30,6 +42,20 @@ def techniques(file: str, target: str) -> runsmod.Run:
     run = runsmod.Run.create(S(), 'techgen', f'{target} from {file}', params)
     work = tf.generate_work(S(), file, text, head, target, tfstore())
     return runsmod.start(run, work, background=common.BACKGROUND_RUNS)
+
+
+def scores(logs: str, target: str) -> runsmod.Run | None:
+    """Calculate the visibility in the technique file of a pair again; the scores a person saved stay. None = it fits the log sources."""
+    head, text = store().current(logs)
+    if not wz.needs_generation(tfstore(), target, logs, head):
+        return None
+    for a in wz.listing(S()):
+        if (a['doc'].get('techniques'), a['doc'].get('datasource')) == (target, logs):
+            return wz.start_logs_run(S(), a['id'], a['doc'], logs, common.BACKGROUND_RUNS)
+    run = runsmod.Run.create(
+        S(), 'techgen', f'{target} from {logs}', {'datasource_file': logs, 'technique_file': target}
+    )
+    return runsmod.start(run, wz.techgen_work(S(), logs, text, head, target), background=common.BACKGROUND_RUNS)
 
 
 def assessment(threat: dict, ds_name: str, tech_name: str, title: str) -> runsmod.Run:

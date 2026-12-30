@@ -1,0 +1,23 @@
+{
+  "id": "not-json",
+  "name": "Not json",
+  "version": "1.0.0",
+  "author": "Nobody",
+  "licence": "none",
+  "about": "Writes an answer that is not JSON.",
+  "needs": {
+    "interface": "1.0",
+    "data": "1.0",
+    "experimental": true
+  },
+  "kind": "report",
+  "reads": [
+    "rules"
+  ],
+  "proposes": [],
+  "takes": [],
+  "params": [],
+  "limits": {
+    "seconds": 10
+  }
+}

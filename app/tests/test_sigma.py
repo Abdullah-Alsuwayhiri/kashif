@@ -13,6 +13,7 @@ from kashif.engine import runs as runsmod
 from kashif.services import sigma as sig
 from kashif.web import common
 from tests.conftest import CORE
+from tests.shown import shown
 
 TECHS = [
     't1566.001',
@@ -92,12 +93,12 @@ def fake_assessment(client):
 def test_page_from_assessment_run(client, data_dir):
     rid = fake_assessment(client)
     t = html.unescape(client.get(f'/sigma?run={rid}').text)
-    assert 'Suggestions only. A Sigma tag is a hint, not the truth' in t
+    assert 'Log:' in t and 'Not tested' in t
     assert 'id="sig-T1566.001"' in t and 'id="sig-T1204.001"' in t
     n = len(sig.index(CORE)['by_tech'].get('T1204.001', []))
-    assert f'T1204.001</code> Malicious Link <span class="muted small">· {n} rule' in t
-    assert 'more tagged with T1204 only' in t
-    assert 'missing: Network Traffic Content' in t
+    assert shown(t, 'published_rules', 'T1204.001') == str(n) and 'T1204.001</code> Malicious Link <span' in t
+    assert 'T1204 only: ' in t
+    assert 'missing logs: Network Traffic Content' in t
     path = re.search(r'/sigma/rule\?path=([^"]+)"', t).group(1)
     v = client.get(f'/sigma/rule?path={path}')
     assert v.status_code == 200 and 'id="file-code"' in v.text and 'logsource' in v.text

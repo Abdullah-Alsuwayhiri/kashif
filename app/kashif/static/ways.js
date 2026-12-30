@@ -75,19 +75,19 @@
   function stepsOf(tr) {
     const box = document.createElement('div'), d = tr && tr.querySelector('details.steps');
     if (d) [...d.children].forEach(x => { if (x.tagName !== 'SUMMARY') box.append(x.cloneNode(true)); });
-    else if (tr) box.textContent = 'A way of your own: it has no steps.';
+    else if (tr) box.textContent = 'Own way, no steps';
     return box;
   }
   function compare(tr, wanted) {
     const others = inUse(tr.closest('.way-card')).filter(x => x !== tr && (isCounted(x) || nameOf(x) === wanted));
     const chosen = () => others.find(x => nameOf(x) === cmpPick.value);
-    cmpPick.replaceChildren(new Option('Pick the way it repeats …', ''), ...others.map(x => new Option(nameOf(x), nameOf(x))));
+    cmpPick.replaceChildren(new Option('Choose way …', ''), ...others.map(x => new Option(nameOf(x), nameOf(x))));
     cmpPick.value = others.some(x => nameOf(x) === wanted) ? wanted : '';
     const show = () => {
       const o = chosen(), mine = tags(tr);
       part('name').textContent = nameOf(tr); part('mine').replaceChildren(stepsOf(tr)); part('other').replaceChildren(stepsOf(o));
       part('rules').hidden = !mine.length || !o;
-      part('rules').querySelector('span').textContent = 'Move your ' + (mine.length === 1 ? 'rule' : 'rules') + ' “' + mine.join('”, “') + '” to “' + (o ? nameOf(o) : '') + '”';
+      part('rules').querySelector('span').textContent = 'Move ' + (mine.length === 1 ? 'rule' : 'rules') + ' “' + mine.join('”, “') + '” to “' + (o ? nameOf(o) : '') + '”';
       cmp.querySelector('[data-cmp-yes]').disabled = !o; cmp.querySelector('[data-cmp-swap]').hidden = !o || !!pointing(tr).length || !!pointing(o).length;
     };
     cmpPick.onchange = show;
@@ -108,9 +108,9 @@
   function leaveOut(tr, reason) {
     const mine = tags(tr), n = mine.length;
     if (!n) { setReason(tr, reason, false); return; }
-    ask((n === 1 ? 'The rule “' + mine[0] + '” detects' : n + ' of your rules detect') + ' “' + field(tr, 'way').value + '”. If you leave this way out of the count, '
-      + (n === 1 ? 'the rule is' : 'they are') + ' taken off it. The ' + (n === 1 ? 'rule itself stays' : 'rules themselves stay') + ' in your list.',
-      'Take the ' + (n === 1 ? 'rule' : 'rules') + ' off and leave the way out', () => setReason(tr, reason, true));
+    ask('“' + field(tr, 'way').value + '” has ' + (n === 1 ? 'a rule: “' + mine[0] + '”' : n + ' rules') + '. A way that is not counted has no rule. The '
+      + (n === 1 ? 'rule stays' : 'rules stay') + ' in the rule set.',
+      'Remove ' + (n === 1 ? 'rule' : 'rules') + ', do not count way', () => setReason(tr, reason, true));
   }
   form.addEventListener('click', e => {
     const more = e.target.closest('.way-more');
@@ -128,10 +128,10 @@
     links.querySelector('[data-leave=na]').hidden = !!reason || !!from.length;
     links.querySelector('[data-leave=other]').hidden = !!reason || !!from.length || !rows.some(x => x !== tr && isCounted(x));
     links.querySelector('.way-out').hidden = !reason; links.querySelector('.way-from').hidden = !!reason || !from.length;
-    links.querySelector('.way-from').textContent = 'Counted as one with this: ' + from.map(x => '“' + nameOf(x) + '”').join(', ');
-    links.querySelector('[data-why]').textContent = reason === 'na' ? 'it cannot happen here.' : to ? 'a repeat of “' + to + '”.' : 'marked as a repeat, but of which way?';
+    links.querySelector('.way-from').textContent = 'Duplicates: ' + from.map(x => '“' + nameOf(x) + '”').join(', ');
+    links.querySelector('[data-why]').textContent = reason === 'na' ? 'not applicable' : to ? 'duplicate of “' + to + '”' : 'duplicate, other way not named';
     links.querySelector('[data-compare]').hidden = reason !== 'other';
-    links.querySelector('[data-compare]').textContent = to ? 'Compare' : 'Say which one';
+    links.querySelector('[data-compare]').textContent = to ? 'Compare' : 'Choose way';
     if (like) {
       const o = rows.find(x => low(nameOf(x)) === low(like.dataset.like));
       like.hidden = !!reason || !o || !isCounted(o) || !!from.length;
@@ -159,8 +159,8 @@
     after.hidden = !changed;
     const out = k => rows.filter(tr => field(tr, 'reason').value === k).length, twice = out('other'), never = out('na');
     after.textContent = 'after saving: ' + state_.filter(s => s === 'full').length + ' of ' + counted.length + (counted.length === 1 ? ' way' : ' ways')
-      + (some ? '; ' + some + ' more on some machines only' : '')
-      + (twice ? '; ' + twice + ' counted as ' + (twice === 1 ? 'a repeat' : 'repeats') : '') + (never ? '; ' + never + ' cannot happen here' : '');
+      + (some ? '; ' + some + ' on some machines only' : '')
+      + (twice ? '; ' + twice + (twice === 1 ? ' duplicate' : ' duplicates') : '') + (never ? '; ' + never + ' not applicable' : '');
     showFree(card, rows);
     card.querySelector('.way-half').hidden = 2 * (twice + never) <= rows.length;
     rows.forEach(tr => {
@@ -170,23 +170,23 @@
       tr.querySelector('.way-rules').hidden = !!reason;
       tr.querySelectorAll('.way-rules input').forEach(i => { i.disabled = !!reason; });
       const off = reason ? tags(tr).length : 0;
-      if (off) none.textContent = 'Saving takes ' + off + (off === 1 ? ' rule' : ' rules') + ' off this way, as you chose.';
+      if (off) none.textContent = 'Saving removes ' + off + (off === 1 ? ' rule' : ' rules') + ' from this way';
       else if (!was || reason || tags(tr).length || !(was[0] || changed)) none.textContent = '';
       else if (!none.querySelector('a')) {
-        none.textContent = 'No rule. ';
-        const a = document.createElement('a'); a.href = '/sigma?t=' + card.dataset.tid; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Look for a public rule'; none.append(a);
+        none.textContent = 'No rule · ';
+        const a = document.createElement('a'); a.href = '/sigma?t=' + card.dataset.tid; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Published rules'; none.append(a);
       }
     });
     const n = form.querySelectorAll('.way-card.changed').length;
-    const text = n ? n + (n === 1 ? ' technique' : ' techniques') + ' changed, not saved yet.' : '';
-    state.textContent = refused ? 'Not saved. Correct the problem above, then save again. ' + text : text || start;
+    const text = n ? n + (n === 1 ? ' technique' : ' techniques') + ' changed, not saved yet' : '';
+    state.textContent = refused ? 'Not saved. ' + text : text || start;
   }
   function hint(tr) {
     const tid = tr.closest('.way-card').dataset.tid, box = tr.querySelector('.way-hint'), text = field(tr, 'add').value.trim(), out = [];
-    if (text && !find(text) && !open) out.push('“' + text + '” is not one of your rules. Pick one from the list, or add it as a new rule.');
+    if (text && !find(text) && !open) out.push('“' + text + '”: unknown rule. Choose one from the list, or add it as a new rule.');
     tags(tr).map(find).filter(Boolean).forEach(r => {
-      if (r.n) out.push('“' + r.l + '” is new: it will be tagged with ' + tid + ' and start with score 1 (Basic).');
-      else if (!r.t.includes(tid)) out.push('“' + r.l + '” is not tagged with ' + tid + ', so it does not count for the detection score of it.');
+      if (r.n) out.push('“' + r.l + '”: new rule for ' + tid + ', score 1 (Basic).');
+      else if (!r.t.includes(tid)) out.push('“' + r.l + '”: ' + tid + ' is not a technique of this rule, no score.');
     });
     box.textContent = out.join(' '); box.hidden = !out.length;
   }
@@ -216,7 +216,7 @@
     const add = n => { const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = label; tag.append(i); };
     add(name); if (isNew) add(name.replace(/^rule/, 'new'));
     const x = document.createElement('button');
-    x.type = 'button'; x.className = 'tag-x'; x.textContent = '×'; x.setAttribute('aria-label', 'Take off ' + label);
+    x.type = 'button'; x.className = 'tag-x'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + label);
     x.addEventListener('click', () => { const tr = tag.closest('tr'); tag.remove(); forget(label); touch(tr); if (!tags(tr).length) field(tr, 'add').focus(); });
     tag.append(x);
   }
@@ -260,8 +260,8 @@
       options.push(o); list.append(li);
     };
     const mine = hit.filter(r => r.n || r.t.includes(tid)), others = hit.filter(r => !r.n && !r.t.includes(tid));
-    if (mine.length) { head('Tagged with ' + tid); mine.forEach(r => add(r, false)); }
-    if (others.length) { head('Your other rules'); others.slice(0, 200).forEach(r => add(r, false)); }
+    if (mine.length) { head('Rules for ' + tid); mine.forEach(r => add(r, false)); }
+    if (others.length) { head('Other rules'); others.slice(0, 200).forEach(r => add(r, false)); }
     if (others.length > 200) head('Type to see more');
     const typed = spelled(input.value.trim().replace(/\s+/g, ' '));
     if (text && !find(typed)) {
@@ -269,7 +269,7 @@
       if (!named) tools.slice(0, 6).filter(s => !find(s + ': ' + typed)).forEach(s => add({ l: s + ': ' + typed }, true));  // say where it runs
       add({ l: typed }, true);
     }
-    if (!options.length) head(rules.length ? 'All your rules are on this way. Type the name of a new one.' : 'No rules yet. Type the name of a new one.');
+    if (!options.length) head(rules.length ? 'All rules are on this way. New rule: type its name.' : 'No rules yet. New rule: type its name.');
     input.after(list);
     input.setAttribute('aria-expanded', 'true'); input.setAttribute('aria-controls', list.id);
     open = { input, list, options, at: -1 };

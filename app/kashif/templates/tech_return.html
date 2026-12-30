@@ -1,22 +1,21 @@
 {% extends "base.html" %}
-{% set attack_ids = True %}
-{% block title %}Bring back {{ name }}{% endblock %}
+{% block title %}Check {{ name }}{% endblock %}
 {% block body %}
-<p class="crumbs"><a href="/">Home</a> / <a href="/techniques/{{ name }}">{{ name }}</a> /</p>
-<h1>Check before saving</h1>
+<p class="crumbs"><a href="/techniques">Score files</a> / <a href="/techniques/{{ name }}">{{ name }}</a></p>
+<h1>Check scores</h1>
 {% include "_messages.html" %}
-{% if errors %}<p><a class="btn secondary" href="/techniques/{{ name }}#editor-steps">← Back</a></p>
+{% if errors %}<p><a class="ghost" href="/techniques/{{ name }}#editor-steps">Back</a></p>
 {% else %}
-<p class="summary-line" id="return-summary">{% if changes %}<code>{{ filename }}</code> changes <strong>{{ changes|length }}</strong> score{{ 's' if changes|length != 1 }} in <b>{{ name }}</b>.{% else %}<code>{{ filename }}</code> changes no score in <b>{{ name }}</b>.{% endif %}</p>
-<div class="box info">Every earlier score stays in Kashif’s history. The file is compared with the scores Kashif has now: if you changed scores here after the download, they are listed below as going back to the file’s value.</div>
-{% if notes %}<ul class="small" id="return-notes">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
-{% if changes %}<table id="return-changes"><thead><tr><th>Attack technique</th><th>Score</th><th>Machine groups</th><th>Now in Kashif</th><th>After saving</th></tr></thead><tbody>
-{% for c in changes %}<tr data-tid="{{ c.id }}"><td><code>{{ c.id }}</code> {{ c.name }}</td><td>{{ c.kind }}</td><td class="small">{{ c.systems }}</td>
+<p class="summary-line" id="return-summary"><span class="id">{{ filename }}</span> · Changed scores: <strong>{{ changes|length }}</strong> · Not saved yet</p>
+<div class="box info">Compared with the scores of now: a score changed here after the download goes back to the value of the file. The history stays.</div>
+{% if notes %}<ul id="return-notes">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+{% if changes %}<table id="return-changes"><thead><tr><th>Technique</th><th>Score</th><th>Machine groups</th><th>Now</th><th>After saving</th></tr></thead><tbody>
+{% for c in changes %}<tr data-tid="{{ c.id }}"><td><span class="id">{{ c.id }}</span> {{ c.name }}</td><td>{{ c.kind }}</td><td class="small">{{ c.systems }}</td>
 <td>{% if c.old is none %}–{% else %}{{ c.old }} – {{ scales[c.kind].get(c.old, '') }}{% endif %}</td>
 <td>{% if c.what == 'score' %}<b>{{ c.new }} – {{ scales[c.kind].get(c.new, '') }}</b>{% else %}{{ c.new }} – same score, other {{ 'basis' if c.what == 'based on' else 'note' }}{% endif %}</td></tr>{% endfor %}
 </tbody></table>{% endif %}
-{% if token %}<form method="post" action="/techniques/{{ name }}/return/{{ token }}" class="wizard-nav" id="return-form"><input type="hidden" name="base" value="{{ base }}">
-  <a class="btn secondary" href="/techniques/{{ name }}">Cancel</a><button class="btn" type="submit">Save as new version</button></form>
-{% else %}<p class="muted">Nothing to save.</p><p><a class="btn secondary" href="/techniques/{{ name }}">← Back</a></p>{% endif %}
+{% if token %}<form method="post" action="/techniques/{{ name }}/return/{{ token }}" class="bar" id="return-form"><input type="hidden" name="base" value="{{ base }}">
+  <a class="ghost" href="/techniques/{{ name }}">Cancel</a><button class="go" type="submit">Save</button></form>
+{% else %}<p class="muted">Nothing to save</p><p><a class="ghost" href="/techniques/{{ name }}">Back</a></p>{% endif %}
 {% endif %}
 {% endblock %}

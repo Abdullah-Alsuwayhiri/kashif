@@ -1,32 +1,62 @@
 {% extends "base.html" %}
-{% set wide = True %}
-{% import "_guide.html" as g %}
-{% import "_macros.html" as m %}
-{% set attack_ids = True %}
-{% block title %}What can my logs see? – {{ meta.params.datasource_file }}{% endblock %}
+{% import "_parts.html" as p %}{% import "_macros.html" as m %}
+{% set logs = meta.params.datasource_file %}
+{% block title %}Techniques: {{ logs }}{% endblock %}
+{% macro again(text) %}<form method="post" action="/runs/{{ meta.id }}/again"><button class="go" type="submit">{{ text }}</button></form>{% endmacro %}
 {% block body %}
-{% if mode == 'wait' %}<meta http-equiv="refresh" content="3">{% endif %}
-{{ g.head('What can my logs see?', 'Step 2 of 2: which attack techniques your log sources “' ~ meta.params.datasource_file ~ '” let you see' ~ (' (' ~ meta.params.system ~ ' only)' if meta.params.system else '') ~ ', and where the blind spots are.') }}
-{{ g.bar([('logs', 'My logs'), ('results', 'Results')], 'results', {'logs': True}) }}
-{% if mode == 'wait' %}
-{% include "_progress.html" %}
+<p class="crumbs"><a href="/">Map</a> / Techniques</p>
+<h1>Techniques</h1>
+{% if mode == 'wait' %}<meta http-equiv="refresh" content="3">
+{{ p.formula(logs) }}
+{% call p.band() %}<span role="status"><b>Calculating</b> · {{ prog.elapsed }} s{% if prog.left is not none %} · about {{ [prog.left, 1]|max }} s left{% endif %}</span>{% endcall %}
+{% set rows = [] %}{% for s in prog.steps %}{% set _ = rows.append([s.plain, {'done': 'done', 'running': 'running'}.get(s.state, 'waiting'), (s.seconds ~ ' s') if s.state == 'done' else '']) %}{% endfor %}
+{{ p.table(['Step', 'State', 'Time'], rows, id='prog') }}
 {% elif mode == 'failed' %}
-{% if meta.status == 'interrupted' %}<div class="box warn" id="interrupted"><strong>The check was interrupted.</strong> <p>{{ meta.error }}</p>{% with rid = meta.id %}{% include "_again.html" %}{% endwith %}</div>
-{% else %}<div class="box error" role="alert"><strong>The check could not finish.</strong><p>{{ meta.error|truncate(400) }}</p>
-  <p>What to do: open the log sources, fix what the check names, save, and run the check again.</p></div>{% endif %}
-<div class="wizard-nav"><a class="btn secondary" href="/coverage?file={{ meta.params.datasource_file }}">← Back</a>
-  <a class="btn" href="/datasources/{{ meta.params.datasource_file }}?then=/coverage">Open the log sources</a></div>
-<details class="tech"><summary>Details for power users</summary>{% include "_run_audit.html" %}</details>
+{{ p.formula(logs) }}
+{% call p.note(True) %}<p id="{{ 'interrupted' if meta.status == 'interrupted' else 'failed' }}"><b>Calculation {{ 'interrupted' if meta.status == 'interrupted' else 'failed' }}:</b> {{ meta.error|truncate(400) }}</p>{% endcall %}
+<div class="tools">{{ again('Calculate') }}
+  <a class="ghost" href="/datasources/{{ logs }}?then=/coverage">Open the logs</a> <a href="/runs/{{ meta.id }}">Open the run</a></div>
 {% else %}
-{% call m.old_visibility(meta.id) %}<form class="inline" method="post" action="/runs/{{ meta.id }}/again"><button class="btn small" type="submit">Run again</button></form>{% endcall %}
-{% set t = res.totals %}
-{% set plats = t.platforms|default([]) %}{% set plat_txt = 'all platforms' if not plats or 'all' in plats|map('lower') else (plats|map('replace', 'windows', 'Windows')|map('replace', 'linux', 'Linux')|map('replace', 'macos', 'macOS')|join(', ', attribute=None)) %}
-<p class="summary-line">Your logs let you see <strong>{{ t.visible }} of {{ t.techniques }}</strong> attack techniques ({{ t.pct }}%).
-  <span class="small muted" id="cov-scope">The {{ t.techniques }} are the main techniques (not sub-techniques) in ATT&amp;CK 18.1 that apply to {{ plat_txt }}{{ ' (group ' ~ meta.params.system ~ ')' if meta.params.system }}; with sub-techniques it is {{ t.visible_all }} of {{ t.techniques_all }}.</span><br>
-  {% if res.add_most %}Adding <b>{{ res.add_most[0].name }}</b> would help most ({{ res.add_most[0].techniques }} techniques).{% endif %}</p>
-{% include "_coverage_body.html" %}
-<div class="wizard-nav"><a class="btn secondary" href="/coverage?file={{ meta.params.datasource_file }}">← Check other log sources</a>
-  <a class="btn" href="/assess">Next: am I ready for a specific threat? →</a></div>
-<details class="tech"><summary>Details for power users</summary>{% include "_run_audit.html" %}</details>
+{% set t = res.totals %}{% set here = '/coverage/result/' ~ meta.id %}{% set list = here ~ '?rules=' ~ rules|urlencode ~ '&show=' %}
+{% call p.formula(logs, rules) %}{% if meta.params.system %}<span>Machine group: <b>{{ meta.params.system }}</b></span>{% endif %}<span>{{ day }}</span>{% endcall %}
+{% if by_old_loader(meta.id) %}{% call p.old_numbers('calculated by an older version', id='old-visibility') %}{{ again('Update') }}{% endcall %}{% endif %}
+{% if old %}{% call p.old_numbers(changed) %}<form method="post" action="/map/calculate"><input type="hidden" name="logs" value="{{ logs }}"><button class="go" type="submit">Update</button></form>{% endcall %}{% endif %}
+{{ m.sight(counts, list) }}
+{{ m.starting(logs_state(run), '/datasources/' ~ logs ~ '?review=#here') }}
+<form method="get" action="{{ here }}" class="tools" id="filter"><input type="hidden" name="rules" value="{{ rules }}">
+  <label>Find <input class="txt find" type="search" name="q" value="{{ q }}" placeholder="Name or ID"></label>
+  <label>Show <select name="show"><option value="">All ({{ counts.techniques }})</option>{% for value, text in shows %}<option value="{{ value }}"{% if value == show %} selected{% elif not counts[value] %} disabled{% endif %}>{{ text }} ({{ counts[value] }})</option>{% endfor %}</select></label>
+  <label>Tactic <select name="tactic"><option value="">All</option>{% for x in tactics %}<option{% if x == tactic %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+  <label>Order <select name="order"><option value="">ATT&amp;CK</option><option value="groups"{% if order == 'groups' %} selected{% endif %}>Most groups first</option></select></label>
+  <button class="ghost" type="submit">Show</button></form>
+<p id="n-shown" role="status">Shown: {{ rows|length }} of {{ counts.techniques }}</p>
+{% if published %}<p id="published-says">Published rules: not tested. Check the log each one needs.</p>{% endif %}
+{% set lines = [] %}{% set ids = [] %}{% for r in rows %}{% set _ = ids.append(r.id) %}
+{% set what %}{{ p.technique(r.id, r.name, r.tactics|join(', ')) }}{% endset %}
+{% set sight %}{% if r.visibility|map(attribute=1)|unique|list|length > 1 %}{{ p.visibility(r.visibility) }}{% else %}{{ p.visibility(r.score or 0) }}{% endif %}{% endset %}
+{% set scores = r.rules|map(attribute=1)|list %}{% set tools = {} %}{% for s in scores if s %}{% for tool, name in s.rules %}{% set _ = tools.update({name: tool}) %}{% endfor %}{% endfor %}
+{% set rule %}{% for name, where in r.named_by %}<div>{{ name }}{% if tools.get(name) or where %} <small>{{ [tools.get(name), where]|select|join(' · ') }}</small>{% endif %}</div>{% else %}–{% endfor %}{% if scores|select|list %}<small>{{ p.only_score(scores[0] if (r.rules|length == 1 or same(scores)) else r.rules) }}</small>{% endif %}{% endset %}
+{% set ideas %}{% if published %}{% set n = published.get(r.id, 0) %}{% if n %}<a href="/sigma?t={{ r.id }}&amp;source=sigma" data-k="published_rules" data-t="{{ r.id }}" aria-label="{{ n|many('published rule') }} for {{ r.id }}">{{ n }}</a>{% else %}<span class="mid" data-k="published_rules" data-t="{{ r.id }}">0</span>{% endif %}{% endif %}{% endset %}
+{% set _ = lines.append([what, sight, r.collected|join(', ') or '–', r.missing|join(', ') or '–', ideas if published else rule, p.num(r.used_by)]) %}{% endfor %}
+{% if lines %}{{ p.table(['Technique', 'Visibility', 'Logs', 'Missing logs', 'Published rules' if published else 'Rule', 'Groups'], lines, id='techniques', ids=ids) }}{% else %}{% call p.empty() %}<p>No match <a class="ghost" href="{{ here }}?rules={{ rules|urlencode }}">Show all</a></p>{% endcall %}{% endif %}
+
+<h2>Logs to add</h2>
+{% if add_most %}{% set rows2 = [] %}{% for a in add_most %}{% set nm %}{{ a.name|ds }}{% if a.in_file %}<small>in the set, quality 0</small>{% endif %}{% endset %}{% set _ = rows2.append([nm, a.techniques, a.examples|join(', ')]) %}{% endfor %}
+{{ p.table(['Log', 'Techniques not visible', 'Examples'], rows2, id='add-most') }}{% else %}{% call p.empty() %}<p>No missing logs</p>{% endcall %}{% endif %}
+
+<details class="tech" id="cov-files"><summary>Files</summary>
+<h3>Parent techniques</h3>
+{{ p.facts([
+  {'value': pct_of(t.visible, t.techniques), 'k': 'parents_seen_pct', 'label': 'Parent techniques', 'counted': t.visible ~ ' of ' ~ t.techniques},
+  {'value': pct_of(t.visible_all, t.techniques_all), 'k': 'techniques_seen_pct', 'label': 'With sub-techniques', 'counted': t.visible_all ~ ' of ' ~ t.techniques_all},
+  {'value': pct_coverage(t, res.legend), 'k': 'parents_avg_visibility', 'label': 'Average visibility', 'counted': 'parent techniques; 4 is 100%'}]) }}
+{% set lost = counts.you_see - t.visible_all %}{% if counts.some and lost > 0 %}<p id="cov-seen-means">Score 0 for all machine groups together, weak on one group: {{ lost }}</p>{% endif %}
+{% set plats = t.platforms|default([]) %}
+<p id="cov-scope">Platforms: {{ 'all' if not plats or 'all' in plats|map('lower') else plats|map('replace', 'windows', 'Windows')|map('replace', 'linux', 'Linux')|map('replace', 'macos', 'macOS')|join(', ') }}</p>
+<p>Parent techniques visible: <span data-k="parents_seen">{{ t.visible }} of {{ t.techniques }}</span> · with sub-techniques: <span data-k="techniques_seen">{{ t.visible_all }} of {{ t.techniques_all }}</span> · not visible, a log is missing: <span data-k="gaps">{{ gaps }}</span></p>
+<p id="cov-exports"><a href="/runs/{{ run.id }}/download/output/navigator/visibility-layer.json" download>Visibility layer (JSON)</a> · <a href="/runs/{{ run.id }}/download/output/navigator/datasources-layer.json" download>Log layer (JSON)</a> · <a href="/runs/{{ run.id }}/download/output/techniques.yaml" download>Technique file (YAML)</a>
+  {% if edition.features.navigator %} · <a href="{{ nav['visibility-layer'] }}" target="_blank" rel="noopener" id="open-nav-vis">Open visibility in Navigator ↗</a> · <a href="{{ nav['datasources-layer'] }}" target="_blank" rel="noopener" id="open-nav-ds">Open logs in Navigator ↗</a>{% endif %}</p>
+<p><a href="/runs/{{ meta.id }}">Matrix and commands</a></p></details>
+<p><a href="/coverage?file={{ logs }}">Other logs or one machine group</a></p>
 {% endif %}
 {% endblock %}

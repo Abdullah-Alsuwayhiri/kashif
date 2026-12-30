@@ -6,6 +6,7 @@ Rules of a source are suggestions to read: a technique tag is a hint, not the tr
 
 import functools
 import re
+import threading
 from collections.abc import Iterable
 
 from ..config import Settings
@@ -50,9 +51,18 @@ def _clean(source: RuleSource, r: dict) -> dict:
     return {**out, 'description': out['description'][:30000], 'group': text('group') or out['logs']}
 
 
-@functools.lru_cache(maxsize=16)
+_reading = threading.RLock()
+
+
 def index(core: str, source: RuleSource) -> dict:
-    """{'rules': [...], 'by_tech': {technique id: [rules]}} of one source."""
+    """{'rules': [...], 'by_tech': {technique id: [rules]}} of one source. Reading takes seconds, so it is done once: a page that asks
+    while the start-up is reading waits for it, and does not read everything a second time beside it."""
+    with _reading:
+        return _index(core, source)
+
+
+@functools.lru_cache(maxsize=16)
+def _index(core: str, source: RuleSource) -> dict:
     rules, bad, ids = [], 0, set()
     try:
         for r in source.rules(core):
@@ -83,6 +93,9 @@ def warm(core: str) -> None:
         index(core, source)
 
 
+LEVELS = ('critical', 'high', 'medium', 'low', 'informational')
+
+
 def suggestions(core: str, source: RuleSource, technique_ids: Iterable[str]) -> list[dict]:
     """[{'id', 'exact': [rules], 'groups': [(logs, rules)], 'parent': [rules tagged only with the parent technique]}]"""
     idx, out = index(core, source)['by_tech'], []
@@ -92,6 +105,17 @@ def suggestions(core: str, source: RuleSource, technique_ids: Iterable[str]) -> 
         groups: dict[str, list[dict]] = {}
         for r in exact:
             groups.setdefault(r['group'] or '(logs not stated)', []).append(r)
+        for mine in groups.values():  # critical and high first
+            mine.sort(key=lambda r: LEVELS.index(r['level']) if r['level'] in LEVELS else len(LEVELS))
         by_size = sorted(groups.items(), key=lambda kv: -len(kv[1]))
         out.append({'id': tid, 'exact': exact, 'groups': by_size, 'parent': parent})
+    return out
+
+
+def published(settings: Settings) -> dict[str, int]:
+    """{technique: how many published rules name it}, of the rule sources that the user shows on “Published rules”."""
+    out: dict[str, int] = {}
+    for x in chosen(settings):
+        for tid, found in index(settings.core, x)['by_tech'].items():
+            out[tid] = out.get(tid, 0) + len(found)
     return out

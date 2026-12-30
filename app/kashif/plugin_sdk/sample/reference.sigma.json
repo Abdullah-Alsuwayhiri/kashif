@@ -1,0 +1,167 @@
+{
+ "data": "1.0",
+ "sources": [
+  {
+   "id": "sigma",
+   "name": "Sigma",
+   "rules": [
+    {
+     "id": "00000000-0000-0000-0000-000000000000",
+     "title": "Invented rule for T1059",
+     "techniques": [
+      "T1059"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000001",
+     "title": "Invented rule for T1059.001",
+     "techniques": [
+      "T1059.001"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000002",
+     "title": "Invented rule for T1059.003",
+     "techniques": [
+      "T1059.003"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000003",
+     "title": "Invented rule for T1105",
+     "techniques": [
+      "T1105"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000004",
+     "title": "Invented rule for T1003.001",
+     "techniques": [
+      "T1003.001"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000005",
+     "title": "Invented rule for T1021.002",
+     "techniques": [
+      "T1021.002"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000007",
+     "title": "Invented rule for T1047",
+     "techniques": [
+      "T1047"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000010",
+     "title": "Invented rule for T1053.005",
+     "techniques": [
+      "T1053.005"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000012",
+     "title": "Invented rule for T1486",
+     "techniques": [
+      "T1486"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000015",
+     "title": "Invented rule for T1083",
+     "techniques": [
+      "T1083"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000016",
+     "title": "Invented rule for T1190",
+     "techniques": [
+      "T1190"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000020",
+     "title": "Invented rule for T1082",
+     "techniques": [
+      "T1082"
+     ],
+     "platforms": [
+      "Windows"
+     ],
+     "logs": "windows / process_creation",
+     "level": "medium",
+     "status": "test"
+    }
+   ]
+  }
+ ]
+}

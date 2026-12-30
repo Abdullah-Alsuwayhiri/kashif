@@ -34,7 +34,7 @@ Rules the code keeps:
 |---|---|
 | `kashif/main.py` | Builds the app: routers, static files, error pages, start-up warm-up, redirects for renamed items |
 | `kashif/web/` | `home`, `datasources`, `rules`, `ways`, `threats`, `techniques`, `assess`, `coverage`, `reports`, `runs`, `sigma`, `settings`, `items` routers; `cti_import.py` (reading reports), `guard.py` (Host and Origin checks); `common.py` (render, filters, stores) |
-| `kashif/services/` | `wizard` (guided threat assessment), `assessment` (threat × visibility × detection), `coverage`, `report`, `matrix` (ATT&CK-style SVG), `myrules` (your detection rules), `datasources` and `editing` (log-source files), `techfiles`, `threats`, `plugins` (the plugin interface, see [PLUGINS.md](PLUGINS.md)), `rule_sources` with `sigma` and `splunk` (read-only suggestions), `compare`, `overview`, `samples`, `suggest`, `cti` (technique IDs from reports), `presets` (products to log sources), `ways` and `ways_excel` (the ways of a technique and the user's rules for them), `checklist` (reads checklists of earlier versions) |
+| `kashif/services/` | `wizard` (guided threat assessment), `assessment` (threat × visibility × detection), `coverage`, `report`, `matrix` (ATT&CK-style SVG), `myrules` (your detection rules), `datasources` and `editing` (log-source files), `techfiles`, `threats`, `plugins` (the plugin interface, see [PLUGINS.md](PLUGINS.md)), `ext/` (plugins that write a report: manifest, process, check of the answer, permissions, results; see [PLUGIN_INTERFACE.md](PLUGIN_INTERFACE.md)), `rule_sources` with `sigma` and `splunk` (read-only suggestions), `compare`, `overview`, `samples`, `suggest`, `cti` (technique IDs from reports), `presets` (products to log sources), `logs_excel` (log sources as Excel, out and back), `ways` and `ways_excel` (the ways of a technique and the user's rules for them), `checklist` (reads checklists of earlier versions) |
 | `kashif/engine/` | `dettect.py` (CLI wrapper), `dettect_fast.py` (the same CLI with ATT&CK loaded once), `runs.py` (one folder per analysis, with inputs, commands and outputs), `attack.py` (tactics, techniques, groups, campaigns), `core.py` (reference data and manifest), `warm.py` |
 | `kashif/storage/` | `store.py` (versioned files), `items.py` (delete to Trash, restore, rename with redirect, duplicate), `prefs.py` |
 | `kashif/edition.py` | Detects the edition by probing which optional services answer (no dead buttons) |
@@ -79,7 +79,7 @@ starts later is found without a restart.
 
 ## Tests
 
-- `app/tests/` – pytest (more than 750 tests) in the dev image: every page, the wizard end to end through the real
+- `app/tests/` – pytest (more than 1,000 tests) in the dev image: every page, the wizard end to end through the real
   form fields, and **golden files**: the same sample inputs run through Kashif and through the plain DeTT&CT
   command line (`app/tests/golden/*.sh`) must give the same outputs.
 - `e2e/` – Playwright browser tests and a usability walk on a fresh, empty instance (`e2e/usability.sh`).

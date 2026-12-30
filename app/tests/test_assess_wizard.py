@@ -22,6 +22,7 @@ from kashif.services.coverage import latest
 from kashif.web import common
 from tests.conftest import CORE, FIXTURES, SAMPLES
 from tests.formparse import as_dict, form_fields, set_field
+from tests.shown import shown, table
 
 GOLD = os.path.join(FIXTURES, 'golden', 'assessment')
 
@@ -53,7 +54,8 @@ def upload_sample_rules(client):
     assert client.post(f'/rules/upload/{token}', follow_redirects=False).status_code == 303
 
 
-def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
+def email_sample(client):
+    """The whole wizard with the email sample, through the real forms: (assessment, form of step 3, {step: page})."""
     # log sources uploaded as a ready file (log-source card "Upload a ready file")
     r = client.post(
         '/datasources/upload',
@@ -73,13 +75,20 @@ def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
     assert r.status_code == 303 and r.headers['location'].endswith('/logs'), text(r)[-800:]
     aid = r.headers['location'].split('/')[2]
     page = client.get(f'/assess/{aid}/logs')
-    assert 'Which log sources should be used?' in text(page) and 'aria-current="step"' in page.text
     # step 2: pick the log sources -> technique file made with ds -y behind the scenes
     f = set_field(form_fields(page.text, 'wz-logs'), 'file', 'email-logs')
     v = go(client, client.post(f'/assess/{aid}/logs', data=as_dict(f), follow_redirects=False))
-    t = text(v)
-    assert 'let you see' in t and 'of 10' in t and 'id="vis-table"' in t, t[-2000:]
-    assert 'Email' in t  # "seen by" from the DeTT&CT data-source layer
+    d = client.get(f'/assess/{aid}/detection')
+    f = as_dict(form_fields(d.text, 'tech-form'))
+    res_page = go(client, client.post(f'/assess/{aid}/detection', data=f, follow_redirects=False))
+    return aid, f, {'pick': page, 'logs': v, 'detection': d, 'results': res_page}
+
+
+def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
+    aid, f, pages = email_sample(client)
+    assert shown(pages['logs'], 'techniques') == '10'
+    # "seen by" from the DeTT&CT data-source layer
+    assert any('Email' in x for x in table(pages['logs'], 'logs_seen_by').values())
     doc = wz.get(common.S(), aid)
     assert doc['datasource'] == 'email-logs' and doc['techniques'] == 'email-logs'
     gen = runsmod.Run(common.S(), doc['techgen_run'])
@@ -89,10 +98,7 @@ def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
         ['ds', '-fd'],
     ]
     # step 3: only the threat's techniques, prefilled from My rules
-    d = client.get(f'/assess/{aid}/detection')
-    t = text(d)
-    assert d.text.count('class="badge from-rules"') == 9  # T1053.005: its only rule is for servers only
-    ids = re.findall(r'name="t-\d+-id" value="([^"]+)"', d.text)
+    ids = [v for k, v in f.items() if re.fullmatch(r't-\d+-id', k)]
     assert sorted(ids) == sorted(
         [
             'T1566.001',
@@ -107,10 +113,6 @@ def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
             'T1053.005',
         ]
     )
-    f = as_dict(form_fields(d.text, 'tech-form'))
-    res_page = go(client, client.post(f'/assess/{aid}/detection', data=f, follow_redirects=False))
-    t = text(res_page)
-    assert 'What to do next' in t and 'id="create-report"' in t, t[-2000:]
     # the technique file now has exactly fill_detection.py's scores and "Based on" lists
     gin = YAML(typ='safe').load(open(os.path.join(GOLD, 'inputs', 'techniques.yaml')))  # made by fill_detection.py
     det = {
@@ -144,7 +146,8 @@ def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
             assert scores(mine) == scores(gold), n
     # plain summary + next panel from the results
     res = json.load(open(os.path.join(run.dir, 'output', 'assessment.json')))
-    cards = re.findall(r'<div class="kpi"[^>]*><span class="kpi-n">([^<]+)</span>', t)
+    names = ('avg_visibility', 'avg_detection', 'techniques', 'visible_not_detected')
+    cards = [shown(pages['results'], n) for n in names]
     totals = res['totals']
     assert cards == [
         f'{totals["visibility_pct"]}%',
@@ -152,6 +155,18 @@ def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
         '10',
         str(totals['visible_not_detected']),
     ]
+
+
+def test_the_wizard_says_each_step_and_ends_in_one_report(client, data_dir, sync_runs):
+    aid, _, pages = email_sample(client)
+    assert '<h1>Logs</h1>' in pages['pick'].text and 'aria-current="step"' in pages['pick'].text
+    assert 'data-k="well"' in pages['logs'].text and 'id="vis-table"' in pages['logs'].text
+    # T1053.005: its only rule is for servers only
+    assert (
+        shown(pages['detection'], 'from_rules') == '9'
+        and len(re.findall(r'data-origin>From the rules?: ', pages['detection'].text)) == 9
+    )
+    assert 'Next steps' in text(pages['results']) and 'id="create-report"' in pages['results'].text
     # create report -> report editor with this run
     r = client.post(f'/assess/{aid}/report', follow_redirects=False)
     assert r.status_code == 303 and r.headers['location'].startswith('/reports/report-')
@@ -159,8 +174,8 @@ def test_wizard_email_sample_equals_manual_chain(client, data_dir, sync_runs):
     assert rep.status_code == 200
     # second time: opens the same report
     assert client.post(f'/assess/{aid}/report', follow_redirects=False).headers['location'] == r.headers['location']
-    # reopen from home in one click
-    assert f'/assess/{aid}' in client.get('/').text
+    # reopen from the list in one click
+    assert f'/assess/{aid}' in client.get('/assessments').text
     assert client.get(f'/assess/{aid}', follow_redirects=False).headers['location'] == f'/assess/{aid}/results'
 
 
@@ -179,7 +194,7 @@ def test_note_override_and_required_reason(client, data_dir, sync_runs):
     client.post(f'/assess/{aid}/logs', data={'file': 'em'})
     d = client.get(f'/assess/{aid}/detection')
     t = text(d)
-    assert 'You have no rules in' in t  # empty state, not an empty table
+    assert 'No rules in this set' in t  # empty state, not an empty table
     f = form_fields(d.text, 'tech-form')
     fd = as_dict(f)
     i = next(k.split('-')[1] for k, v in fd.items() if v == 'T1566.001' and k.endswith('-id'))
@@ -211,7 +226,7 @@ def test_note_override_and_required_reason(client, data_dir, sync_runs):
     assert [(x['score'], x['comment']) for x in lb[:2]] == [(2, 'gateway rule, tested'), (2, 'gateway rule only')]
     # results say what to do; Sigma link for exactly the "data but no rule" techniques
     res = text(client.get(f'/assess/{aid}/results'))
-    assert 'What to do next' in res
+    assert 'Next steps' in res
 
 
 def test_changed_log_sources_regenerate_and_keep_detection(client, data_dir, sync_runs):
@@ -283,11 +298,13 @@ def test_attack_pick_techniques_equal_dettect_threat_layer(client, data_dir, syn
 
 def test_threat_choice_screens_and_errors(client):
     t = text(client.get('/assess'))
-    for i in ('how-attack', 'how-saved', 'how-upload', 'how-build'):
+    assert 'id="how-saved"' in t and 'href="/threats/new?for=assessment"' in t
+    t = text(client.get('/threats/new?for=assessment'))
+    for i in ('from-attack', 'from-file', 'from-techniques', 'from-report'):
         assert f'id="{i}"' in t
-    assert 'Step 1 of 4' in t
-    assert 'Tick at least one group' in text(client.post('/assess/new/attack', data={}))
-    assert 'No saved threats yet' in text(client.get('/assess/new/saved'))
+    assert 'ATT&CK group or campaign' in t
+    assert 'No group or campaign chosen' in text(client.post('/assess/new/attack', data={}))
+    assert 'No threats' in text(client.get('/assess/new/saved'))
     r = client.post(
         '/assess/new/upload', files={'file': ('x.yaml', b'version: 1\nfile_type: technique-administration\n')}
     )
@@ -295,37 +312,37 @@ def test_threat_choice_screens_and_errors(client):
     assert 'example-threat.yaml' in client.get('/assess/new/upload').text
     assert client.get('/assess/example-threat.yaml').status_code == 200
     r = client.post('/assess/new/build', data={'group_name': ''})
-    assert 'Tick at least one technique' in text(r) and 'Give the threat a short name' in text(r)
+    assert 'No technique chosen' in text(r) and 'Name is missing' in text(r)
     assert client.get('/assess/a-20990101-000000').status_code == 404
 
 
 def test_threat_cards_say_what_the_user_holds_and_the_common_ones_come_first(client):
-    """The report card first, less common ways under "Other ways", and no way to a list that is empty."""
+    """A saved threat first, then a new one; a new one has four choices; and no way to a list that is empty."""
     t = text(client.get('/assess'))
-    order = [t.index(x) for x in ('how-report', 'how-attack', 'how-saved', 'Other ways', 'how-upload', 'how-build')]
+    assert t.index('how-saved') < t.index('how-new')
+    new = text(client.get('/threats/new?for=assessment'))
+    order = [new.index(x) for x in ('from-techniques', 'from-attack', 'from-report', 'from-file')]
     assert order == sorted(order)
-    assert 'Read a threat report (PDF, text, Navigator layer, STIX)' in t and 'Upload a DeTT&CT threat file (YAML)' in t
-    assert 'Nothing is saved yet' in t and 'href="/assess/new/saved"' not in t
+    assert 'PDF, text, Navigator, STIX, MISP' in new and 'DeTT&CT file' in new
+    assert 'No threats' in t and 'href="/assess/new/saved"' not in t
     client.post('/assess/new/build', data={'group_name': 'Mine', 'technique': ['T1566.001']})
     t = text(client.get('/assess'))
-    assert 'href="/assess/new/saved"' in t and '1 saved' in t and 'Nothing is saved yet' not in t
+    assert 'href="/assess/new/saved"' in t and '1 threat' in t and 'No threats' not in t
 
 
 def test_my_assessments_lists_finished_ones_first_with_results_and_report(client, monkeypatch):
     """Results are easy to find again; "Delete" ends the row."""
     from kashif.services import overview
 
-    assert 'No assessments yet' in text(client.get('/assessments'))
+    assert 'No assessments' in text(client.get('/assessments'))
     for name in ('First', 'Second'):
         client.post('/assess/new/build', data={'group_name': name, 'technique': ['T1566.001']})
-    start = text(client.get('/assess'))
-    assert 'Or continue an assessment' in start and 'href="/assessments"' in start
+    assert 'href="/assessments"' in text(client.get('/assess'))  # the list stands on its own page only
     monkeypatch.setattr(overview, 'assessment_state', lambda s, d: 'done' if d['title'] == 'First' else 'draft')
-    assert 'Your assessments</h2>' in text(client.get('/assess'))
     page = text(client.get('/assessments'))
     rows = page.split('<tbody>')[1].split('</tr>')
-    assert 'First' in rows[0] and '>Results</a>' in rows[0] and '>Report</button>' in rows[0]
-    assert 'Second' in rows[1] and '>Continue</a>' in rows[1] and '>Results</a>' not in rows[1]
-    assert all(r.rstrip().endswith('>Delete</a></span></td>') for r in rows[:2])
-    analyze, results = page.split('id="nav-analyze"')[1].split('id="nav-results"')
-    assert 'aria-current' not in analyze and 'aria-current' in results.split('</summary>')[0]
+    assert re.search(r'/results"><b>First</b></a>', rows[0])
+    assert re.search(r'href="/assess/[^"/]+"><b>Second</b></a>', rows[1]) and '/results' not in rows[1]
+    assert 'data-k="well"' not in rows[0]  # its run is gone here: the list still opens
+    assert all(r.rstrip().endswith('>Delete</a></div></details></div></td>') for r in rows[:2])
+    assert '<a href="/assessments" aria-current="page">Assessments</a>' in page

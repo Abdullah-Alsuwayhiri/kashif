@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_parts.html" as p %}
 {% block title %}{{ rel }}{% endblock %}
 {% block body %}
-<p class="crumbs"><a href="/">Home</a> / <a href="{{ back }}">{{ run.id if run else back }}</a> / {{ rel }}</p>
-<h1 class="fv-title"><code>{{ rel }}</code></h1>
-<p class="actions"><span class="muted small">{{ size }} bytes · read-only</span> <a class="btn secondary small" href="{{ download }}">Download</a> <a href="{{ back }}">← back</a></p>
-{% if exact %}<p class="small" id="per-day">The download holds one score per day, so the score editor reads it right; this page shows the full history. The exact file this run used: <a href="{{ exact }}">open</a>.</p>{% elif stored_scores %}<p class="small" id="per-day">This page shows the full history of every score. The download holds one score per day (the last one).</p>{% endif %}
-{% if cut %}<div class="box warn">Large file: only the first 2 MB are shown. Download it for the full file.</div>{% endif %}
-{% if code is none %}<div class="box warn">Binary file: download it to open.</div>
+<p class="crumbs"><a href="{{ back }}">{{ run.id if run else 'Back' }}</a> / {{ rel }}</p>
+<h1 class="fv-title">{{ rel }}</h1>
+<div class="tools"><a class="ghost" href="{{ download }}">Download</a><span class="mid">{{ size }} bytes</span></div>
+{% if exact %}<p id="per-day">Shown: full history. Download: the last score of each day. File of this run: <a href="{{ exact }}">open</a></p>{% elif stored_scores %}<p id="per-day">Shown: full history. Download: the last score of each day</p>{% endif %}
+{% if cut %}{% call p.note(True) %}<p>Shown: the first 2 MB. The download is complete</p>{% endcall %}{% endif %}
+{% if code is none %}{% call p.note(True) %}<p>Binary file, not shown</p>{% endcall %}
 {% else %}<pre class="code" id="file-code"><code>{{ code|safe }}</code></pre>{% endif %}
 {% endblock %}

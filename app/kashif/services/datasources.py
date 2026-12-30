@@ -36,8 +36,12 @@ DETAIL_KEYS = [
     'data_quality',
 ]
 STARTING = (1, 2, 3, 4, 5)  # qualities a new file can start with, on DeTT&CT's scale
+NEW_QUALITY = 1  # what a new log starts with everywhere: it promises nothing until somebody reviewed it
 START_NOTE = 'Starting quality {}, not reviewed yet.'
 START_RE = re.compile(r'Starting quality ([1-5]), not reviewed yet\.')
+# some of the five scores came from somebody, the others are still the starting ones: the note names all five, so it holds only for them
+PART_NOTE = 'Quality {}/{}/{}/{}/{} is only partly filled in, not reviewed yet.'
+PART_RE = re.compile(r'Quality ([0-5])/([0-5])/([0-5])/([0-5])/([0-5]) is only partly filled in, not reviewed yet\.')
 NAME_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{1,62}$')
 
 
@@ -155,7 +159,7 @@ def validate_create(
         allowed = allowed_names(systems, catalogue)
         off = [n for n in selected if catalogue.is_official(n) and n not in allowed]
         if off:
-            errors.append('Not available on the platform(s) of any machine group: ' + ', '.join(off))
+            errors.append('Not available on the platforms of any machine group: ' + ', '.join(off))
     if len(set(selected)) != len(selected):
         errors.append('The same data source was selected twice.')
     return errors
@@ -193,9 +197,22 @@ def normalise(doc: dict) -> dict[str, list[dict]]:
 
 
 def is_start(comment: str, dq: Mapping[str, object]) -> bool:
-    """Does this entry still have the quality it was created with? (Its comment says so, and all five scores agree.)"""
+    """Does this entry still have the quality it was created with, or a part of it? (Its comment says so, and all five scores agree.)"""
+    if part := PART_RE.search(comment or ''):
+        return [dq.get(k) for k in DQ_DIMENSIONS] == [int(x) for x in part.groups()]
     m = START_RE.search(comment or '')
     return bool(m) and all(dq.get(k) == int(m.group(1)) for k in DQ_DIMENSIONS)
+
+
+def start_note(comment: str) -> str:
+    """The note that nobody reviewed the quality ('' = there is none)."""
+    m = PART_RE.search(comment or '') or START_RE.search(comment or '')
+    return m.group(0) if m else ''
+
+
+def without_start(comment: str) -> str:
+    """The comment without the note that nobody reviewed the quality."""
+    return PART_RE.sub('', START_RE.sub('', comment or '')).strip()
 
 
 def clean_name(name: str) -> str:
@@ -351,14 +368,20 @@ def health(settings: Settings, text: str) -> 'HealthResult':
 
 def file_rows(st: Store, sample_name: str | None = None, history: bool = True) -> list[dict]:
     """One row per log-source file: name, number of log sources and entries, how many entries have quality
-    scores ('filled'), how many the user reviewed, systems, last change and whether it is the loaded sample."""
+    scores ('filled'), how many the user reviewed, how many kinds of logs have a quality ('kinds') and were not
+    reviewed ('open'), systems, last change and whether it is the loaded sample."""
     out = []
     for n in st.list():
         doc = load(st.read(n))
         rows = summary(doc)
+        kinds = lambda fits, rows=rows: len(
+            {clean_name(str(r['name'])) for r in rows if fits(r)}
+        )  # a log on two machine groups is one kind
         row = {
             'name': n,
-            'count': len({r['name'] for r in rows}),
+            'count': kinds(lambda r: True),
+            'kinds': kinds(lambda r: not r['empty']),  # as review_state() counts them
+            'open': kinds(lambda r: r['start']),
             'entries': len(rows),
             'filled': sum(1 for r in rows if not r['empty']),
             'starting': sum(1 for r in rows if r['start']),  # filled, but with the quality the file was created with

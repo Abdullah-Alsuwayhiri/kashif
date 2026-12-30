@@ -20,6 +20,7 @@ from kashif.storage.store import ChangedError, Store, StoreError
 from kashif.web import common
 from tests.conftest import FIXTURES, SAMPLES
 from tests.formparse import as_dict, form_fields, set_field
+from tests.shown import shown
 
 LOGS = os.path.join(SAMPLES, 'sample-datasources-email.yaml')
 
@@ -172,22 +173,22 @@ def test_runs_left_by_a_restart_are_interrupted_and_can_be_run_again(client, dat
     left = runsmod.Run(s, wz.get(s, aid)['techgen_run'])
     left.update(status='running')  # as a stopped server leaves it
     cov = runsmod.Run.create(s, 'coverage', 'logs all', {'datasource_file': 'logs', 'system': ''})
-    alive = runsmod.Run.create(s, 'coverage', 'other', {'datasource_file': 'logs', 'system': ''})
+    alive = runsmod.Run.create(s, 'coverage', 'other', {'datasource_file': 'logs', 'system': 'workstations'})
     alive.update(status='running')
     with runsmod._hold(alive), TestClient(app) as started:  # the start of the app looks for them
         assert [r.meta()['status'] for r in (left, cov, alive)] == ['interrupted', 'interrupted', 'running']
         page = started.get(f'/assess/{aid}/logs').text
         assert (
-            'was interrupted' in page
+            'Calculation interrupted' in page
             and f'action="/runs/{left.id}/again"' in page
             and 'http-equiv="refresh"' not in page
         )
         r = started.post(f'/runs/{left.id}/again', follow_redirects=False)
         assert r.headers['location'] == f'/assess/{aid}/logs' and wz.get(s, aid)['techgen_run'] != left.id
         assert 'id="vis-table"' in started.get(f'/assess/{aid}/logs').text
-        assert 'Run again' in started.get(f'/coverage/result/{cov.id}').text
+        assert f'action="/runs/{cov.id}/again"' in started.get(f'/coverage/result/{cov.id}').text
         r = started.post(f'/runs/{cov.id}/again', follow_redirects=False)
-        assert 'attack techniques (' in started.get(r.headers['location']).text
+        assert shown(started.get(r.headers['location']), 'parents_seen')
         assert started.post(f'/runs/{alive.id}/again').status_code == 409
 
 
@@ -276,7 +277,11 @@ def test_the_same_score_changed_elsewhere_is_not_overwritten(client, opened):
     fields = set_field(fields, key, '1')
     fields = set_field(fields, _field(fields, 'T1003.001', 'd-0-location'), 'EDR: invented rule')
     r = client.post(f'/assess/{aid}/detection', data=as_dict(fields))
-    assert r.status_code == 409 and 'nothing was saved' in r.text and 'T1059.001: detection -1 -&gt; 4' in r.text
+    assert (
+        r.status_code == 409
+        and 'Not saved: changed in another window' in r.text
+        and 'T1059.001: detection -1 -&gt; 4' in r.text
+    )
     again = dict(form_fields(r.text, 'tech-form'))
     assert _det('T1059.001') == 4 and len(runsmod.list_runs(common.S())) == n
     assert again[key] == '1' and again[_field(fields, 'T1003.001', 'd-0-location')] == 'EDR: invented rule'

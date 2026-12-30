@@ -1,0 +1,14 @@
+{# Which rule set does this assessment use? On a page of its own when none is chosen yet, and behind "Change" on step 3. Needs what
+   web/assess.py rule_sets_for() gives. #}
+<form method="post" action="{{ wbase }}/rules" id="wz-rules">
+<div class="picks" id="rules-picker">
+{% for x in sets %}
+  <label class="pick"><input type="radio" name="set" value="{{ x.name }}" required {% if x.name == (chosen or suggested[0]) %}checked{% endif %}>
+    <span><b class="p-title">{{ x.name }}</b> {% if x.sample %}{{ p.tag('sample') }}{% endif %}{% if x.name == chosen %} {{ p.tag('in use', 'fine') }}{% elif x.name == suggested[0] %} {{ p.tag(suggested[1]) }}{% endif %}
+    <small class="p-sub">Rules: {{ x.rules }} · Techniques: {{ x.techniques }} · Ways: {% if x.ways.reviewed %}{{ p.part(x.ways.covered, x.ways.applicable, 'ways_all') }} (<span data-k="ways_reviewed">{{ x.ways.reviewed }}</span> reviewed){% else %}{{ words.NOT_ANSWERED.label|lower }}{% endif %} · Saved scores for {{ doc.datasource }}: {{ x.saved or 0 }}</small></span></label>
+{% endfor %}
+</div>
+<div class="wizard-nav">{% if own_page %}<a class="ghost" href="{{ wbase }}/{{ 'detection' if chosen else 'logs' }}">Back</a>{% endif %}
+  <a href="/rules" target="_blank" rel="noopener">Manage rule sets</a>
+  <button class="go" type="submit">Use rule set</button></div>
+</form>

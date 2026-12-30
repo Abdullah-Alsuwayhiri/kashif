@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from ruamel.yaml import YAML
 
 from ..config import Settings
-from ..services import readable, yamltext
+from ..services import readable, words, yamltext
 from .repo import all_or_nothing, locked
 from .repo import git as _git
 from .side_files import read_side, write_side
@@ -33,23 +33,23 @@ from .store import DISPLAY_TZ, Store, record_move
 KINDS = {
     'datasources': {
         'label': 'Log sources',
-        'one': 'log-source set',
+        'one': 'set of log sources',
         'url': '/datasources/{n}',
         'list': '/datasources',
         'rename': True,
         'duplicate': True,
     },
     'threats': {
-        'label': 'Threat scenarios',
-        'one': 'threat scenario',
+        'label': 'Threats',
+        'one': 'threat',
         'url': '/threats/{n}',
         'list': '/threats',
         'rename': True,
         'duplicate': True,
     },
     'techniques': {
-        'label': 'Detection scores (technique files)',
-        'one': 'technique file',
+        'label': 'Score files',
+        'one': 'score file',
         'url': '/techniques/{n}',
         'list': '/techniques',
         'rename': True,
@@ -64,15 +64,15 @@ KINDS = {
         'duplicate': True,
     },
     'assessments': {
-        'label': 'Threat assessments',
-        'one': 'threat assessment',
+        'label': 'Assessments',
+        'one': 'assessment',
         'url': '/assess/{n}',
-        'list': '/assess',
+        'list': '/assessments',
         'rename': False,
         'duplicate': False,
     },
     'rules': {
-        'label': 'Detection rules',
+        'label': 'Rules',
         'one': 'rule set',
         'url': '/rules?set={n}',
         'list': '/rules',
@@ -80,11 +80,21 @@ KINDS = {
         'duplicate': True,
     },
     'runs': {'label': 'Runs', 'one': 'run', 'url': '/runs/{n}', 'list': '/runs', 'rename': False, 'duplicate': False},
+    'results': {
+        'label': 'Reports',
+        'one': 'report',
+        'url': '/other-reports/results/{n}',
+        'list': '/reports',
+        'rename': True,  # its title: services/ext/results.py
+        'duplicate': False,
+    },
 }
+FOLDERS = ('runs', 'results')  # kinds that are a folder and are not versioned
 NAME_RE = re.compile(r'^[a-z0-9][a-z0-9_\-]{1,62}$')
 # technique files are also named "<log sources>.<rule set>" (services/rulesets.py)
 TECH_NAME = re.compile(r'[a-z0-9][a-z0-9_\-]{1,62}(\.[a-z0-9][a-z0-9_\-]{1,62})?')
 RUN_RE = re.compile(r'^[0-9]{8}-[0-9]{6}-[a-z]+-[a-z0-9-]+$')
+RESULT_RE = re.compile(r'([a-z0-9]+(?:-[a-z0-9]+)*)\.([0-9]{8}-[0-9]{6}-[0-9]{1,3}(?:-restored(?:-[0-9]+)?)?)')
 
 
 def _now() -> dt.datetime:
@@ -136,16 +146,29 @@ def _gitignore(settings: Settings) -> None:
     if os.path.exists(gi):
         with open(gi) as f:
             cur = f.read().split()
-    if 'trash/runs/' not in cur:
-        with open(gi, 'a') as f:
-            f.write('trash/runs/\n')
+    for want in ('trash/runs/', 'trash/results/'):
+        if want not in cur:
+            with open(gi, 'a') as f:
+                f.write(f'{want}\n')
+
+
+def folder_of(settings: Settings, kind: str, name: str) -> str:
+    """The folder of a run, or of a result of a plugin: "<plugin>.<result>" is plugin-results/<plugin>/<result>."""
+    if kind == 'runs':
+        return os.path.join(settings.data, 'runs', name)
+    m = RESULT_RE.fullmatch(name)
+    if not m:
+        raise FileNotFoundError(name)
+    return os.path.join(settings.plugin_results, *m.groups())
 
 
 # ------------------------------------------------------------------ existence and users
 def exists(settings: Settings, kind: str, name: str) -> bool:
     """True if an item of this kind and name exists."""
     if kind == 'runs':
-        return bool(RUN_RE.match(name)) and os.path.isdir(os.path.join(settings.data, 'runs', name))
+        return bool(RUN_RE.match(name)) and os.path.isdir(folder_of(settings, kind, name))
+    if kind == 'results':
+        return bool(RESULT_RE.fullmatch(name)) and os.path.isdir(folder_of(settings, kind, name))
     if kind == 'techniques':
         return bool(TECH_NAME.fullmatch(name or '')) and os.path.exists(
             os.path.join(settings.data, kind, f'{name}.yaml')
@@ -165,6 +188,10 @@ def _load(path: str) -> dict:
         return doc if isinstance(doc, dict) else {}
     except Exception:
         return {}
+
+
+def _own_copy(n: int) -> str:
+    return f'{words.many(n, "run")}, with {"its" if n == 1 else "their"} own copy: {"it stays" if n == 1 else "they stay"} readable'
 
 
 def users(settings: Settings, kind: str, name: str) -> list[tuple[str, str]]:
@@ -202,7 +229,7 @@ def users(settings: Settings, kind: str, name: str) -> list[tuple[str, str]]:
         ]
         rr = [r for r, m in runs.items() if (m.get('params') or {}).get('datasource_file') == name]
         if rr:
-            out.append((f'{len(rr)} run(s) – they keep their own copy, so they stay readable', '/runs'))
+            out.append((_own_copy(len(rr)), '/runs'))
         out += [
             (f"report “{d.get('title') or n}” – keeps its run's copy", f'/reports/{n}')
             for n, d in reports.items()
@@ -216,7 +243,7 @@ def users(settings: Settings, kind: str, name: str) -> list[tuple[str, str]]:
         ]
         rr = [r for r, m in runs.items() if ((m.get('params') or {}).get('threat') or {}).get('name') == name]
         if rr:
-            out.append((f'{len(rr)} run(s) – they keep their own copy, so they stay readable', '/runs'))
+            out.append((_own_copy(len(rr)), '/runs'))
     elif kind == 'techniques':
         out += [
             (f"threat assessment “{d.get('title') or a}”", f'/assess/{a}')
@@ -225,7 +252,7 @@ def users(settings: Settings, kind: str, name: str) -> list[tuple[str, str]]:
         ]
         rr = [r for r, m in runs.items() if (m.get('params') or {}).get('technique_file') == name]
         if rr:
-            out.append((f'{len(rr)} run(s) – they keep their own copy, so they stay readable', '/runs'))
+            out.append((_own_copy(len(rr)), '/runs'))
     elif kind == 'runs':
         out += run_users(name)
     elif kind == 'assessments':
@@ -239,7 +266,7 @@ def users(settings: Settings, kind: str, name: str) -> list[tuple[str, str]]:
     elif kind == 'rules':
         out += [
             (
-                f"threat assessment “{d.get('title') or a}” – scores already saved stay; new ones are not prefilled",
+                f"threat assessment “{d.get('title') or a}” (saved scores stay)",
                 f'/assess/{a}',
             )
             for a, d in assessments.items()
@@ -310,13 +337,13 @@ def delete(settings: Settings, kind: str, name: str, title: str = '') -> dict:
         {'logs': logs, 'rules': rules, 'file': file, 'path': f'trash/techniques/{file}@{stamp}.yaml'}
         for logs, rules, file in scores_of(settings, kind, name)
     ]
-    run_from = os.path.join(settings.data, 'runs', name) if kind == 'runs' else ''
-    run_to = os.path.join(settings.data, 'trash', 'runs', f'{name}@{stamp}') if kind == 'runs' else ''
+    run_from = folder_of(settings, kind, name) if kind in FOLDERS else ''
+    run_to = os.path.join(settings.data, 'trash', kind, f'{name}@{stamp}') if kind in FOLDERS else ''
     with _whole(settings, run_from, run_to):
-        if kind == 'runs':
+        if kind in FOLDERS:
             os.makedirs(os.path.dirname(run_to), exist_ok=True)
             shutil.move(run_from, run_to)
-            rel = f'trash/runs/{name}@{stamp}'
+            rel = f'trash/{kind}/{name}@{stamp}'
         else:
             for folder, n in [(kind, name), *(('techniques', s['file']) for s in scores)]:
                 _make_known(settings, folder, n)
@@ -340,10 +367,10 @@ def delete(settings: Settings, kind: str, name: str, title: str = '') -> dict:
         items.append(entry)
         _write_index(settings, items)
         _git(settings, 'add', '--', 'trash/index.yaml', '.gitignore')
-        paths = ['trash/index.yaml', '.gitignore'] + ([] if kind == 'runs' else [f'{kind}/{name}.yaml', rel])
+        paths = ['trash/index.yaml', '.gitignore'] + ([] if kind in FOLDERS else [f'{kind}/{name}.yaml', rel])
         paths += [p for s in scores for p in (f'techniques/{s["file"]}.yaml', s['path'])]
         _git(settings, 'commit', '-q', '-m', f'Move to Trash: {KINDS[kind]["one"]} {name}', '--', *paths)
-    if kind != 'runs':
+    if kind not in FOLDERS:
         record_move(settings, f'{kind}/{name}.yaml', rel)
     for s in scores:
         record_move(settings, f'techniques/{s["file"]}.yaml', s['path'])
@@ -418,18 +445,19 @@ def restore(settings: Settings, tid: str) -> tuple[str, str]:
     n = 1
     while (
         exists(settings, kind, target)
-        or (kind != 'runs' and os.path.exists(os.path.join(settings.data, kind, f'{target}.yaml')))
+        or (kind not in FOLDERS and os.path.exists(os.path.join(settings.data, kind, f'{target}.yaml')))
         or _scores_back(settings, it, target) is None
     ):
         n += 1
-        target = f'{name[:50]}-restored' + (f'-{n - 1}' if n > 2 else '')
+        target = f'{name if kind == "results" else name[:50]}-restored' + (f'-{n - 1}' if n > 2 else '')
     scores, stay = _scores_back(settings, it, target) or ([], [])
     for _, file in scores:  # made again since, without a score of the user's: the restored one takes its place
         Store(settings, 'techniques').delete(file, f'Make room for the restored scores: {file}')
-    run_from = os.path.join(settings.data, it['path']) if kind == 'runs' else ''
-    run_to = os.path.join(settings.data, 'runs', target) if kind == 'runs' else ''
+    run_from = os.path.join(settings.data, it['path']) if kind in FOLDERS else ''
+    run_to = folder_of(settings, kind, target) if kind in FOLDERS else ''
     with _whole(settings, run_from, run_to):
-        if kind == 'runs':
+        if kind in FOLDERS:
+            os.makedirs(os.path.dirname(run_to), exist_ok=True)
             shutil.move(run_from, run_to)
             paths = ['trash/index.yaml']
         else:
@@ -445,7 +473,7 @@ def restore(settings: Settings, tid: str) -> tuple[str, str]:
         _write_index(settings, items)
         _git(settings, 'add', '--', 'trash/index.yaml')
         _git(settings, 'commit', '-q', '-m', f'Restore from Trash: {KINDS[kind]["one"]} {target}', '--', *paths)
-    if kind != 'runs':
+    if kind not in FOLDERS:
         record_move(settings, it['path'], f'{kind}/{target}.yaml')
     for path, file in scores:
         record_move(settings, path, f'techniques/{file}.yaml')
@@ -459,7 +487,7 @@ def purge(settings: Settings, tid: str) -> dict:
     it = next((x for x in items if x['id'] == tid), None)
     if it is None:
         raise FileNotFoundError(tid)
-    files = [] if it['kind'] == 'runs' else [it['path'], *(s['path'] for s in it.get('scores') or [])]
+    files = [] if it['kind'] in FOLDERS else [it['path'], *(s['path'] for s in it.get('scores') or [])]
     with _whole(settings):
         if files:
             _git(settings, 'rm', '-q', '--', *files)
@@ -467,7 +495,7 @@ def purge(settings: Settings, tid: str) -> dict:
         _git(settings, 'add', '--', 'trash/index.yaml')
         message = f'Delete permanently: {KINDS[it["kind"]]["one"]} {it["name"]}'
         _git(settings, 'commit', '-q', '-m', message, '--', 'trash/index.yaml', *files)
-    if it['kind'] == 'runs':
+    if it['kind'] in FOLDERS:
         p = os.path.join(settings.data, it['path'])
         for root, _dirs, _files in os.walk(p):
             os.chmod(root, 0o755)
@@ -547,7 +575,7 @@ def rename(settings: Settings, kind: str, old: str, new: str) -> None:
         from ..services import rulesets
 
         if old == rulesets.samples.rule_set(settings):
-            raise ValueError('The sample rule set keeps its name. Duplicate it to get a set of your own.')
+            raise ValueError('The sample rule set keeps its name. Duplicate it for another name.')
         if problem := rulesets.name_error(settings, new):
             raise ValueError(problem)
         files = [(f, rulesets.technique_file(logs, new)) for logs, f in rulesets.score_files(settings, old)]

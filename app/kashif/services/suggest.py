@@ -2,7 +2,7 @@
 
 import functools
 import os
-from collections.abc import Container, Iterable
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from ruamel.yaml import YAML
@@ -10,7 +10,6 @@ from ruamel.yaml import YAML
 from . import datasources as dsf
 
 if TYPE_CHECKING:
-    from ..engine.core import Catalogue
     from ..storage.store import Store
 
 HERE = os.path.dirname(__file__)
@@ -22,6 +21,7 @@ SYSTEMS = [
     ('network', ['Network Devices']),
     ('m365', ['Office Suite', 'SaaS']),
     ('identity', ['Identity Provider']),
+    ('cloud', ['IaaS']),
 ]
 
 
@@ -95,24 +95,3 @@ def spelling_warnings(products: Iterable[str], known: Iterable[str]) -> list[tup
         if variants:
             out.append((p, sorted(variants)[0]))
     return out
-
-
-def grouped_datasources(
-    cat: 'Catalogue', system_platforms: Iterable[list[str] | None], exclude: Container[str]
-) -> tuple[list[tuple[str, list[str]]], list[tuple[str, list[str]]]]:
-    """Data-source picker: [(group label, [names])], names on the file's platforms first,
-    the rest under 'Other platforms: <group>'. Groups = ATT&CK data source (STIX 18.1)."""
-    plats = set()
-    allp = False
-    for ps in system_platforms:
-        if not ps or 'all' in [p.lower() for p in ps]:
-            allp = True
-        plats |= set(ps)
-    match, other = {}, {}
-    for title, entries in cat.grouped():
-        for e in entries:
-            if e['name'] in exclude:
-                continue
-            on = allp or bool(set(e['platforms']) & plats)
-            (match if on else other).setdefault(title, []).append(e['name'])
-    return (list(match.items()), [(f'Other platforms: {t}', n) for t, n in other.items()])

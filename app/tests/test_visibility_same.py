@@ -182,10 +182,18 @@ def test_visibility_that_an_older_version_made_is_calculated_again(client, data_
     _older(s, first)
     _older(s, run)
     page = text(client.get(f'/assess/{aid}/results'))
-    assert 'id="old-visibility"' in page and 'one point too low' in page
+    assert 'id="old-visibility"' in page and 'calculated by an older version' in page
     assert 'id="old-visibility"' in client.get(f'/techniques/{file}').text
-    # opening step 3 (or updating the results) works the visibility out again, once; the score set by hand stays
-    r = client.get(f'/assess/{aid}/detection', follow_redirects=False)
+    # opening steps 2 and 3 shows the old numbers and starts nothing; the button (or updating the results) works them out again, once.
+    # Before that no score is saved on top of the old numbers. The score set by hand stays.
+    for step in ('logs', 'detection'):
+        r = client.get(f'/assess/{aid}/{step}', follow_redirects=False)
+        assert r.status_code == 200 and 'id="old-visibility"' in r.text and f'/assess/{aid}/calculate' in r.text
+    assert wz.get(s, aid)['techgen_run'] == first
+    data = {'base': fs.head(file), 't-0-id': 'T1204.002', 't-0-d-0-score': '1'}
+    r = client.post(f'/assess/{aid}/detection', data=data, follow_redirects=False)
+    assert r.status_code == 422 and 'Press “Update” first' in text(r) and wz.get(s, aid)['run'] == run
+    r = client.post(f'/assess/{aid}/calculate', follow_redirects=False)
     assert r.status_code == 303 and r.headers['location'] == f'/assess/{aid}/logs'
     page = text(client.get(f'/assess/{aid}/logs'))
     assert 'id="renewed"' in page and wz.get(s, aid)['techgen_run'] != first

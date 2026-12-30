@@ -1,0 +1,23 @@
+{
+  "id": "starts-a-process",
+  "name": "Starts a process",
+  "version": "1.0.0",
+  "author": "Nobody",
+  "licence": "none",
+  "about": "Tries to start a program, and hides the refusal.",
+  "needs": {
+    "interface": "1.0",
+    "data": "1.0",
+    "experimental": true
+  },
+  "kind": "report",
+  "reads": [
+    "rules"
+  ],
+  "proposes": [],
+  "takes": [],
+  "params": [],
+  "limits": {
+    "seconds": 10
+  }
+}

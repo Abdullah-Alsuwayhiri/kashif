@@ -120,7 +120,7 @@ def test_dropdown_labels_match_official_table(cov):
 def test_zero_is_none_not_bad_and_fair_has_no_invented_text(cov):
     t = html.unescape(page(cov))
     assert '0 - None: Do not know / not documented / not applicable' in t
-    assert '0 = None: “do not know / not documented / not applicable”' in t and 'it does not mean bad' in t
+    assert 'It does not mean bad' in t
     for dim in ('timeliness', 'consistency'):
         sel = re.search(rf'<select name="e-0-dq_{dim}".*?</select>', t, re.S).group(0)
         assert '>2 - Fair</option>' in sel and '>4 - Very good</option>' in sel

@@ -6,19 +6,33 @@ It writes the same choices as the ways page, through services/ways.apply(). The 
 from typing import Annotated
 from urllib.parse import quote, urlencode
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.datastructures import FormData
 
 from ..engine.attack import attack
-from ..services import hints, plugins, review, rulesets
+from ..services import asked as asked_
+from ..services import hints, overview, plugins, review, rulesets, ways_excel
 from ..services import myrules as mr
 from ..services import samples as smp
 from ..services import ways as wy
 from ..services import wizard as wz
+from . import rules as rules_page
 from . import ways
-from .common import S, SetName, base_of, known_set, my_rules, one_change, render, rulestore, save_rules, tstore
-from .forms import PageForm, PageRoute
+from .common import (
+    S,
+    SetName,
+    base_of,
+    known_set,
+    local_today,
+    my_rules,
+    one_change,
+    render,
+    rulestore,
+    save_rules,
+    tstore,
+)
+from .forms import MAX_UPLOAD, PageForm, PageRoute
 
 router = APIRouter(route_class=PageRoute)
 
@@ -32,7 +46,7 @@ def _place(name: str, threat: str) -> dict:
         'threat': threat,
         'step3': bool(doc),
         'back': f'/assess/{aid}/detection' if doc else f'/rules?set={quote(name)}',
-        'back_text': f'Back to step 3 of “{doc["title"]}”' if doc else 'Back to my rules',
+        'back_text': 'Back to assessment' if doc else 'Back to rules',
         'assessment': doc['title'] if doc else scenario,
     }
 
@@ -49,7 +63,38 @@ def _env(name: str, threat: str) -> wy.Env:
 
 
 def _queue(name: str, threat: str) -> dict:
-    return review.of_set(S(), name, ways.threat_ids(threat))
+    """The questions, those of the threat that was assessed last first."""
+    q, last = review.of_set(S(), name, ways.threat_ids(threat)), None if threat else overview.last_threat(S(), name)
+    return review.first(q, last['ids']) if last else q
+
+
+def _side(q: dict, name: str, threat: str, here: set[str]) -> dict:
+    """The list beside the question: the techniques to answer in their order, those that wait for an owner, and those that need nothing."""
+    att, core, saved = attack(S().core), S().core, rulesets.read_ways(S(), name)
+    line = lambda t, sign, text, url: {
+        'id': t,
+        'name': att.name(t),
+        'sign': sign,
+        'text': text,
+        'url': url,
+        'on': t in here,
+    }
+    of = lambda t: len(wy.rows(core, saved, t))
+    n = lambda k, word: f'{k} {word}{"" if k == 1 else "s"}'
+    todo = [line(t, '?', n(of(t), 'way') + ' to answer', _link(name, threat, t=t)) for t in [*q['quick'], *q['choice']]]
+    owner = [line(t, '…', 'waits for the owner', _link(name, threat, t=t, change='1')) for t in q['owner']]
+    env, done = _env(name, threat), []
+    for t in q['answered']:
+        r = wy.result(core, saved, t, env)
+        done.append(
+            line(
+                t,
+                '✓',
+                f'{r["covered"]} of {n(r["applicable"], "way")}' if r else '',
+                _link(name, threat, t=t, change='1'),
+            )
+        )
+    return {'todo': todo, 'owner': owner, 'done': done}
 
 
 def _page(
@@ -90,6 +135,7 @@ def _page(
         'att': att,
         'note': wy.NOTE,
         'wide': False,
+        'side': _side(q, name, threat, {tid} if tid else set()),
         'query': urlencode({k: v for k, v in {'set': name, 'threat': threat}.items() if v}),
         **_place(name, threat),
         **kw,
@@ -107,6 +153,8 @@ def _page(
     if not tid and q['quick']:
         shown = (kw.get('shown') or q['quick'])[: review.QUICK]
         cards = [review.card(core, att, rules, saved, env, t, q['open'].get(t, ())) for t in shown]
+        for x in ctx['side']['todo']:
+            x['on'] = x['id'] in shown
         by_label = {mr.label(r): r for r in rules}
         for c in cards:
             for a in c['asks']:
@@ -117,6 +165,7 @@ def _page(
     order = review.screens(q, rules, saved)
     if not tid:
         tid, rule = order[0]
+        ctx['side'] = _side(q, name, threat, {tid})
     waiting = None if change or tid not in q['open'] else q['open'][tid]
     c = review.card(core, att, rules, saved, env, tid, waiting, bool(split))
     if not c['asks'] and waiting is not None:
@@ -126,7 +175,16 @@ def _page(
         one = {'id': '', 'rules': [], 'n': 0, 'of': 0, 'fits': {}}
     reasons = {q['open'].get(tid, {}).get(x) for x in one['rules']} - {None}
     skip = review.after(order, order, (tid, one['id'])) if (tid, one['id']) in order else None
+    at = order.index((tid, one['id'])) if (tid, one['id']) in order else 0
+    waits = {
+        x['rule']: x['day'] for x in asked_.waiting(rules, rulesets.read_asked(S(), name)) if x['technique'] == tid
+    }
     ctx |= {
+        'before': _link(name, threat, t=order[at - 1][0], r=order[at - 1][1]) if at else '',
+        # an answer that is there already is shown; for a rule that was never asked about nothing is filled in
+        'known': all(q['open'].get(tid, {}).get(x) not in ('new',) and x not in waits for x in one['rules'])
+        and c['reviewed'],
+        'waits': next((waits[x] for x in one['rules'] if x in waits), ''),
         'c': c,
         'one': one,
         'why': next(iter(reasons), '') if c['reviewed'] else '',
@@ -223,15 +281,38 @@ Answers = tuple[
 ]  # what to apply, (technique, rule) answered, errors
 
 
+def _hand_over(name: str, pairs: list[tuple[str, tuple]]) -> None:
+    """Save "Not my rule" for these (technique, rule key) pairs, as a version of its own. The rules and the ways stay as they are."""
+    rules = my_rules(name)
+    marks = asked_.hand_over(rulesets.read_asked(S(), name), rules, pairs, local_today().isoformat())
+    text = mr.dump({'rules': rules, 'ways': rulesets.read_ways(S(), name), 'asked': marks})
+    tids = list(dict.fromkeys(t for t, _ in pairs))
+    message = f'Waiting for the owner: {", ".join(tids[:5])}{" …" if len(tids) > 5 else ""}'
+    rulestore().save_version(name, text, message)
+
+
+def _handed(form: FormData, name: str) -> list[tuple[str, tuple]]:
+    """The (technique, rule key) pairs that got "Not my rule": the button owner of one question, or ans/... = owner on the short list."""
+    keys = {mr.label(r): mr.key(r) for r in my_rules(name)}
+    out = []
+    for tid in map(str, form.getlist('t')):
+        if form.get('owner'):
+            out += [(tid, keys[x]) for x in map(str, form.getlist('rule')) if x in keys]
+        for i in map(str, form.getlist(f'ask/{tid}')):
+            if form.get(f'ans/{tid}/{i}') == 'owner':
+                out += [(tid, keys[x]) for x in map(str, form.getlist(f'rule/{tid}/{i}')) if x in keys]
+    return out
+
+
 def _quick(form: FormData, name: str, saved: dict) -> Answers:
-    """What the yes-or-no questions post: ans/<technique>/<rule id> = yes, no, na or nothing (later); rule/<technique>/<rule id> = the
+    """What the yes-or-no questions post: ans/<technique>/<rule id> = yes, no, na, owner (_handed) or nothing (later); rule/<technique>/<rule id> = the
     labels of the rules it is about. "Cannot happen here" is about the way, so it holds for every rule."""
     core, posted, answered, errors = S().core, {}, [], []
     keys = {mr.label(r): mr.key(r) for r in my_rules(name)}
     for tid in map(str, form.getlist('t')):
         rows = wy.rows(core, saved, tid)
         ids = [str(x) for x in form.getlist(f'ask/{tid}')]
-        given = {i: str(form.get(f'ans/{tid}/{i}') or '') for i in ids}
+        given = {i: str(form.get(f'ans/{tid}/{i}') or '').replace('owner', '') for i in ids}
         if not rows or not any(given.values()):
             continue
         about = {i: [str(x) for x in form.getlist(f'rule/{tid}/{i}')] for i in ids}
@@ -239,7 +320,7 @@ def _quick(form: FormData, name: str, saved: dict) -> Answers:
         said = [x for i in ids if given[i] for x in about[i]]
         if 'na' in given.values():
             if yes:
-                errors.append(f'{tid}: a rule catches it, and it cannot happen here. Choose one of the two.')
+                errors.append(f'{tid}: “Yes” and “Not applicable” together. Choose one.')
             said = [x for i in ids for x in about[i]]
             posted[tid] = [{'way': rows[0]['way'], 'own': rows[0]['own'], 'choice': wy.NA, 'rules': []}]
         else:
@@ -251,14 +332,14 @@ def _quick(form: FormData, name: str, saved: dict) -> Answers:
 
 
 def _card(form: FormData, name: str, saved: dict, tid: str) -> Answers:
-    """What one question posts: rule (the labels it is about), and per way n: catch/<n> (the rule catches it), more/<n> (one more rule,
+    """What one question posts: rule (the labels it is about), and per way n: catch/<n> (1 = the rule catches it, 0 = it does not), more/<n> (one more rule,
     typed), na/<n>, repeats/<n> (the way it is counted as one with). The other rules of a way stay."""
     rows, keys = wy.rows(S().core, saved, tid), {mr.label(r): mr.key(r) for r in my_rules(name)}
     about = [str(x) for x in form.getlist('rule')]
     choices: list[dict] = []
     for n, w in enumerate(rows):
         extra = ' '.join(str(form.get(f'more/{n}') or '').split())
-        on = [x for x in w['rules'] if x not in about] + (about if form.get(f'catch/{n}') else [])
+        on = [x for x in w['rules'] if x not in about] + (about if form.get(f'catch/{n}') == '1' else [])
         on += [extra] if extra else []
         to = str(form.get(f'repeats/{n}') or '')
         if w['choice'] == wy.OTHER and not w['repeats'] and not to and not on:
@@ -279,6 +360,13 @@ def _card(form: FormData, name: str, saved: dict, tid: str) -> Answers:
     return {tid: choices}, [(tid, keys[x]) for x in about if x in keys], []
 
 
+def _open_answers(form: FormData) -> int:
+    """How many ways of the question have no answer yet (ask-way = the numbers of the ways the page asked about). "No to the rest" (rest)
+    answers them. Kashif itself never says No for somebody."""
+    said = lambda n: form.get(f'catch/{n}') or form.get(f'na/{n}') or form.get(f'repeats/{n}')
+    return 0 if form.get('rest') else sum(not said(n) for n in map(str, form.getlist('ask-way')))
+
+
 def _no_rule(
     form: FormData, core: str, saved: dict, rules: list[dict], tids: list[str]
 ) -> tuple[dict[str, list[dict]], list[dict], list[str]]:
@@ -294,9 +382,7 @@ def _no_rule(
             r = by_label.get(pick.casefold())
             if r is None:
                 errors.append(
-                    f'{t}: '
-                    + (f'there is no rule “{pick}”. ' if pick else '')
-                    + 'Pick one of your rules from the list.'
+                    f'{t}: ' + (f'there is no rule “{pick}”. ' if pick else '') + 'Choose a rule from the list.'
                 )
             elif t not in r['techniques']:
                 r['techniques'] = [*r['techniques'], t]
@@ -312,7 +398,7 @@ def review_start(request: Request, name: SetName = '') -> Response:
     if not waiting:
         return RedirectResponse(f'/rules?set={quote(name)}', status_code=303)
     threats = [
-        {'title': a['doc'].get('title') or a['id'], 'threat': f'a:{a["id"]}', 'back': 'step 3 of your assessment'}
+        {'title': a['doc'].get('title') or a['id'], 'threat': f'a:{a["id"]}', 'back': 'the assessment'}
         for a in wz.listing(s)
         if bool(a['doc'].get('sample')) == sample and rulesets.chosen(s, a['doc']) == name
     ]
@@ -366,15 +452,20 @@ def review_save(
     if (form.get('base') or '') != base_of(name):
         return again(
             409,
-            [
-                'This rule set was changed in another window. Nothing was saved. Your answers are still below; save again.'
-            ],
+            ['Not saved: the rule set changed in another window. The answers are still below; save again.'],
         )
-    if kind == 'none':  # techniques of a threat that no rule is tagged with
+    handed = [] if kind == 'none' else _handed(form, name)
+    if form.get('owner'):  # nothing else of this page is saved
+        posted, answered, errors = {}, [], []
+    elif kind == 'none':  # techniques of a threat that no rule is tagged with
         posted, rules, errors = _no_rule(form, core, saved, rules, tids)
         answered = []
     else:
         posted, answered, errors = _card(form, name, saved, one) if one else _quick(form, name, saved)
+        if one and (n := _open_answers(form)):
+            errors = [
+                f'{n} way{"s have" if n != 1 else " has"} no answer yet. Say Yes or No for each, or press “No to the rest”.'
+            ]
     out = wy.apply(core, att, rules, saved, posted)
     if errors or out.errors:
         return again(422, errors + out.errors)
@@ -393,6 +484,12 @@ def review_save(
         message = f'Ways: {", ".join(about[:5])}{" …" if len(about) > 5 else ""}'
         save_rules(out.rules, message, name, ways=out.ways, answered=answered)
         query = {'done': done, 'was': was, 'now': base_of(name)}
+    if handed:
+        was = query.get('was') or base_of(name)
+        _hand_over(name, handed)
+        n = len(handed)
+        done = f'{n} question{"s wait" if n != 1 else " waits"} for the owner of the rule'
+        query = {'done': '; '.join(x for x in (query.get('done'), done) if x), 'was': was, 'now': base_of(name)}
     now = review.screens(_queue(name, threat), out.rules, out.ways)
     if one and change:  # the next rule of the technique whose answers are looked at again
         asks = review.questions(one, rules, saved, None, bool(split))
@@ -406,7 +503,7 @@ def review_save(
         nxt = review.after(order, now, (one, rule))  # what the user skipped comes back at the end
         query |= {'split': split} if nxt and nxt[0] == one else {}
     else:
-        nxt = now[0] if kind == 'quick' and not answered and now else None
+        nxt = now[0] if kind == 'quick' and not answered and not handed and now else None
     query |= {'t': nxt[0], 'r': nxt[1]} if nxt else {}
     return RedirectResponse(_link(name, threat, **query), status_code=303)
 
@@ -431,7 +528,86 @@ def review_undo(
     rs.save_version(name, rs.read(name, was), 'Ways: the last answers taken back')
     if to == 'rules':
         return RedirectResponse(f'/rules?{urlencode({"set": name, "saved": "undone"})}', status_code=303)
-    return RedirectResponse(_link(name, threat, done='Taken back. The question is open again.'), status_code=303)
+    return RedirectResponse(_link(name, threat, done='Undone'), status_code=303)
+
+
+# ---------------------------------------------------------------- the questions that wait for the owner of a rule, as Excel
+def _questions(name: str) -> list[dict]:
+    """[{'technique', 'rule', 'day', 'ways': rows of the counted ways}] of the questions that wait."""
+    core, rules, saved = S().core, my_rules(name), rulesets.read_ways(S(), name)
+    return [
+        {**x, 'ways': [w for w in wy.rows(core, saved, x['technique']) if w['choice'] not in wy.REASONS]}
+        for x in asked_.waiting(rules, rulesets.read_asked(S(), name))
+    ]
+
+
+@router.get('/rules/owner/questions.xlsx')
+def owner_questions(name: SetName = '') -> Response:
+    """The questions that wait for the owner of a rule: one row per way, to answer with Yes or No. Never the search of a rule."""
+    name = known_set(name)
+    return Response(
+        ways_excel.questions(attack(S().core), _questions(name)),
+        media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition': f'attachment; filename="questions-{name}-{local_today().isoformat()}.xlsx"'},
+    )
+
+
+@router.post('/rules/owner/answers', response_class=HTMLResponse)
+def owner_answers(request: Request, file: UploadFile, name: SetName = '') -> Response:
+    """Read the answers of the owner and save them like answers of the page. A question with an empty row keeps waiting."""
+    data = file.file.read(MAX_UPLOAD + 1)
+    return _owner_answers(request, file.filename or '', data, known_set(name))
+
+
+@one_change
+def _owner_answers(request: Request, filename: str, data: bytes, name: str) -> Response:
+    core, att = S().core, attack(S().core)
+    refuse = lambda *errors: rules_page.rules_list(request, name, 422, errors=list(errors)[:20])
+    if len(data) > MAX_UPLOAD:
+        return refuse('The file is larger than 5 MB.')
+    table = mr.raw_table(filename, data) if filename.lower().endswith('.xlsx') else []
+    if not ways_excel.is_questions(table):
+        return refuse(
+            'This is not the Excel file with the questions. Download it here, fill in the yellow column, and upload it again.'
+        )
+    given, problems = ways_excel.read_questions(table)
+    wait = {(x['rule'].casefold(), x['technique']): x for x in _questions(name)}
+    keys = {mr.label(r): mr.key(r) for r in my_rules(name)}
+    rules, saved, answered, half = my_rules(name), rulesets.read_ways(S(), name), [], 0
+    for at, said in given.items():
+        if not (x := wait.get(at)) or not any(said.values()):
+            continue
+        if not all(said.get(wy.norm(w['way'])) for w in x['ways']):
+            half += 1
+            continue
+        tid, rows = x['technique'], wy.rows(core, saved, x['technique'])
+        form = [('rule', x['rule'])]
+        for n, w in enumerate(rows):  # what is said about the way itself stays
+            form += [(f'na/{n}', '1')] if w['choice'] == wy.NA else []
+            form += [(f'repeats/{n}', w['repeats'])] if w['repeats'] else []
+            form += [(f'catch/{n}', '1')] if said.get(wy.norm(w['way'])) == 'yes' else []
+        out = wy.apply(core, att, rules, saved, _card(FormData(form), name, saved, tid)[0])
+        problems += out.errors
+        rules, saved = out.rules, out.ways
+        answered.append((tid, keys[x['rule']]))
+    if problems:
+        return refuse(*problems)
+    n = len(answered)
+    left = len(wait) - n
+    if not n:
+        return refuse(
+            f'No question has an answer for every way yet. Nothing was saved; {left} still wait{"" if left != 1 else "s"}.'
+        )
+    was = base_of(name)
+    save_rules(
+        rules, f'Answers of the owners: {n} question{"s" if n != 1 else ""}', name, ways=saved, answered=answered
+    )
+    done = f'{n} question{"s" if n != 1 else ""} answered' + (
+        f', {left} still wait{"" if left != 1 else "s"}' if left else ''
+    )
+    done += f' ({half} of them only half answered)' if half else ''
+    query = {'set': name, 'tab': 'owner' if left else '', 'saved': done, 'was': was, 'now': base_of(name)}
+    return RedirectResponse('/rules?' + urlencode({k: v for k, v in query.items() if v}), status_code=303)
 
 
 # ---------------------------------------------------------------- help, on request only

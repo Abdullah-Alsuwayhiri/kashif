@@ -38,7 +38,7 @@ def test_the_name_of_the_threat_is_used_everywhere_and_never_over_the_users_text
     doc = rpt.apply_form(doc, posted(doc, threat_name='Invoice phishing'))
     res_, doc = shown(res, rpt.load(rpt.dump(doc)))
     assert doc['title'] == rpt.title_for('Invoice phishing') and doc['groups'][0]['name'] == 'Invoice phishing'
-    assert 'used by Invoice phishing.' in doc['texts']['purpose']['text']
+    assert 'of Invoice phishing.' in doc['texts']['purpose']['text']
     assert 'Threat profile: Invoice phishing' in asm.matrices(res_, CORE, 'print')['threat']
     assert 'paper-report' not in rpt.dump(doc) and res['groups'][0]['name'] == 'paper-report'  # the run is not changed
     # texts of the user's own
@@ -56,8 +56,8 @@ def test_a_threat_of_one_group_has_nothing_to_count():
     """No "combines 1 group", no counts and no legend in the threat matrix; several groups as before."""
     techs = [technique('T1059.001'), technique('T1053.005')]
     one, two = result(techs), result(techs, groups=('A', 'B'))
-    assert rpt.generated(one)['threat_intro'] == 'The threat profile is one group: paper-report.'
-    assert rpt.generated(two)['threat_intro'].startswith('The threat profile combines 2 groups. A darker cell means')
+    assert rpt.generated(one)['threat_intro'] == 'One group: paper-report.'
+    assert rpt.generated(two)['threat_intro'].startswith('2 groups.')
     for layout in ('screen', 'print'):
         a, b = asm.matrices(one, CORE, layout)['threat'], asm.matrices(two, CORE, layout)['threat']
         assert (
@@ -78,7 +78,7 @@ def test_the_detection_matrix_shows_the_ways_and_next_steps_name_the_open_ones()
     ]
     res = result(techs)
     m = asm.matrices(res, CORE)
-    assert '>2 · Fair · 2 of 6</text>' in m['detection'] and '>-1 · None · 0 of 2</text>' in m['detection']
+    assert '>2 · Fair · 2 of 6</text>' in m['detection'] and '>None · 0 of 2</text>' in m['detection']
     assert '>2 · Fair</text>' in m['detection'] and 'of 6' not in m['visibility']
     assert 'T1053.005 Name of T1053.005: detection 2 (Fair, 40%) – 2 of 6 ways have a rule' in m['detection']
     for svg in (m['detection'], asm.matrices(res, CORE, 'print')['detection']):
@@ -105,21 +105,21 @@ def test_gap_rows_name_the_open_ways_one_row_per_technique():
     )
     rows = [(r['techniques'], r['gap'], r['recommendation']) for r in rpt.suggested_gaps(res)]
     assert rows == [
-        ('T1105', 'No data to see these techniques.', 'Collect: Command Execution.'),
+        ('T1105', 'Not visible.', 'Add logs: Command Execution.'),
         (
             'T1566.001',
-            'No rule, although the data is collected.',
-            'Its ways are not checked yet: check them first. Build and test detection use cases for this technique.',
+            'Visible, no rule.',
+            'Review its ways first. Write and test a rule.',
         ),
         (
             'T1486',
-            'No rule, although the data is collected: 0 of 2 ways have a rule.',
-            'Build and test detection use cases for the open ways: way 1; way 2.',
+            'Visible, no rule: ways 0 of 2.',
+            'Write rules for: way 1; way 2.',
         ),
         (
             'T1053.005',
-            'Partly covered: 1 of 2 ways has a rule.',
-            'Build and test detection use cases for the open way: way 2.',
+            'With a rule, ways open: ways 1 of 2.',
+            'Write a rule for: way 2.',
         ),
     ]
     # a report from before: rows still as generated then are generated again, a changed row and a removed one are not
@@ -138,7 +138,7 @@ def test_gap_rows_name_the_open_ways_one_row_per_technique():
     _, doc = shown(res, {**report(res), 'gaps': then})
     assert [r['techniques'] for r in doc['gaps']] == ['T1566.001', 'T1486', 'T1053.005']
     # and a report of the version that had one row per technique with open ways, but still said "these techniques"
-    rows = [{**then[0], 'techniques': 'T1566.001'}, *rpt.suggested_gaps(res)[2:]]
+    rows = [{**then[0], 'techniques': 'T1566.001'}, *rpt.suggested_gaps(res, rpt.THEN)[2:]]
     _, doc = shown(res, {**report(res), 'gaps': rows})
     assert doc['gaps'] == rpt.suggested_gaps(res)[1:]
     mine = {**then[0], 'recommendation': 'Ask the SOC.'}
@@ -149,19 +149,17 @@ def test_gap_rows_name_the_open_ways_one_row_per_technique():
 
 
 def test_the_row_of_techniques_without_a_rule_counts_them():
-    """ "this technique" for one; the ways are asked for only where a run has reviewed ways, and MITRE has some."""
+    """ "a rule" for one; the ways are asked for only where a run has reviewed ways, and MITRE has some."""
     text = lambda *techs: [(r['techniques'], r['recommendation']) for r in rpt.suggested_gaps(result(list(techs)))]
     a, b, seen = technique('T1486', det=-1), technique('T1047', det=0), technique('T1105', ways=['A'])
     build = 'Build and test detection use cases for '
-    assert text(a) == [('T1486', build + 'this technique.')]
-    assert text(a, b) == [('T1486, T1047', build + 'these techniques.')]
-    assert text(a, b, seen) == [
-        ('T1486, T1047', f'Their ways are not checked yet: check them first. {build}these techniques.')
-    ]
+    assert text(a) == [('T1486', 'Write and test a rule.')]
+    assert text(a, b) == [('T1486, T1047', 'Write and test rules.')]
+    assert text(a, b, seen) == [('T1486, T1047', 'Review their ways first. Write and test rules.')]
     none = technique('T1070.001', det=-1, no_ways=True)
     assert [r for _, r in text(a, none, seen)] == [
-        f'Its ways are not checked yet: check them first. {build}this technique.',
-        build + 'this technique.',
+        'Review its ways first. Write and test a rule.',
+        'Write and test a rule.',
     ]
     old = [
         {
@@ -180,7 +178,7 @@ def test_techniques_have_their_names_in_the_summary_and_the_gaps():
     assert rpt.with_names('T1486, T9999,Mine (T1047), ', res) == ['Name of T1486 (T1486)', 'T9999', 'Mine (T1047)']
     texts = rpt.generated(res)
     assert (
-        'is partly covered (detected, but not in every known way): Name of T1047 (T1047).' in texts['gaps_intro']
+        'With a rule, ways open: 1 (Name of T1047 (T1047)).' in texts['gaps_intro']
         and '1. Name of T1486 (T1486): ' in texts['summary']
     )
     assert rpt.suggested_gaps(res)[0]['techniques'] == 'T1486'  # the report keeps the IDs
@@ -198,14 +196,12 @@ def test_the_data_quality_says_what_is_a_starting_value():
     """One line above the table while something is unreviewed; a log source with two entries counts once."""
     row = lambda name, start, v=3: {'name': name, 'systems': '', 'scores': [v] * 5, 'start': start}
     line = rpt.quality_start
-    end = ': 3 is a starting value, not a measurement.'
-    assert (
-        line([row('A', True), row('B', True), row('B', True)]) == 'None of these 2 log sources has been reviewed' + end
-    )
-    assert line([row('A', True), row('B', False)]) == '1 of these 2 log sources has not been reviewed' + end
-    assert line([row('A', True)]) == 'This log source has not been reviewed' + end
+    end = ' 3 is a starting value, not a measurement.'
+    assert line([row('A', True), row('B', True), row('B', True)]) == 'Logs not reviewed: 2 of 2.' + end
+    assert line([row('A', True), row('B', False)]) == 'Logs not reviewed: 1 of 2.' + end
+    assert line([row('A', True)]) == 'Logs not reviewed: 1 of 1.' + end
     assert line([row(x, True, v) for x, v in (('A', 3), ('B', 2))]).endswith(
-        'their scores are starting values, not measurements.'
+        'Their scores are starting values, not a measurement.'
     )
     assert line([row('A', False)]) == line([]) == ''
 
@@ -213,11 +209,10 @@ def test_the_data_quality_says_what_is_a_starting_value():
 def test_the_introduction_of_the_gaps_leaves_out_a_count_of_zero():
     text = lambda *techs: rpt.generated(result(list(techs)))['gaps_intro']
     blind, no_rule, good = technique('T1105', vis=0, det=-1), technique('T1486', det=0), technique('T1047')
-    end = ' The table lists what to do first.'
-    assert text(blind, no_rule) == '1 technique lacks data and 1 technique has data but no detection.' + end
-    assert text(no_rule, good) == '1 technique has data but no detection.' + end
-    assert text(blind, good) == '1 technique lacks data.' + end
-    assert text(good) == 'Every technique has data and a detection.'
+    assert text(blind, no_rule) == 'Not visible: 1. Visible, no rule: 1.'
+    assert text(no_rule, good) == 'Visible, no rule: 1.'
+    assert text(blind, good) == 'Not visible: 1.'
+    assert text(good) == 'Every technique is visible and has a score.'
 
 
 def test_a_report_has_a_summary_that_follows_the_gaps_table():
@@ -227,11 +222,11 @@ def test_a_report_has_a_summary_that_follows_the_gaps_table():
     lines = doc['texts']['summary']['text'].split('\n')
     assert lines == [
         'Average visibility: 50% of the maximum score.',
-        'Average detection: 20% of the maximum score.',
-        'Ways covered: 1 of 4 known ways have a rule (2 of 2 techniques checked).',
+        'Average score: 20% of the maximum.',
+        'Ways: 1 of 4 with a rule (reviewed for 2 of 2 techniques).',
         'Top gaps:',
-        '1. Name of T1486 (T1486): No rule, although the data is collected: 0 of 2 ways have a rule.',
-        '2. Name of T1047 (T1047): Partly covered: 1 of 2 ways has a rule.',
+        '1. Name of T1486 (T1486): Visible, no rule: ways 0 of 2.',
+        '2. Name of T1047 (T1047): With a rule, ways open: ways 1 of 2.',
     ]
     del doc['texts']['summary']
     _, doc = shown(res, doc)
@@ -260,3 +255,18 @@ def test_print_figures_do_not_repeat_the_text_and_never_outgrow_a_page():
 
 def test_the_title_is_safe_in_the_page_margin():
     assert rpt.css_string('A "b" </style>\\') == '"A \\22 b\\22  \\3c \\2f style\\3e \\5c "'
+
+
+def test_a_report_of_1_1_gets_the_words_of_today_and_an_own_text_stays():
+    """1.1.0 wrote "not checked yet" and "catches" into the file. Rows that are still as it wrote them speak like the pages now."""
+    asked = {**technique('T1486', det=-1, ways=['', '']), 'unanswered': ['EDR: New rule']}
+    res = result([technique('T1566.001', det=-1), asked, technique('T1105', ways=['A'])])
+    now = rpt.suggested_gaps(res)
+    old = [{**r, 'recommendation': rpt._words_before(r, rpt.WORDS_1_1)[1]} for r in rpt.suggested_gaps(res, rpt.THEN)]
+    assert 'Its ways are not checked yet: check them first.' in old[0]['recommendation'] and old != now
+    assert any('the rule EDR: New rule catches.' in r['recommendation'] for r in old)
+    _, doc = shown(res, {**report(res), 'gaps': old})
+    assert doc['gaps'] == now
+    mine = {**old[0], 'recommendation': 'Its ways are not checked yet: ask the team.'}
+    _, doc = shown(res, {**report(res), 'gaps': [mine]})
+    assert doc['gaps'] == [mine]

@@ -401,7 +401,7 @@ def _save_generated(
     run.add_input(f'technique-{target}-before.yaml', old, f'techniques/{target}.yaml', head)
     run.kashif_step(
         'Update technique file',
-        f'{where} (version {rev or "same"}); detection scores of the previous version kept for {len(kept)} techniques; '
+        f'{where} (version {rev or "same"}); detection scores of the previous version kept for {len(kept)} technique{"" if len(kept) == 1 else "s"}; '
         f'{len(kept_vis)} manual visibility scores kept, {len(dropped)} reset because their automatic score changed',
     )
     return {'kept': kept, 'dropped': [list(d) for d in dropped], 'kept_visibility': kept_vis}

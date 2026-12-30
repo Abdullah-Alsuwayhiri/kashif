@@ -5,6 +5,7 @@ Reading it back gives the same list of choices as the page's form, and ways.appl
 """
 
 import io
+from collections.abc import Iterable, Mapping
 
 from ..engine.attack import Attack
 from . import myrules
@@ -27,15 +28,20 @@ HEAD = [
 ]
 WIDTHS = [11, 34, 20, 50, 10, 50, 38, 44, 90, 40, 30]
 MITRE, OWN = 'MITRE', 'my own'
-LOOKS_HEAD = 'What the rule looks for: its search, or a short note (optional; only for you, it stays out of reports)'
+LOOKS_HEAD = 'What the rule looks for: its search, or a short note (optional; never in a report)'
 NO_WAYS = (
     'MITRE lists no ways for this technique, so there is nothing to fill in. '
-    'To add a way of your own, write it in the column “way”, and “my own” in “whose way”.'
+    'For an own way, write it in the column “way”, and “my own” in “whose way”.'
 )
 RULES_SHEET = 'My rules'
 RULES, REASON, REPEATS = (HEAD.index(h) for h in ('my rules', 'not counted', 'repeats this way'))
 OLD_NA = 'Not applicable'  # the word for wy.NA in the column "my rule" of the first version of this workbook
-OLD_OTHER = 'Covered by another way of this technique'  # the words for wy.OTHER in the second version
+# the words of earlier versions for the reasons: workbooks from then are still read
+OLD_REASONS = {
+    'Cannot happen in my environment': wy.NA,
+    'Covered by another way of this technique': wy.OTHER,
+    'Repeats another way of this technique': wy.OTHER,
+}
 
 
 def steps_text(steps: list[list[str]]) -> str:
@@ -136,24 +142,24 @@ def workbook(core: str, att: Attack, technique_ids: list[str], rules: list[dict]
         f'Ways to carry out a technique, and your rules for them: {title}',
         '',
         'One row per way. Fill in the yellow columns.',
-        '“my rules”: the rules of yours that detect this way. Pick one from the list, or type several with “;” between them. '
-        'Leave it empty, or write “No rule”, when you have none.',
-        '“not counted”: a reason to leave the way out of the count. “Cannot happen in my environment”: for example a cloud way when '
-        'you have no cloud. “Repeats another way of this technique”: MITRE’s list describes some ways twice; use it for the repeat, '
+        '“my rules”: the rules that detect this way. Pick one from the list, or type several with “;” between them. '
+        'No rule: leave it empty, or write “No rule”.',
+        '“not counted”: a reason to leave the way out of the count. “Not applicable”: it cannot happen in this environment, for example a cloud way '
+        'without a cloud. “Duplicate”: MITRE’s list describes some ways twice; use it for the second one, '
         'so that one way does not count as two. A way has rules or a reason, not both.',
-        '“repeats this way”: for a repeat, the name of the other way, copied from the column “way”. Compare the steps of both under '
-        '“what happens” first: could a rule detect one and miss the other? If yes, or if you are not sure, count both. '
-        'If no, count the one that covers more. The other way must be counted itself.',
+        '“repeats this way”: for a duplicate, the name of the other way, copied from the column “way”. Compare the steps of both under '
+        '“what happens” first: could a rule detect one and miss the other? Yes, or not sure: count both. '
+        'No: count the one that covers more. The other way must be counted itself.',
         'A rule that is not in the list can be typed as “tool: name” (“SIEM: Encoded PowerShell”) or only “name”. Kashif shows the new rules '
         'before it saves anything. A new rule is tagged with the technique and starts with score 1 (Basic).',
-        'On the sheet “My rules” you can write what each rule looks for: its search, or a short note. It helps you to answer the questions. '
+        'The sheet “My rules” has a column for the search of each rule, or a short note. It helps to answer the questions. '
         'An empty cell changes nothing.',
-        'Add a way of your own in an empty row at the bottom: the technique, the way, “my own” in “whose way”, and your choice.',
+        'Own way: an empty row at the bottom with the technique, the way, “my own” in “whose way”, and the choice.',
         '',
-        'Then upload the workbook in Kashif: My environment > Detection rules > Upload a list.',
+        'Upload the workbook in Kashif: Rules > Upload rules.',
         'As soon as one way of a technique has a choice, the technique counts as reviewed, and its empty rows are “No rule”. '
         'A technique without any choice stays “not reviewed”; one that MITRE lists no ways for has one row that says so. '
-        'Rows you delete change nothing. An own way is removed on the page.',
+        'Deleted rows change nothing. An own way is removed on the page.',
         '',
         wy.NOTE,
     ]
@@ -195,8 +201,7 @@ def read(table: list[list], rules: list[dict], ways: dict) -> tuple[dict[str, li
     }
     at.setdefault('my rules', at.get('my rule'))
     cell = lambda line, h: ' '.join(str(line[at[h]] if h in at and at[h] < len(line) else '').split())
-    reasons = {**{v.casefold(): k for k, v in wy.REASONS.items()}, OLD_NA.casefold(): wy.NA}
-    reasons[OLD_OTHER.casefold()] = wy.OTHER
+    reasons = {v.casefold(): k for k, v in wy.REASONS.items()} | {v.casefold(): k for v, k in OLD_REASONS.items()}
     posted: dict[str, list[dict]] = {}
     seen: dict[tuple, int] = {}
     problems = []
@@ -239,3 +244,93 @@ def read(table: list[list], rules: list[dict], ways: dict) -> tuple[dict[str, li
         }
         posted.setdefault(tid, []).append(c)
     return posted, problems
+
+
+# ------------------------------------------------------------------ the questions that wait for the owner of a rule
+ASK = [
+    'rule',
+    'technique',
+    'technique name',
+    'way',
+    'does this rule cover it? (yes or no)',
+    'what happens',
+    'where it leaves traces',
+]
+SAID = ASK[4]
+
+
+def questions(att: Attack, waiting: Iterable[Mapping]) -> bytes:
+    """A workbook to send to the people who own the rules: one row per rule and way. waiting = [{'rule', 'technique', 'ways'}]. It names only
+    the rules that are asked about, and holds the search of none."""
+    import xlsxwriter
+
+    buf = io.BytesIO()
+    wb = xlsxwriter.Workbook(buf, {'in_memory': True, 'strings_to_formulas': False, 'strings_to_urls': False})
+    ws, hs = wb.add_worksheet('Questions'), wb.add_worksheet('How to answer')
+    bold = wb.add_format({'bold': True, 'bg_color': '#E8EEF4', 'border': 1, 'text_wrap': True, 'valign': 'top'})
+    wrap = wb.add_format({'text_wrap': True, 'valign': 'top'})
+    fill = wb.add_format({'bg_color': '#FFF8DC', 'valign': 'top', 'border': 1})
+    ws.write_row(0, 0, ASK, bold)
+    n = 0
+    for x in waiting:
+        for w in x['ways']:
+            n += 1
+            row = [
+                x['rule'],
+                x['technique'],
+                att.name(x['technique']),
+                w['way'],
+                '',
+                steps_text(w['steps']),
+                ', '.join(w['logs']),
+            ]
+            for c, v in enumerate(row):
+                ws.write_string(n, c, v, fill if ASK[c] == SAID else wrap)
+    ws.data_validation(1, 4, max(n, 1), 4, {'validate': 'list', 'source': ['yes', 'no']})
+    for col, width in enumerate([42, 11, 30, 46, 18, 90, 40]):
+        ws.set_column(col, col, width)
+    ws.freeze_panes(1, 0)
+    hs.set_column(0, 0, 118, wrap)
+    lines = [
+        'Questions about your detection rules',
+        '',
+        'An attack technique can be done in several ways. For each way, say whether the rule named in the first column finds it.',
+        'Write “yes” or “no” in the yellow column. Say yes when the rule finds one of the steps under “what happens”.',
+        'If you are not sure, write “no”: the way then shows as a gap, and never as covered by mistake.',
+        'Answer every way of a rule and technique. A question with an empty row stays open.',
+        'Do not change the other columns. Send the file back to the person who sent it.',
+    ]
+    for i, line in enumerate(lines):
+        hs.write_string(i, 0, line, bold if i == 0 else wrap)
+    wb.close()
+    return buf.getvalue()
+
+
+def is_questions(table: list[list]) -> bool:
+    """Is this uploaded table the answers to questions()?"""
+    head = {str(h).strip().lower() for h in table[0]} if table else set()
+    return {'rule', 'technique', 'way', SAID} <= head
+
+
+def read_questions(table: list[list]) -> tuple[dict[tuple[str, str], dict[str, str]], list[str]]:
+    """({(label of the rule in small letters, technique): {way (ways.norm): 'yes', 'no' or ''}}, problems)"""
+    head = [str(h).strip().lower() for h in table[0]]
+    cell = lambda line, h: ' '.join(
+        str(line[i] if (i := head.index(h)) < len(line) and line[i] is not None else '').split()
+    )
+    out: dict[tuple[str, str], dict[str, str]] = {}
+    problems = []
+    for i, line in enumerate(table[1:], 2):
+        rule, tid, way, said = (
+            cell(line, 'rule'),
+            cell(line, 'technique').upper(),
+            cell(line, 'way'),
+            cell(line, SAID).casefold(),
+        )
+        if not (rule or tid or way or said):
+            continue
+        said = {'y': 'yes', 'n': 'no'}.get(said, said)
+        if said not in ('', 'yes', 'no'):
+            problems.append(f'Row {i}: “{said}” is no answer. Write yes or no.')
+        out.setdefault((rule.casefold(), tid), {})[wy.norm(way)] = said
+    return out, problems

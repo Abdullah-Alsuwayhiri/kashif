@@ -6,8 +6,8 @@ Only the latest release receives security fixes.
 
 | Version | Supported |
 |---|---|
-| 1.1.x (the latest release) | ✓ |
-| < 1.1 | – |
+| 1.2.x (the latest release) | ✓ |
+| < 1.2 | – |
 
 ## Reporting a vulnerability
 
@@ -54,3 +54,35 @@ version, the edition (Lite or Full), steps to reproduce and the impact you expec
 
 Kashif stores your log-source descriptions, rule names and reports in its data folder. Treat that folder,
 and any backup or offline bundle made from it, as sensitive.
+
+## Plugins that run as programs of their own
+
+A plugin of this kind is a program somebody wrote. Kashif starts it in a process of its own, gives it a folder with the data you approved, and reads the answer
+it leaves there.
+
+What Kashif does:
+
+- It stops the plugin when its time is over (30 seconds unless its manifest says more, at most 5 minutes), at 512 MB of memory, and at 5 MB for one file.
+- It stops the plugin at once when it opens a network connection, starts another program, writes or deletes a file outside its own folder for answers, or
+  reads in Kashif's data folder.
+- The plugin has Python's standard library and nothing else that is installed for Kashif.
+- What it prints is shown on its own error page and is in no log.
+
+What Kashif does not do: a plugin can read other files on the machine that Kashif itself can read, for example the reference data.
+
+**This stops mistakes. It is no sandbox.** The plugin runs as the same user as Kashif, and a plugin that is written to get out can get out. We tried seven ways:
+
+| Try | Result |
+|---|---|
+| Write a file with the C library (`ctypes`) | **It worked.** |
+| Open a socket with the C library | **It worked.** |
+| Start a program with Python's internal function `_posixsubprocess.fork_exec` | **It worked.** |
+| Write a file by a path that belongs to another open folder (`dir_fd`) | **It worked** when the path looked like the plugin's own. |
+| Find the guard in memory and switch it off | **It worked.** |
+| Open the memory of the process for writing (`/proc/self/mem`) | Stopped. |
+| Write by a path that leads out of the open folder | Stopped. |
+
+Turning on plugins of others, and approving one, are taken only from Kashif's own Settings page: a request that does not say where it comes from is refused too.
+This closes a gap in old browsers. It does not stop a program on the same machine, which can write any header. Kashif has no login, so nothing there can.
+
+So: use a plugin only when you have read it, or trust the person who wrote it.

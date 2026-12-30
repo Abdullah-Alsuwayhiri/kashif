@@ -10,59 +10,45 @@ from kashif.services import wizard as wz
 from kashif.web import common
 from tests.conftest import SAMPLES
 
-GOALS = ['goal-assess', 'goal-coverage', 'goal-logs', 'goal-rules', 'goal-reports', 'goal-sigma']
-
 
 def text(r):
     return html.unescape(r.text)
 
 
-def test_goal_cards_say_what_when_need_get(client):
-    t = client.get('/').text
-    assert re.findall(r'id="(goal-[a-z]+)"', t) == GOALS
+def test_the_first_visit_says_what_to_do_in_three_steps(client):
     page = text(client.get('/'))
-    for title in ['Am I ready for a specific threat?', 'What can my logs see?']:
-        assert f'<span class="c-title">{title}</span>' in page
-    assert (
-        'Add your log sources' in page and 'Add your detection rules' in page
-    )  # setup checklist instead of the setup cards
-    assert 'Find Sigma rules for my gaps' in page and 'My reports' in page
-    assert page.count('<dt>When</dt>') == 2 and page.count('<dt>You get</dt>') == 2  # the two main goals
-    assert 'Nothing yet' in page and 'Try it with sample data' in page
+    steps = re.findall(r'<li><div>([^<]+)</div><a class="ghost do" href="([^"]+)"', page)
+    assert steps == [
+        ('Log sources', '/datasources/new'),
+        ('Rules', '/rules'),
+        ('Assessment of a threat', '/assessments'),
+    ]
+    assert 'Load sample data' in page
 
 
-def test_nav_and_advanced_menu(client):
-    t = text(client.get('/'))
-    nav = t[t.index('<nav') : t.index('</nav>')]
-    groups = re.findall(r'<summary[^>]*>([^<]+)</summary>', nav)
-    assert groups == ['My environment', 'Analyze', 'Results & tools', 'Expert tools']
-    for url, label in [
-        ('/datasources', 'Log sources'),
-        ('/rules', 'Detection rules'),
-        ('/assess', 'Threat assessment'),
-        ('/coverage', 'Coverage'),
-        ('/reports', 'Reports'),
-        ('/sigma', 'Sigma suggestions'),
-        ('/settings', 'Settings'),
-    ]:
-        assert re.search(rf'<a href="{url}"[^>]*>{label}', nav), label
-    adv = nav[nav.index('Expert tools') :]
-    for url in ['/threats', '/techniques', '/runs']:
-        assert f'href="{url}"' in adv
+def test_the_navigation_and_more_lead_to_every_place(client):
+    page = text(client.get('/'))
+    nav = page[page.index('<nav') : page.index('</nav>')]
+    places = ['Map', 'Log sources', 'Rules', 'Threats', 'Assessments', 'Reports', 'More']
+    urls = ['/', '/datasources', '/rules', '/threats', '/assessments', '/reports', '/more']
+    assert re.findall(r'<a href="([^"]+)"[^>]*>([^<]+)</a>', nav) == list(zip(urls, places, strict=True))
+    more = text(client.get('/more'))
     for url in [
-        '/',
-        '/assess',
-        '/coverage',
-        '/datasources',
-        '/rules',
-        '/sigma',
-        '/reports',
-        '/threats',
-        '/techniques',
+        '/settings',
+        '/trash',
         '/runs',
+        '/techniques',
+        '/expert/export',
+        '/settings#about',
     ]:
+        assert f'<a href="{url}"' in more, url
+    assert '"/coverage"' not in more and '"/sigma"' not in more  # the Map and Rules have them
+    for url in [*urls, '/assess', '/coverage', '/sigma', '/techniques', '/runs']:
         assert client.get(url).status_code == 200, url
-    assert re.search(r'<summary aria-current="page">My environment', client.get('/rules').text)
+    for url, here in [('/rules', '/rules'), ('/assess', '/assessments'), ('/coverage', '/'), ('/trash', '/more')]:
+        nav = client.get(url).text.split('<nav')[1].split('</nav>')[0]
+        assert re.findall(r'<a href="([^"]+)" aria-current="page"', nav) == [here], url
+    assert 'href="/assess"' in client.get('/assessments').text
     assert 'Settings' in client.get('/settings').text and 'id="theme-card"' in client.get('/settings').text
 
 
@@ -70,8 +56,8 @@ def test_log_source_cards_and_upload_new(client, data_dir):
     t = text(client.get('/datasources'))
     for i in ('ds-scratch', 'ds-upload', 'ds-empty'):
         assert f'id="{i}"' in t
-    assert 'No log sources yet' in t
-    assert 'No log sources yet' in text(client.get('/datasources/edit'))
+    assert 'No log sources' in t
+    assert 'No log sources' in text(client.get('/datasources/edit'))
     data = open(os.path.join(SAMPLES, 'sample-datasources-email.yaml'), 'rb').read()
     r = client.post('/datasources/upload', files={'file': ('Email Logs.yaml', data)}, follow_redirects=False)
     assert r.status_code == 303 and r.headers['location'] == '/datasources/email-logs?created=1'
@@ -85,7 +71,7 @@ def test_log_source_cards_and_upload_new(client, data_dir):
     )
     assert r.status_code == 422 and 'Not saved' in text(r)
     t = text(client.get('/datasources/edit'))
-    assert '/datasources/email-logs' in t and 'Last change' in t and 'id="ds-files"' in t
+    assert '/datasources/email-logs' in t and 'Changed' in t and 'id="ds-files"' in t
     assert 'email-logs' in text(client.get('/datasources'))  # card state lists it
     r = client.post('/datasources/upload', files={'file': ('new.yaml', data)})
     assert r.status_code == 422 and 'reserved word' in text(r)
@@ -96,9 +82,15 @@ def test_continue_where_you_were(client):
     then = f'/assess/{aid}/logs'
     r = client.get(f'/datasources/new?then={then}')
     assert 'id="then-banner"' in r.text and f'href="{then}"' in r.text
-    assert 'id="then-banner"' in client.get('/datasources').text  # kept by cookie while setting up
+    # it stays while the person works there (after a save too), and ends with any page of the menu
+    assert 'id="then-banner"' in client.get('/datasources/upload').text
+    for url in ('/rules', '/threats/new', '/reports', '/datasources', '/'):
+        client.get(f'/datasources/new?then={then}')
+        assert 'id="then-banner"' not in client.get(url).text, url
+        assert 'id="then-banner"' not in client.get('/datasources/upload').text, url
+    client.get(f'/datasources/new?then={then}')
     client.get(then)  # back in the wizard: banner gone
-    assert 'id="then-banner"' not in client.get('/datasources').text
+    assert 'id="then-banner"' not in client.get('/datasources/upload').text
     assert 'id="then-banner"' not in client.get('/datasources/new?then=https://evil.example/').text
 
 
@@ -112,10 +104,14 @@ def test_sample_data_load_walk_and_remove(client, data_dir, monkeypatch):
     assert r.status_code == 303 and re.fullmatch(r'/assess/a-[\d-]+/logs', r.headers['location'])
     aid = r.headers['location'].split('/')[2]
     t = text(client.get(r.headers['location']))
-    assert 'Sample data – an example' in t and 'let you see' in t
-    assert 'class="badge from-rules"' in client.get(f'/assess/{aid}/detection').text
+    assert 'Sample data' in t and 'Visible' in t
+    assert 'From the rule' in client.get(f'/assess/{aid}/detection').text
     home = text(client.get('/'))
-    assert 'Sample data is loaded' in home and 'Try it with sample data' not in home and 'sample</span>' in home
+    assert (
+        'Sample data loaded' in home
+        and 'action="/sample/load"' not in home
+        and 'sample-b">sample</span>' in text(client.get('/assessments'))
+    )
     assert len(common.my_rules(smp.RULES)) == 12 and common.my_rules() == []  # a rule set of its own
     gone = smp.remove(common.S())
     assert gone
@@ -129,7 +125,7 @@ def test_sample_data_load_walk_and_remove(client, data_dir, monkeypatch):
         assert not (data_dir / folder / f'{n}.yaml').exists(), (folder, n)
     assert (data_dir / 'datasources' / 'mine.yaml').exists()  # the user's own files are untouched
     assert common.my_rules() == [] and smp.status(common.S()) is None
-    assert 'Try it with sample data' in text(client.get('/'))
+    assert 'Sample data loaded' not in text(client.get('/')) and 'action="/sample/load"' in text(client.get('/more'))
     r = client.post('/sample/remove', follow_redirects=False)
     assert r.status_code == 303
 

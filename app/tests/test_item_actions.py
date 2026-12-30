@@ -37,8 +37,9 @@ def up(client, name='t2'):
 
 # ---------------------------------------------------------------- 1. editor
 def test_1_static_files_never_stale(client):
-    t = client.get('/').text
-    assert re.search(r'/static/style\.css\?v=[0-9a-f]{10}', t) and re.search(r'/static/theme\.js\?v=[0-9a-f]{10}', t)
+    t = client.get('/reports').text
+    assert re.search(r'/static/kashif\.css\?v=[0-9a-f]{10}', client.get('/').text)
+    assert re.search(r'/static/kashif\.css\?v=[0-9a-f]{10}', t) and re.search(r'/static/theme\.js\?v=[0-9a-f]{10}', t)
     assert client.get('/static/entries.js').headers['cache-control'] == 'no-cache'
 
 
@@ -50,7 +51,7 @@ def test_1_quality_badge_and_toggle_rendered_by_server(client, data_dir):
     assert re.search(r'<input type="checkbox" class="more-toggle" id="more-0"', t) and 'for="more-0"' in t
     assert (
         ':has(.more-toggle:checked) > td.more'
-        in open(os.path.join(os.path.dirname(main.__file__), 'static', 'style.css')).read()
+        in open(os.path.join(os.path.dirname(main.__file__), 'static', 'kashif.css')).read()
     )
     # the toggle has no name: it is never submitted
     assert not re.search(r'class="more-toggle"[^>]*name=', t)
@@ -74,13 +75,13 @@ def test_2_delete_in_use_warns_then_trash_restore(client, data_dir, sync_runs):
     assert r.status_code == 303 and 'trashed=' in r.headers['location']
     assert not (data_dir / 'datasources' / 't2.yaml').exists()
     page = text(client.get(r.headers['location']))
-    assert 'Moved to the Trash' in page and 'Undo' in page
+    assert 'Deleted' in page and 'Undo' in page
     tr = text(client.get('/trash'))
-    assert '1 item in the Trash' in tr and 't2' in tr and 'log-source set' in tr
+    assert 'Deleted items' in tr and 't2' in tr and 'set of log sources' in tr
     tid = itm.trash_list(common.S())[0]['id']
     r = client.post('/trash/restore', data={'id': tid}, follow_redirects=False)
     assert r.headers['location'] == '/datasources/t2' and (data_dir / 'datasources' / 't2.yaml').exists()
-    assert len(common.store().history('t2')) >= 1 and 'The Trash is empty' in text(client.get('/trash'))
+    assert len(common.store().history('t2')) >= 1 and 'No deleted items' in text(client.get('/trash'))
 
 
 def test_2_restore_under_new_name_when_taken(client, data_dir):
@@ -97,7 +98,7 @@ def test_2_permanent_delete_only_from_trash(client, data_dir):
     client.post('/items/datasources/t2/delete')
     tid = itm.trash_list(common.S())[0]['id']
     t = text(client.get(f'/trash?purge={tid}'))
-    assert 'id="confirm-purge"' in t and 'git history' in t
+    assert 'id="confirm-purge"' in t and 'history of the data folder (git)' in t
     r = client.post('/trash/purge', data={'id': tid}, follow_redirects=False)
     assert r.status_code == 303 and itm.trash_list(common.S()) == []
     assert not list((data_dir / 'trash' / 'datasources').glob('*.yaml'))
@@ -160,7 +161,7 @@ def test_2_rules_list_and_single_rule(client, data_dir):
 
 def test_2_discard_draft_goes_to_trash(client, data_dir):
     aid = wz.create(common.S(), 'Draft', {'kind': 'scenario', 'scenario': 'x'})
-    assert 'href="/items/assessments/' + aid + '/delete"' in client.get('/').text
+    assert 'href="/items/assessments/' + aid + '/delete"' in client.get('/assessments').text
     client.post(f'/assess/{aid}/discard')
     assert wz.get(common.S(), aid) is None and itm.trash_list(common.S())[0]['kind'] == 'assessments'
 
@@ -196,7 +197,7 @@ def test_7_duplicate_and_same_actions_on_every_list(client, data_dir):
     t = client.get('/datasources/edit').text
     row = t[t.index('/datasources/t2"') :]
     assert re.search(
-        r'>Open</a>\s*<a href="/items/datasources/t2/rename">Rename</a>.*?Duplicate</button>.*?/items/datasources/t2/delete">Delete',
+        r'^/datasources/t2"><b>t2</b></a>.*?<a href="/items/datasources/t2/rename">Rename</a>.*?Duplicate</button>.*?/items/datasources/t2/delete">Delete',
         row,
         re.S,
     )
@@ -217,11 +218,13 @@ def test_3_sample_rules_marked_removed_and_only_for_sample(client, data_dir, syn
     )
     client.post('/sample/load')
     assert [r['name'] for r in common.my_rules()] == ['Mine'] and len(common.my_rules('sample-rules')) == 12
-    t = text(client.get('/rules'))  # my own set is shown; the sample is a marked set in the list
-    assert 'id="sample-rules-table"' not in t and 'Mine' in t and 'Macro attachment' not in t
-    assert t.count('badge sample-b">sample<') == 1
+    t = text(client.get('/rules'))  # the set the Map uses is shown: the sample, until there are logs of the user's own
+    assert 'Rule set: <b id="set-title">sample-rules</b>' in t and 'href="/rules?set=my-rules"' in t
+    t = text(client.get('/rules?set=my-rules'))  # the sample is a marked set in the list
+    assert 'Mine' in t and 'Macro attachment' not in t
+    assert t.count('</span> sample</span>') == 1
     t = text(client.get('/rules?set=sample-rules'))
-    assert 'id="sample-rules-table"' in t and 'id="rules-empty"' not in t and t.count('badge sample-b">sample<') == 13
+    assert 'id="rules-empty"' not in t and t.count('</span> sample</span>') == 13
     # the user's assessment is prefilled from the user's rule only
     up(client)
     r = client.post('/assess/new/build', data={'group_name': 'P', 'technique': ['T1566.001']}, follow_redirects=False)
@@ -244,7 +247,8 @@ def test_3_older_sample_load_recognised_from_manifest(client, data_dir):
     m = smp.status(common.S())
     del m['rule_set']
     smp._write(common.S(), {**m, 'rules': [f'{r["system"]}\x1f{r["name"]}' for r in rules]})
-    assert 'id="sample-rules-table"' in client.get('/rules').text and 'id="rules-empty"' in client.get('/rules').text
+    t = client.get('/rules').text
+    assert t.count('</span> sample</span>') >= 12
 
 
 # ---------------------------------------------------------------- 4, 5, 6
@@ -270,7 +274,7 @@ def test_6_applies_to_column_form_and_upload(client, data_dir):
     }
     assert client.post('/rules/save', data=f, follow_redirects=False).status_code == 303
     t = text(client.get('/rules'))
-    assert '<th>Machine groups' in t and '<td class="small applies-col">workstations</td>' in t
+    assert '>Machine groups</th>' in t and 'class="applies-col"><div>workstations</div>' in t
     assert 'value="workstations"' in client.get('/rules/0/edit').text
     r = client.post(
         '/rules/upload', files={'file': ('r.csv', b'name,techniques,score,applies_to\nX,T1204,1,servers\n')}

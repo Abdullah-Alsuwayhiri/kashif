@@ -72,7 +72,9 @@ MIN_TIMES = 2  # a group named once is a passing mention, not what the report is
 MAX_PDF_PAGES = 400
 PDF_SECONDS = 60
 MAX_TEXT = 10 * 1024 * 1024  # characters of one report; a book of 400 pages has about 1 million
-TOO_LONG = f'This report has more than {MAX_TEXT // 1024 // 1024} million characters of text, the limit. Paste the part with the techniques.'
+TOO_LONG = (
+    f'This report has more than {MAX_TEXT // 1024 // 1024} million characters. Paste the part with the techniques.'
+)
 MAX_HITS = 50_000  # mentions of technique IDs in one report
 
 
@@ -109,28 +111,21 @@ def pdf_text(data: bytes) -> str:
     except subprocess.TimeoutExpired:
         code = -1
     if code == pdf_reader.LOCKED:
-        raise Unreadable('This PDF is password-protected. Open it, copy the text and paste it into the box.')
+        raise Unreadable('This PDF has a password. Copy its text and paste it.')
     if code == pdf_reader.PAGES:
-        raise Unreadable(
-            f'This PDF has more than {MAX_PDF_PAGES} pages, the limit. Paste the part with the techniques.'
-        )
+        raise Unreadable(f'This PDF has more than {MAX_PDF_PAGES} pages. Paste the part with the techniques.')
     if code == pdf_reader.LONG:
         raise Unreadable(TOO_LONG)
     if code == pdf_reader.MEMORY or code < 0:  # below 0: stopped by the time limit, here or by the system
         raise Unreadable(
-            f'This PDF needs more than {PDF_SECONDS} seconds or {pdf_reader.MEMORY_MB} MB of memory to read, the limits. Kashif '
-            'stopped reading it. Open it, copy the part with the techniques and paste it into the box.'
+            f'This PDF needs more than {PDF_SECONDS} seconds or {pdf_reader.MEMORY_MB} MB of memory. '
+            'Paste the part with the techniques.'
         )
     if code != 0:
-        raise Unreadable(
-            'This PDF could not be read (it may be protected or damaged). Open it, copy the text and paste it into the box.'
-        )
+        raise Unreadable('This PDF could not be read (protected or damaged). Copy its text and paste it.')
     text = p.stdout.decode('utf-8', 'replace')
     if len(text.strip()) < 200:
-        raise Unreadable(
-            'This PDF has no text layer (it looks like scanned pages). Copy the technique table by hand or paste '
-            'the text from another copy of the report.'
-        )
+        raise Unreadable('This PDF has no text (scanned pages). Paste the text from another copy.')
     return text
 
 
@@ -334,12 +329,10 @@ def _from_text(text: str, found: dict, notes: list, known: frozenset[str], check
         if why:
             check[tid] = why
     for m in MISPRINT.finditer(plain):
-        notes.append(
-            f'"{m.group(0)}" is not a technique ID (too many digits): look it up in the report and add it below.'
-        )
+        notes.append(f'"{m.group(0)}" is not a technique ID (too many digits)')
     for m in BARE.finditer(plain):
         if 'T' + m.group(1) not in found:
-            notes.append(f'"{m.group(1)}" may be T{m.group(1)} printed without the T; add it below if it is.')
+            notes.append(f'"{m.group(1)}" may be T{m.group(1)} without the T')
 
 
 def extract(data: bytes, known: frozenset[str] = frozenset()) -> dict:

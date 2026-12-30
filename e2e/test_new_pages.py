@@ -45,6 +45,7 @@ def preset(page, product):
 def test_presets_follow_the_platform_and_score_by_product(page):
     page.goto(KASHIF + '/datasources/new')
     page.fill('input[name=name]', NAME)
+    page.click('#add-system')
     page.fill('input[name="sys-0-name"]', 'workstations')
     page.check('input[name="sys-0-platform"][value=Windows]')
     expect(preset(page, 'WinEventLog:Sysmon')).to_be_visible()
@@ -58,16 +59,14 @@ def test_presets_follow_the_platform_and_score_by_product(page):
     assert ticked() > sysmon
     preset(page, 'WinEventLog:Security').uncheck()
     assert ticked() == sysmon  # what both products give stays ticked
-    chips = [c.bounding_box()['y'] for c in page.locator('#presets label:visible').all()]
-    assert len(set(chips)) < len(chips)  # chips share rows
     shot(page, 'n1-presets')
-    page.click('#dsform button[type=submit]')
-    expect(page.locator('#fill-product')).to_contain_text(f'{sysmon} not reviewed')
+    page.get_by_role('button', name='Save', exact=True).click()
+    expect(page.locator('#fill-product')).to_contain_text(f'not reviewed {sysmon}')
     page.click('#fill-product summary')
     for s in page.locator('#fill-product select[name^=dq_]').all():
         s.select_option('3')
     page.click('#fill-product button[type=submit]')
-    expect(page.locator('#saved-box summary')).to_contain_text('values changed')
+    expect(page.locator('#saved-box summary')).to_contain_text('Changes: ')
     assert page.locator('#saved-box').bounding_box()['height'] < 120
     shot(page, 'n2-scored-by-product')
 
@@ -76,7 +75,7 @@ def test_one_report_is_reviewed_before_it_is_used(page):
     page.goto(KASHIF + '/assess/new/report')
     page.set_input_files('#wz-report input[type=file]', os.path.join(FIXTURES, 'cti', 'report-table.pdf'))
     page.click('#wz-report button[type=submit]')
-    expect(page.locator('#cti-found')).to_contain_text('techniques found in report-table.pdf')
+    expect(page.locator('#cti-found')).to_contain_text('File: report-table.pdf · Techniques: ')
     expect(page.locator('#cti-review input:checked').first).to_be_visible()
     shot(page, 'n3-report-review')
 
@@ -86,7 +85,7 @@ def test_several_reports_become_one_threat(page):
     files = [os.path.join(FIXTURES, 'cti', f) for f in ('report-table.pdf', 'layer.json', 'report-v10.txt')]
     page.set_input_files('#wz-report input[type=file]', files)
     page.click('#wz-report button[type=submit]')
-    expect(page.locator('#wz-many')).to_contain_text('found in 3 reports')
+    expect(page.locator('#wz-many')).to_contain_text('techniques in 3 reports')
     shot(page, 'n4-several-reports')
     page.fill('#wz-many input[name=name]', NAME)
     page.click('#wz-many button[type=submit]')
@@ -96,7 +95,7 @@ def test_several_reports_become_one_threat(page):
 def test_ways_by_rule_by_page_and_by_excel(page):
     """A rule states the ways it detects; the ways page adds a second rule and a reason; the workbook says the same."""
     name = f'ways-{int(time.time())}'  # not the process number: it is always the same in a container
-    page.goto(KASHIF + '/rules')
+    page.goto(KASHIF + '/rules?sets=1')
     page.fill('#rules-new input[name=name]', name)
     page.click('#rules-new button')
     page.goto(f'{KASHIF}/rules/add?set={name}')
@@ -106,12 +105,11 @@ def test_ways_by_rule_by_page_and_by_excel(page):
     ways = page.locator('[id="rw-T1059.001"]')
     ways.locator('input[type=checkbox]').nth(1).check()
     ways.locator('input[type=checkbox]').nth(2).check()
-    page.select_option('#score', '3')
+    page.check('#score-field input[value="3"]')
     shot(page, 'n5-rule-with-ways')
     page.click('#rule-form button[type=submit]')
-    expect(page.locator('#saved-ways')).to_contain_text('T1059.001: 2 of 4 covered')
-    expect(page.locator('td.ways-col').first).to_contain_text('T1059.001: 2 of 4 covered')
-    page.click('#rules-ways')  # opens on the techniques I have rules for
+    expect(page.locator('td.ways-col').first).to_contain_text(re.compile(r'2\s*/\s*4'))
+    page.goto(f'{KASHIF}/rules/ways?set={name}')  # opens on the techniques I have rules for
     page.wait_for_load_state()  # its script too
     card = page.locator('[id="w-T1059.001"]')
     expect(page.locator('.way-card')).to_have_count(1)
@@ -124,9 +122,9 @@ def test_ways_by_rule_by_page_and_by_excel(page):
         page.click('#way-compare [data-cmp-yes]')
 
     repeat()
-    expect(card.locator('.way-after')).to_have_text('after saving: 2 of 3 ways; 1 counted as a repeat')
+    expect(card.locator('.way-after')).to_have_text('after saving: 2 of 3 ways; 1 duplicate')
     row.nth(0).locator('[data-count]').click()
-    expect(page.locator('#ways-state')).to_have_text('No changes yet.')
+    expect(page.locator('#ways-state')).to_have_text('No changes')
     repeat()
     row.nth(2).locator('.way-more').click()
     box = row.nth(2).locator('input[name^="add/"]')
@@ -142,7 +140,7 @@ def test_ways_by_rule_by_page_and_by_excel(page):
     shot(page, 'n5-ways')
     page.click('#ways-save')
     expect(page.locator('#ways-saved')).to_contain_text('1 technique')
-    expect(card.locator('.way-count')).to_have_text('2 of 4 ways; 1 counted as a repeat')
+    expect(card.locator('.way-count')).to_have_text('2 of 4 ways; 1 duplicate')
     expect(row.nth(2).locator('.rule-tag')).to_have_count(2)
     expect(card.locator('tr.way.own .tag').first).to_have_text('own way')
     with page.expect_download(timeout=90000) as d:
@@ -158,13 +156,13 @@ def test_ways_by_rule_by_page_and_by_excel(page):
     row.nth(0).locator('[data-count]').click()
     row.nth(0).locator('[data-leave=na]').click()
     page.click('#ways-save')
-    page.goto(KASHIF + '/rules')
+    page.goto(KASHIF + '/rules?sets=1')
     page.fill('#rules-new input[name=name]', name + '-b')
     page.select_option('#copy-na', name)
     page.click('#rules-new button')
     page.goto(f'{KASHIF}/rules/ways?set={name}-b&show=all&q=T1059.001')
     expect(row.nth(0).locator('select.way-reason')).to_have_value('na')
-    expect(card.locator('.way-count')).to_have_text('not reviewed')
+    expect(card.locator('.way-count')).to_have_text('Not reviewed')
     for n in (name, name + '-b'):
         page.goto(f'{KASHIF}/items/rules/{n}/delete')
         page.click('#delete-form button[type=submit]')
@@ -173,7 +171,7 @@ def test_ways_by_rule_by_page_and_by_excel(page):
 def test_save_the_correct_rows_and_put_a_rule_on_a_way_with_one_press(page):
     """A file with a wrong row, an old ID and a rule twice; then the rule that was saved is placed on the Ways page. Deleted at the end."""
     name = f'e2e-partly-{int(time.time())}'
-    page.goto(KASHIF + '/rules')
+    page.goto(KASHIF + '/rules?sets=1')
     page.fill('#rules-new input[name=name]', name)
     page.click('#rules-new button')
     table = 'name,system,techniques,score\nFine,EDR,T1547.001,2\nOld,EDR,T1086,2\nTwice,,T1566,1\nTwice,,T1566,1\nWrong,,T9999,1\n'
@@ -183,10 +181,10 @@ def test_save_the_correct_rows_and_put_a_rule_on_a_way_with_one_press(page):
     )
     page.click('#rules-upload-form button[type=submit]')
     expect(page.locator('#upload-problems')).to_have_count(1)
-    expect(page.locator('#rules-partly')).to_have_text('Save the 1 correct row and leave out 4')
+    expect(page.locator('#rules-partly')).to_have_text('Save without 4 rows')
     page.click('#new-ids button')
-    expect(page.locator('#preview')).to_contain_text('T1059.001 instead of T1086, as you chose')
-    expect(page.locator('#rules-partly')).to_have_text('Save the 2 correct rows and leave out 3')
+    expect(page.locator('#preview')).to_contain_text('T1059.001 instead of T1086')
+    expect(page.locator('#rules-partly')).to_have_text('Save without 3 rows')
     shot(page, 'n5-upload-partly')
     page.click('#rules-partly')
     with page.expect_download() as d:
@@ -194,7 +192,8 @@ def test_save_the_correct_rows_and_put_a_rule_on_a_way_with_one_press(page):
     assert d.value.suggested_filename == 'rules-left-out.xlsx'
     page.locator('a.no-way').first.click()  # a question about this technique; the link under it has all the choices
     expect(page.locator('#rv-form')).to_be_visible()
-    page.click('.rv-end a:has-text("More choices")')
+    page.click('.rv-more-ways summary')
+    page.locator('.rv-more-ways a').first.click()
     card = page.locator('.way-card')
     expect(card).to_have_count(1)
     card.locator('.way-place').first.click()
@@ -223,18 +222,18 @@ def test_the_guided_review_with_the_keyboard(page):
     page.click('#rules-upload-form button[type=submit]')
     page.click('#rules-confirm')
     page.click('#next-go')
-    expect(page.locator('#start-threat')).to_contain_text('recommended')
+    expect(page.locator('#start-threat')).to_contain_text('Rules for one threat')
     page.click('#start-all-go')
-    count, will = page.locator('#rv-count b'), page.locator('#rv-will')
+    count, will = page.locator('#rv-count b .unseen'), page.locator('#rv-will')
     expect(page.locator('.rv-quick')).to_have_count(1)
     expect(page.locator('.rv-quick input:checked')).to_have_count(0)  # nothing is chosen in advance
-    expect(page.locator('#rv-save')).to_have_text('Leave these for later')  # the script of the page is there
+    expect(will).to_have_text('Answered: 0/1')  # the script of the page is there
     page.keyboard.press('y')
-    expect(will).to_contain_text('1 answer')
+    expect(will).to_contain_text('Answered: 1/1')
     expect(count).to_have_text('0 of 0')  # only what is saved is counted
     page.keyboard.press('Enter')
     # the possible repeats come first and alone
-    expect(page.locator('#rv-q')).to_have_text('Are these the same attack?')
+    expect(page.locator('#rv-q')).to_have_text('Compare ways')
     expect(count).to_have_text('1 of 1')
     expect(page.locator('#rv-same input:checked')).to_have_count(0)
     page.locator('.rv-twin').first.get_by_label('Same', exact=True).check()
@@ -246,11 +245,14 @@ def test_the_guided_review_with_the_keyboard(page):
     expect(title).to_contain_text('Task made with schtasks')
     ways = page.locator('.rv-way').count()
     assert ways == 7, ways  # 8, and two of them count as one
-    expect(page.locator('#rv-form .rv-pick input:checked')).to_have_count(0)
+    expect(page.locator('#rv-form .rv-yn input:checked')).to_have_count(0)
     expect(page.locator('.rv-fit').first).to_contain_text('schtasks')
-    expect(will).to_contain_text(f'0 of {ways} ways covered')
-    page.keyboard.press('1')
-    expect(will).to_contain_text(f'1 of {ways} ways covered')
+    expect(will).to_contain_text(f'Answered: 0/{ways}')
+    expect(page.locator('#rv-save')).to_be_disabled()
+    page.keyboard.press('y')
+    expect(will).to_contain_text(f'Answered: 1/{ways}')
+    page.click('#rv-rest')
+    expect(will).to_contain_text(f'After saving: 1/{ways} ways')
     expect(count).to_have_text('1 of 1')
     page.click('[data-open-all]')
     expect(page.locator('.rv-way .rv-more[open]')).to_have_count(ways)
@@ -258,11 +260,15 @@ def test_the_guided_review_with_the_keyboard(page):
     page.click('#rv-save')
     expect(title).to_contain_text('Hidden task')
     expect(page.locator('.rv-way').first).to_contain_text('Task made with schtasks')
+    page.keyboard.press('1')
+    page.keyboard.press('y')
+    page.click('#rv-rest')
     page.click('#rv-save')
     expect(title).to_contain_text('Use case 17')
     expect(page.locator('.rv-text pre')).to_contain_text('Register-ScheduledTask')
+    page.click('#rv-rest')
     page.click('#rv-save')
-    expect(page.locator('#rv-result')).to_contain_text(f'2 of {ways + 1} known ways are covered')
+    expect(page.locator('#rv-result')).to_contain_text(re.compile(rf'2\s*/\s*{ways + 1}'))
     page.click('#rv-undo button')
     expect(title).to_contain_text('Use case 17')
     page.goto(f'{KASHIF}/items/rules/{name}/delete')
@@ -274,6 +280,7 @@ def test_choose_rule_sources(page):
     page.goto(KASHIF + '/sigma?t=T1059.001')
     expect(page.locator('input[name=source][value=sigma]')).to_be_checked()
     expect(page.locator('input[name=source][value=splunk]')).not_to_be_checked()
+    page.click('#sigma-choose > summary')
     page.check('input[name=source][value=splunk]')
     shot(page, 'n5-rule-sources')
     page.click('#keep-sources')
@@ -284,9 +291,10 @@ def test_choose_rule_sources(page):
     page.locator('a[href*="source=splunk"]').first.click()
     expect(page.locator('#file-code')).to_contain_text('mitre_attack_id')
     page.goto(KASHIF + '/settings#plugins-card')
-    expect(page.locator('#plugins-card')).to_contain_text('cannot be uploaded here')
+    expect(page.locator('#plugins-card')).to_contain_text('Splunk – Apache License 2.0')
     shot(page, 'n7-settings-plugins')
     page.goto(KASHIF + '/sigma?t=T1059.001')
+    page.click('#sigma-choose > summary')
     page.uncheck('input[name=source][value=splunk]')
     page.click('#keep-sources')
     page.goto(KASHIF + '/sigma?t=T1059.001')
@@ -296,5 +304,44 @@ def test_choose_rule_sources(page):
 def test_delete_page_of_log_sources_says_where_the_scores_go(page):
     page.goto(KASHIF + '/datasources')
     page.goto(KASHIF + page.locator('a[href^="/items/datasources/"][href$="/delete"]').first.get_attribute('href'))
-    expect(page.locator('#scores-go-too')).to_contain_text('detection scores')
+    expect(page.locator('#scores-go-too')).to_contain_text('aved scores')
     shot(page, 'n8-delete-log-sources')
+
+
+# ------------------------------------------------------------- the page stays in its place while a person types
+STILL = NAME + '-still'
+
+
+def test_nothing_moves_while_a_person_types(page):
+    """Names, hints, results and shorter lists: what stands around the field stays where it is."""
+    form = {'name': STILL, 'quality': '3', 'sys-0-name': 'pcs', 'sys-0-platform': 'Windows', 'ds': 'Process Creation'}
+    assert page.request.post(f'{KASHIF}/datasources/new', form=form).ok
+    at = """s => { const e = document.querySelector(s); return Math.round(e.getBoundingClientRect().top + scrollY); }"""
+    for path, field, text, below in (
+        ('/datasources/' + STILL, '#add-ds-q', 'web', '#entries-form table'),
+        ('/rules/add?set=my-rules', '#techniques', 'T1059.001 T1105', '#score-field'),
+        ('/rules/add?set=my-rules', '#techniques', 'powershell', '#score-field'),
+        ('/assess/new/attack', '#actor-q', 'oilrig', '#wz-attack button.go'),
+        ('/threats/new?from=attack', '#actor-q', 'oilrig', '.actor-box'),
+        ('/datasources/new', '#q', 'web', '#long-list ~ p'),
+    ):
+        page.goto(KASHIF + path)
+        page.evaluate("document.querySelectorAll('main details').forEach(d => d.open = true)")
+        page.locator(field).scroll_into_view_if_needed()
+        before = page.evaluate(at, below)
+        page.locator(field).press_sequentially(text)
+        page.wait_for_timeout(300)
+        assert abs(page.evaluate(at, below) - before) <= 1, (path, field, text)
+
+
+def test_add_a_log_says_where_it_comes_from(page):
+    page.goto(KASHIF + '/datasources/' + STILL)
+    page.click('#add-log summary')
+    expect(page.locator('#add-ds-from')).to_be_hidden()
+    page.select_option('#add-ds', 'File Creation')
+    expect(page.locator('#add-ds-from')).to_have_text('Usual source: Sysmon 11, Linux auditd (creat)')
+    page.fill('#add-ds-q', 'internal')
+    expect(page.locator('#add-ds-from')).to_have_text('Usual source: your DNS server')
+    page.click('#add-ds-btn')
+    expect(page.locator('tr.here [data-dsname]')).to_have_text('Internal DNS')
+    expect(page.locator('tr.here [data-from]')).to_have_text('Usual source: your DNS server')

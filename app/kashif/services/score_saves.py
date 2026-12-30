@@ -178,7 +178,7 @@ def save_edits(
         if head != base:
             shown = version(st, name, base)
             if shown is None:
-                return Saved(clash=['the version of your page is not known any more'])
+                return Saved(clash=['the version of the page is not known any more'])
             mine, clash = _rebase(shown, now, edits)
         if clash:
             return Saved(clash=clash)

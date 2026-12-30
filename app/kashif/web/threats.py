@@ -1,13 +1,16 @@
 """Threat-scenario pages: list, builder, import, view, download."""
 
 import os
+from typing import Annotated
 
-from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from ..engine.attack import attack
 from ..services import datasources as dsf
+from ..services import threatmap
 from ..services import threats as thr
+from ..services import wizard as wz
 from ..storage.store import TakenError
 from .common import S, attack_actors, check_ds_name, render, slug_name, tstore
 from .forms import MAX_UPLOAD, PageForm, PageRoute
@@ -24,9 +27,16 @@ def threats_page(request: Request) -> Response:
         sm = thr.summary(thr.load(ts.read(n)))
         h = ts.history(n)
         rows.append(
-            {'name': n, 'groups': sm['groups'], 'n': len(sm['techniques']), 'changed': h[0]['date'] if h else ''}
+            {
+                'name': n,
+                'title': thr.title(thr.load(ts.read(n)), n),
+                'groups': sm['groups'],
+                'n': len(sm['techniques']),
+                'sources': [str(c) for c in sm['campaigns']],
+                'changed': h[0]['date'] if h else '',
+            }
         )
-    return render(request, 'threats.html', rows=rows, actors=attack_actors())
+    return render(request, 'threats.html', rows=rows)
 
 
 def _builder(request: Request, status_code: int = 200, **kw: object) -> Response:
@@ -55,8 +65,23 @@ def _builder(request: Request, status_code: int = 200, **kw: object) -> Response
 
 
 @router.get('/threats/new', response_class=HTMLResponse)
-def threat_new(request: Request, groups: str = '') -> Response:
-    """Scenario builder for a new threat (optionally seeded from ATT&CK groups)."""
+def threat_new(
+    request: Request,
+    groups: str = '',
+    source: Annotated[str, Query(alias='from')] = '',
+    goal: Annotated[str, Query(alias='for')] = '',
+) -> Response:
+    """A new threat: techniques (the builder, also with the techniques of `groups` ticked), ATT&CK, a report or a file. for=assessment: the
+    same choices as the first step of an assessment."""
+    if not groups and source != 'techniques':
+        source = source if source in ('attack', 'file') else ''
+        return render(
+            request,
+            'threat_new.html',
+            source=source,
+            actors=attack_actors() if source == 'attack' else [],
+            to_assess=goal == 'assessment' and not source,
+        )
     att = attack(S().core)
     seed = [g for g in groups.split(',') if g in att.groups or g in att.campaigns]
     sel = sorted({t for g in seed for t in (att.groups.get(g) or att.campaigns.get(g))['techniques']})
@@ -76,33 +101,48 @@ def threat_save(request: Request, form: PageForm) -> Response:
     name = slug_name(form.get('name'))
     group_name = (form.get('group_name') or '').strip()
     campaign = (form.get('campaign') or '').strip()
-    selected = list(dict.fromkeys(t.strip() for t in form.getlist('technique') if t.strip()))
+    selected = thr.typed(form)
     editing_ = form.get('editing') == '1'
     errors = []
-    if dsf.check_file_name(name):
-        errors.append(dsf.check_file_name(name).replace('File name', 'Scenario name'))
-    errors += [thr.brace(label) for label, v in (('The name', group_name), ('The campaign', campaign)) if '}' in v]
+    if name and dsf.check_file_name(name):
+        errors.append(dsf.check_file_name(name).replace('File name', 'Name'))
+    errors += [thr.brace(label) for label, v in (('The name', group_name), ('The source', campaign)) if '}' in v]
     if not group_name:
-        errors.append('Give the scenario a group name (what the threat is called in the matrices).')
+        errors.append('Name is missing')
     if not selected:
-        errors.append('Pick at least one technique.')
+        errors.append('No technique chosen')
     text = thr.build(group_name, campaign, selected)
-    _, verr, _ = thr.validate(text, att)
-    errors += verr
+    errors += thr.unknown(selected, att) or thr.validate(text, att)[1]
     ts = tstore()
     if not errors:
         if editing_:
             with ts.lock():
                 if form.get('base') == ts.head(name):
-                    rev = ts.save_version(name, text, f'Scenario builder: {group_name} ({len(selected)} techniques)')
+                    rev = ts.save_version(
+                        name,
+                        text,
+                        f'Custom threat: {group_name} ({len(selected)} technique{"" if len(selected) == 1 else "s"})',
+                    )
                     return RedirectResponse(f'/threats/{name}?saved={rev or "same"}', status_code=303)
-            errors.append('The scenario changed since you opened this page. Nothing was saved; reload and try again.')
+            errors.append('Not saved: the threat was changed in another window. Open it again.')
+        elif not name:  # the name of the file is made from the name of the threat
+            made = wz.create_unique(
+                ts,
+                slug_name(group_name) or 'threat',
+                text,
+                f'Custom threat: {group_name} ({len(selected)} technique{"" if len(selected) == 1 else "s"})',
+            )
+            return RedirectResponse(f'/threats/{made}?saved=new', status_code=303)
         else:
             try:
-                ts.create(name, text, f'Scenario builder: {group_name} ({len(selected)} techniques)')
+                ts.create(
+                    name,
+                    text,
+                    f'Custom threat: {group_name} ({len(selected)} technique{"" if len(selected) == 1 else "s"})',
+                )
                 return RedirectResponse(f'/threats/{name}?saved=new', status_code=303)
             except TakenError:
-                errors.append(f"A scenario named '{name}' already exists. Choose another name.")
+                errors.append(f'The name “{name}” is taken')
     return _builder(
         request,
         422,
@@ -132,16 +172,14 @@ def threat_import(request: Request, file: UploadFile, name: str = Form('')) -> R
     if not errors:
         _, errors, warnings = thr.validate(text, att)
     if not errors and dsf.check_file_name(name):
-        errors.append(dsf.check_file_name(name).replace('File name', 'Scenario name'))
+        errors.append(dsf.check_file_name(name).replace('File name', 'Name'))
     if not errors:
         try:
             tstore().create(name, text, f'Import group file {file.filename}')
         except TakenError:
-            errors.append(f"A scenario named '{name}' already exists. Choose another name.")
+            errors.append(f'The name “{name}” is taken')
     if errors:
-        return render(
-            request, 'threats.html', status_code=422, rows=[], actors=attack_actors(), errors=errors, warnings=warnings
-        )
+        return render(request, 'threat_new.html', status_code=422, source='file', errors=errors, warnings=warnings)
     return RedirectResponse(f'/threats/{name}?saved=new', status_code=303)
 
 
@@ -151,7 +189,7 @@ def threat_view(request: Request, name: str, saved: str = '', edit: int = 0) -> 
     check_ds_name(name)
     ts = tstore()
     if not ts.exists(name):
-        raise HTTPException(404, 'Unknown scenario')
+        raise HTTPException(404, 'Unknown threat')
     text = ts.read(name)
     doc = thr.load(text)
     att = attack(S().core)
@@ -180,9 +218,12 @@ def threat_view(request: Request, name: str, saved: str = '', edit: int = 0) -> 
         request,
         'threat_view.html',
         name=name,
+        title=thr.title(doc, name),
         groups=groups,
         history=ts.history(name),
         saved=saved,
+        field=threatmap.use(S().core, text)[0],
+        lines=threatmap.use(S().core, text)[1],
         single=len(doc.get('groups') or []) == 1,
     )
 
@@ -193,7 +234,7 @@ def threat_download(name: str, rev: str = '') -> Response:
     check_ds_name(name)
     ts = tstore()
     if not ts.exists(name):
-        raise HTTPException(404, 'Unknown scenario')
+        raise HTTPException(404, 'Unknown threat')
     return Response(
         ts.read(name, rev or None),
         media_type='application/x-yaml',

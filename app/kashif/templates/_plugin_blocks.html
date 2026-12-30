@@ -1,0 +1,52 @@
+{# The answer of a plugin, drawn with the parts of _parts.html. Every text is escaped; nothing of a plugin is HTML.
+   answer = the checked answer (services/ext/response.py). url = where a technique, a log or a rule leads to, or none on paper. #}
+{% import "_parts.html" as p with context %}
+{% macro words_of(text, url) %}{% for part in text.split('\n\n') %}<p>{{ part|technique_links(url) }}</p>{% endfor %}{% endmacro %}
+{% macro linked(url, to, text) %}{% if url and to %}<a href="{{ to }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endmacro %}
+{% macro cell(kind, v, url) %}{% if kind == 'technique' %}{{ p.technique(v.id, v.name, '', url.technique(v.id) if url else '') }}
+{%- elif kind == 'visibility' %}{{ p.visibility(v) }}
+{%- elif kind == 'detection' %}{{ p.detection(v) }}
+{%- elif kind == 'rule_score' %}{{ p.rule_score(v) }}
+{%- elif kind == 'ways' %}{{ p.ways(v) }}
+{%- elif kind == 'quality' %}{{ p.quality(v) }}
+{%- elif kind == 'attack_groups' %}{{ p.attack_groups(v) }}
+{%- elif kind == 'sigma_count' %}{% if v.n %}{{ linked(url, '/sigma?t=' ~ v.id, v.n) }}{% else %}<span class="mid">0</span>{% endif %}
+{%- elif kind == 'log_source' %}{{ linked(url, url.log(v.log) if url and v.collected else '', v.log) }}
+{%- elif kind == 'rule' %}{{ linked(url, url.rule(v) if url else '', (v.tool ~ ': ' if v.tool) ~ v.name) }}
+{%- elif kind == 'look' %}{{ linked(url, url.look(v[0], v[1]) if url else '', ('Open: ' if url) ~ look_words[v[0]]) }}
+{%- elif kind == 'machine_groups' %}{{ v|join(', ') }}
+{%- elif kind == 'tag' %}{% for level, text in v %}{{ p.tag(text, {'ok': 'fine', 'info': 'information'}.get(level, level)) }} {% endfor %}
+{%- elif kind == 'count' %}{{ p.count(v) }}
+{%- elif v is mapping %}{{ v.text|technique_links(url) }}{% if v.more %}<details class="more-in"><summary>More</summary><span>{{ v.more|technique_links(url) }}</span></details>{% endif %}
+{%- else %}{{ v|technique_links(url) }}{% endif %}{% endmacro %}
+
+{# the visibility stands in one column for each machine group, as in the table of a result (services/ext/response.py says for which tables) #}
+{% macro table_of(t, url) %}{% set heads = [] %}{% for c in t.columns %}{% for h in c.groups or [c.title] %}{% set _ = heads.append(h|e) %}{% endfor %}{% endfor %}
+{% set lines = [] %}{% for r in t.rows %}{% set line = [] %}{% for c in t.columns %}{% for g in c.groups or [none] %}{% set x %}{% if g is not none and c.key in r %}{% set at = (r._at or {}).get(c.key, {}) %}{% if g in at %}{{ p.visibility(at[g]) }}{% else %}<span class="mid">Not applicable</span>{% endif %}{% elif c.key in r %}{{ cell(c.kind, r[c.key], url) }}{% else %}<span class="mid">–</span>{% endif %}{% endset %}{% set _ = line.append(x) %}{% endfor %}{% endfor %}{% set _ = lines.append(line) %}{% endfor %}
+{{ p.table(heads, lines, id='t-' ~ t.id) }}{% endmacro %}
+
+{# on paper a table of six columns or more is too wide: the long texts and the tags of a row stand in a second line under it #}
+{% macro on_paper(t) %}{% set rows = t.rows[:t.print_rows] %}{% if t.columns|length < 6 %}{{ table_of({'id': t.id, 'columns': t.columns, 'rows': rows}, none) }}{% else %}
+{% set short = t.columns|rejectattr('kind', 'in', ['text', 'tag'])|list %}{% set long = t.columns|selectattr('kind', 'in', ['text', 'tag'])|list %}
+<div class="tw"><table class="tworow" id="t-{{ t.id }}"><thead><tr>{% set nums = ['attack_groups', 'sigma_count', 'count'] %}{% for c in short %}<th scope="col"{% if c.kind in nums %} class="r"{% endif %}>{{ c.title }}</th>{% endfor %}</tr></thead>
+{% for r in rows %}<tbody><tr>{% for c in short %}<td{% if c.kind in ['attack_groups', 'sigma_count', 'count'] %} class="r"{% endif %}><div>{% if c.key in r %}{{ cell(c.kind, r[c.key], none) }}{% endif %}</div></td>{% endfor %}</tr>
+<tr><td colspan="{{ short|length }}"><div>{% for c in long if c.key in r %}<span><b>{{ c.title }}:</b> {% if c.kind == 'tag' and not r[c.key] %}nothing{% else %}{{ cell(c.kind, r[c.key], none) }}{% endif %}</span> {% endfor %}</div></td></tr></tbody>{% endfor %}</table></div>{% endif %}
+{% set left = t.rows|length - rows|length %}{% if left %}<p class="mid">Not printed: {{ left|many('row') }}</p>{% endif %}{% endmacro %}
+
+{# paper = the page for printing and the one file. What is closed is closed there too, and opens without Kashif; closed, only its title is printed #}
+{% macro block(b, url, paper) %}{% if b.type == 'text' %}{{ words_of(b.text, url) }}
+{%- elif b.type == 'note' %}{% call p.note(b.level == 'warning') %}{{ words_of(b.text, url) }}{% if b.opens or (b.action and url) %}<p class="tools">{% if b.opens %}<a{% if url %} class="ghost"{% endif %} href="#in-{{ b.opens }}">Show</a>{% endif %}{% if b.action and url %}{{ url.button(b.action) }}{% endif %}</p>{% endif %}{% endcall %}
+{%- elif b.type == 'list' %}<ul>{% for x in b['items'] %}<li>{{ x|technique_links(url) }}</li>{% endfor %}</ul>
+{%- elif b.type == 'table' %}{% if b.title and b.show == 'open' %}<h3>{{ b.title }}</h3>{% endif %}{% if not b.rows %}<p class="mid">None</p>
+  {%- elif b.show == 'download' %}
+  {%- elif b.show == 'closed' %}<details class="fold"><summary>{{ b.title or 'Show ' ~ b.rows|length ~ ' row' ~ (b.rows|length|s) }}</summary>{% if paper %}{{ on_paper(b) }}{% else %}{{ table_of(b, url) }}{% endif %}</details>
+  {%- elif paper %}{{ on_paper(b) }}{% else %}{{ table_of(b, url) }}{% endif %}{% endif %}{% endmacro %}
+
+{# a part that is only a table to download: nothing of it is in a file or on paper #}
+{% macro only_a_file(s) %}{% if s.blocks|selectattr('type', 'equalto', 'table')|list and not s.blocks|selectattr('type', 'equalto', 'table')|rejectattr('show', 'equalto', 'download')|list %}1{% endif %}{% endmacro %}
+
+{% macro sections(answer, url=none, paper=False, files=none) %}{% for s in answer.sections if not (paper and only_a_file(s)) %}{% set tables = s.blocks|selectattr('type', 'equalto', 'table')|list %}<section id="{{ s.id }}"{% if s.new_page and not s.closed %} class="from-page-2"{% endif %}>{% if s.closed %}<details class="part"><summary><h2>{{ s.title }}</h2>{% if tables %}<span class="mid">{{ tables|map(attribute='rows')|map('length')|sum }}</span>{% endif %}</summary>{% else %}<h2>{{ s.title }}</h2>{% endif %}<span id="in-{{ s.id }}"></span>
+{% set figures = [] %}{% for b in s.blocks %}{% if b.type == 'figure' %}{% set _ = figures.append({'value': b.value, 'label': b.label, 'counted': b.source}) %}
+{% if loop.last or s.blocks[loop.index].type != 'figure' or (figures|length == 4 and b.source) %}{% if figures|map(attribute='counted')|select|list %}{{ p.facts(figures) }}{% else %}{% set all_ = figures|selectattr('label', 'equalto', 'techniques')|map(attribute='value')|list %}{{ p.figures(figures|rejectattr('label', 'equalto', 'techniques')|list, all_[0] if all_ else none) }}{% endif %}{% set _ = figures.clear() %}{% endif %}
+{% else %}{{ block(b, url, paper) }}{% if files and b.type == 'table' and b.rows %}{% for f in answer.downloads if f.table == b.id %}<p class="mid"><a href="{{ files }}{{ f.name }}.csv" download>Download table (CSV{{ ', ' ~ b.rows|length ~ ' rows' if b.show == 'download' }})</a></p>{% endfor %}{% endif %}{% endif %}{% endfor %}{% if s.closed %}</details>{% endif %}</section>
+{% endfor %}{% endmacro %}

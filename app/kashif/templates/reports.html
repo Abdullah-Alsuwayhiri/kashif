@@ -1,31 +1,15 @@
 {% extends "base.html" %}
-{% import "_guide.html" as g %}
-{% block title %}My reports{% endblock %}
+{% import "_parts.html" as p %}
+{% block title %}Reports{% endblock %}
+{% macro menu(r) %}<details class="row-menu"><summary aria-label="More for {{ r.title }}">⋯</summary><div>{% if r.kind == 'reports' %}<a href="{{ r.url }}">Edit</a>{% endif %}<a href="{{ r.url }}/print" target="_blank">Print</a>{% if edition.features.pdf %}<a href="{{ r.url }}/export.pdf">Download as PDF</a>{% endif %}<a href="{{ r.url }}/export.html">Download</a><a href="/items/{{ r.kind }}/{{ r.name }}/rename">Rename</a>{% if r.kind == 'reports' %}<form method="post" action="/items/reports/{{ r.name }}/duplicate"><button type="submit">Duplicate</button></form>{% endif %}<a class="danger-link" href="/items/{{ r.kind }}/{{ r.name }}/delete">Delete</a></div></details>{% endmacro %}
 {% block body %}
-{{ g.head('My reports', 'Reports made from your threat assessments. Open one to edit its text and export it as PDF or HTML.') }}
-<div class="list-actions"><a class="btn" href="/assess" id="new-assessment">Start a new threat assessment</a></div>
+<h1>Reports</h1>
 {% set folder = 'reports' %}{% include "_broken.html" %}
-{% if rows %}
-<table id="reports" class="list"><thead><tr><th>Report</th><th>Last change (Asia/Riyadh)</th><th></th></tr></thead><tbody>
-{% for r in rows %}<tr><td><a href="/reports/{{ r.name }}">{{ r.title or r.name }}</a>{% if r.sample %} <span class="badge sample-b">sample</span>{% endif %}<div class="small muted">{{ r.name }}</div>{% if r.assessment %}<div class="small"><a href="/assess/{{ r.assessment }}/results">Results of this assessment</a></div>{% endif %}</td><td>{{ r.changed }}</td>
-<td class="right"><div class="report-row"><a class="btn" href="/reports/{{ r.name }}">Open</a>
-  {% if edition.features.pdf %}<a class="btn secondary" href="/reports/{{ r.name }}/export.pdf">Download PDF</a>
-  {% else %}<a class="btn secondary" href="/reports/{{ r.name }}/print" target="_blank" title="Opens a print-ready page; choose “Save as PDF” in the print window">PDF (print page)</a>{% endif %}
-  <a class="btn secondary" href="/reports/{{ r.name }}/export.html">Download HTML</a>
-  <a class="small" href="/items/reports/{{ r.name }}/rename">Rename</a>
-  <form class="inline" method="post" action="/items/reports/{{ r.name }}/duplicate"><button class="link small" type="submit">Duplicate</button></form>
-  <a class="small danger-link" href="/items/reports/{{ r.name }}/delete">Delete</a></div></td></tr>{% endfor %}
-</tbody></table>
-{% else %}
-<div class="empty" id="reports-empty"><strong>No reports yet</strong>Finish a threat assessment, then press “Create report” on its results.</div>
-{% endif %}
-{% if ready %}
-<h2>Assessments without a report</h2>
-<ul class="recent" id="ready">{% for a in ready %}<li><a href="/assess/{{ a.id }}/results">{{ a.title }}</a>{% if a.doc.sample %} <span class="badge sample-b">sample</span>{% endif %}
-  <form class="inline" method="post" action="/assess/{{ a.id }}/report"><button class="btn small" type="submit">Create report</button></form><span class="r-when">{{ a.changed }}</span></li>{% endfor %}</ul>
-{% endif %}
-<details class="tech"><summary>Details for power users</summary>
-<p class="small">A report is made from one assessment run: numbers, tables and matrices come from the run. You can also <a href="/reports/new">make a report from any finished run</a>{% if runs %} ({{ runs|length }} available){% endif %}.</p>
-{% if rows %}<ul class="small">{% for r in rows %}<li>{{ r.name }}: run <a href="/runs/{{ r.run }}">{{ r.run }}</a></li>{% endfor %}</ul>{% endif %}
-</details>
+<div class="tools"><a class="go" href="/reports/new" id="new-report">New report</a></div>
+{% if rows %}{% set lines = [] %}{% for r in rows %}
+{% set what %}<b>{{ r.title }}</b>{% if r.sample %} {{ p.tag('sample') }}{% endif %}{% if r.since %} <span title="{{ r.since }}">{{ p.tag(words.OLD_NUMBERS.label, 'warning') }}</span>{% endif %}{% endset %}
+{% set made %}{% if r.formula %}{% if r.threat %}{{ r.threat }} · {% endif %}{{ r.formula.logs }}{% if r.formula.rules %} · {{ r.formula.rules }}{% endif %}{% else %}<span class="mid">–</span>{% endif %}{% endset %}
+{% set _ = lines.append([what, made, p.num(r.date|moment), p.link(r.open, 'Open'), menu(r)]) %}{% endfor %}
+{{ p.table(['Name', 'Data', 'Date', '', ''], lines, id='reports') }}
+{% else %}{% call p.empty() %}<p id="reports-empty">No reports</p>{% endcall %}{% endif %}
 {% endblock %}

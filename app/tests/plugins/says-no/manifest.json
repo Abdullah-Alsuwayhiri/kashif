@@ -1,0 +1,23 @@
+{
+  "id": "says-no",
+  "name": "Says no",
+  "version": "1.0.0",
+  "author": "Nobody",
+  "licence": "none",
+  "about": "Says why it cannot help.",
+  "needs": {
+    "interface": "1.0",
+    "data": "1.0",
+    "experimental": true
+  },
+  "kind": "report",
+  "reads": [
+    "rules"
+  ],
+  "proposes": [],
+  "takes": [],
+  "params": [],
+  "limits": {
+    "seconds": 10
+  }
+}

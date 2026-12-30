@@ -1,0 +1,14 @@
+{# every Enterprise technique with a tick box, and a search (static/picks.js). selected = the ticked ones, skip = not in this list #}
+{% macro picker(techniques, selected, tactic_names, skip=[]) %}
+  <div class="tools">
+    <input class="txt find" type="search" id="tq" name="ids" placeholder="Name, ID, or paste many IDs" aria-label="Search techniques or paste IDs" autocomplete="off">
+    <select id="ttac" aria-label="Tactic"><option value="">All tactics</option>{% for k, v in tactic_names.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <label class="inline-l"><input type="checkbox" id="tonly"> only ticked</label> <span class="mid" id="sel-count" role="status"></span> <span class="err js-only" id="tq-unknown" role="status"></span>
+  </div>
+  <ul class="pchips" id="sel-chips" aria-label="Ticked techniques"></ul>
+  <div class="tech-box"><table id="techs"><tbody>
+  {% for t in techniques if t.id not in skip %}<tr data-q="{{ (t.id ~ ' ' ~ t.name)|lower }}" data-tac="{{ t.tactics|join('|') }}">
+    <td><input type="checkbox" name="technique" value="{{ t.id }}" {% if t.id in selected %}checked{% endif %} aria-label="{{ t.id }} {{ t.name }}"></td>
+    <td><span class="id">{{ t.id }}</span></td><td>{{ t.name }}</td><td class="mid">{{ t.tactics|map('replace', '-', ' ')|join(', ') }}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endmacro %}

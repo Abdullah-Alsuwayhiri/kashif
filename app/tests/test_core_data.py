@@ -163,4 +163,4 @@ def test_healthz(client):
 def test_home_shows_core_status(client):
     r = client.get('/settings')  # the reference-data check lives in Settings
     assert r.status_code == 200
-    assert 'match their recorded checksums' in r.text and '0e3b749' in r.text
+    assert 'Checksums of the reference files: correct' in r.text and '0e3b749' in r.text

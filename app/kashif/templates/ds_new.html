@@ -1,43 +1,42 @@
 {% extends "base.html" %}
 {% from "_macros.html" import system_row %}
-{% import "_guide.html" as g %}
-{% block title %}Set up my log sources{% endblock %}
+{% import "_parts.html" as p %}
+{% block title %}New log sources{% endblock %}
 {% block body %}
-{{ g.head('Set up my log sources', 'Three short steps: 1) give this set a name, 2) list your machine groups, 3) tick the kinds of logs you collect. They start with one quality for all; you review each on the next page.', [('Log sources', '/datasources')], help='logs') }}
-<details class="tech"><summary>Details for power users</summary><p class="small">Saved as a DeTT&amp;CT data-source-administration file. Machine groups = DeTT&amp;CT “systems” (<code>applicable_to</code>) with their platforms. Log kinds = the official names only: 106 ATT&amp;CK data components + 4 DeTT&amp;CT data sources (DeTT&amp;CT 2.2.0).</p></details>
+<h1>New log sources</h1>
 {% include "_messages.html" %}
-<form method="post" action="/datasources/new" id="dsform">
-  <label>Name of this set of log sources
-    <input name="name" value="{{ form.name }}" required pattern="[a-z0-9][a-z0-9_\-]{1,62}" placeholder="email-coverage-current">
-    <span class="help">Lower-case letters, digits, "-" or "_". Example: <code>email-coverage-current</code>. An existing file is never overwritten.</span>
-  </label>
-
-  <fieldset id="systems">
-    <legend>Machine groups</legend>
-    <span class="help">A machine group is a number of machines that share the same data sources (example: <code>office-workstations</code> on Windows, <code>mail-servers</code> on Linux).
-    Not “all” (reserved). The data-source list below shows only names that exist on these platforms.</span>
+<form method="post" action="/datasources/new" id="dsform" class="aside"><div>
+  <section id="systems">
+    <h2>1 Machines</h2>
+    <p class="groups js-only">{% for n, ps in suggested_systems %}<button type="button" class="ghost" data-suggest-name="{{ n }}" data-suggest-platforms="{{ ps|join('|') }}" aria-pressed="false"><b>{{ n }}</b><small>{{ ps|join(', ') }}</small></button> {% endfor %}<button type="button" class="ghost" id="add-system">+ Other group</button></p>
     <div data-sys-list>
     {% for s in form.systems %}{{ system_row(loop.index0, s, cat.platforms) }}{% endfor %}
     </div>
     <template id="sys-template">{{ system_row('__I__', {'name': '', 'orig': '', 'platforms': [], 'remove': False}, cat.platforms) }}</template>
-    <p class="suggest">Suggestions: {% for n, ps in suggested_systems %}<button type="button" class="chip-btn" data-suggest-name="{{ n }}" data-suggest-platforms="{{ ps|join('|') }}">{{ n }} <span class="muted">({{ ps|join(', ') }})</span></button>{% endfor %}</p>
-    <button type="button" class="btn secondary small" id="add-system">+ Add machine group</button>
-  </fieldset>
+  </section>
 
-  {% if presets %}
-  <fieldset id="presets">
-    <legend>Start from the products you have (optional)</legend>
-    <span class="help">Ticking a product switches on the kinds of logs its events give, on the platforms of your machine groups. The number in brackets says how many kinds of logs (data components of ATT&amp;CK) the product gives; a name such as <code>auditd:SYSCALL</code> is the product, then the part of it that writes the log. Check the list below afterwards: a product only gives a log when that event is switched on in your set-up. The mapping is ATT&amp;CK's own list of log sources per data component.</span>
-    <p class="chips">{% for p in presets %}<label class="chip" title="{{ p.names|map('ds')|join(', ') }}"><input type="checkbox" name="preset" value="{{ p.product }}" data-names="{{ p.names|join('|') }}" data-platforms="{{ p.platforms|join('|') }}" {% if p.product in form.presets %}checked{% endif %}> {{ p.product }} <span class="muted">({{ p.names|length }})</span></label> {% endfor %}</p>
-  </fieldset>
-  {% endif %}
+  <section id="presets">
+    <h2>2 Products</h2>
+    <p class="mid js-only" id="products-count" aria-live="polite">Choose machines first</p>
+    <div class="products">{% for x in presets %}<div class="product" data-product>
+      <input type="checkbox" id="preset-{{ loop.index }}" name="preset" value="{{ x.product }}" data-names="{{ x.names|join('|') }}" data-platforms="{{ x.platforms|join('|') }}" data-main="{{ x.main|join('|') }}"{% if x.product in form.presets %} checked{% endif %}>
+      <label for="preset-{{ loop.index }}">{{ x.plain }}</label>
+      <span class="count"><span class="num">{{ x.names|length }}</span> log{{ x.names|length|s }}<br><span data-on></span></span>
+      <details><summary class="small">Show logs</summary><p class="mid small">Name in ATT&amp;CK: <span class="id">{{ x.product }}</span></p>
+        <div class="kinds">{% for n in x.names %}<label><input type="checkbox" class="js-only" data-kind="{{ n }}"><span>{{ n|ds }}</span></label>{% endfor %}</div></details>
+    </div>{% endfor %}</div>
+    <p class="js-only"><button type="button" class="link" id="all-products">Show all products ({{ presets|length }})</button></p>
+    <details class="fold js-only" id="own-products"><summary>Other products: EDR, mail, web, DNS, firewall</summary>
+      {% for group, items in without_list %}<p class="chips"><span class="mid">{{ group }}</span> {% for n in items %}<button type="button" class="chip-btn" data-own-product="{{ n }}" aria-pressed="false">{{ n }}</button>{% endfor %}</p>{% endfor %}
+      <div id="own-lists" data-kept="{{ form.own|tojson|forceescape }}"></div>
+    </details>
+  </section>
 
-  <fieldset>
-    <legend>Data sources <span class="muted" id="count"></span></legend>
+  <details class="fold" id="long-list"{% if errors and form.selected and not form.presets %} open{% endif %}><summary>3 Logs <span class="mid" id="count">({{ cat.names|length }})</span></summary>
     <div class="toolbar">
-      <input type="search" id="q" placeholder="Search names…" aria-label="Search data sources">
-      <button type="button" class="link" id="all-on">Switch on all shown</button>
-      <button type="button" class="link" id="all-off">Switch off all</button>
+      <input type="search" id="q" placeholder="Name" aria-label="Search logs">
+      <button type="button" class="link" id="all-on">Tick all shown</button>
+      <button type="button" class="link" id="all-off">Untick all</button>
     </div>
     {% for title, entries in cat.grouped() %}
     <div class="dsgroup">
@@ -50,14 +49,18 @@
       {% endfor %}
     </div>
     {% endfor %}
-  </fieldset>
-  <fieldset id="starting">
-    <legend>Starting quality</legend>
-    <span class="help">Every log source you ticked starts with this score for all five quality questions (how many machines send it, are the fields filled, is it on time, consistent, kept long enough). It makes them count from the start. Until you change it on the next page, its comment says “not reviewed yet”.</span>
+  </details>
+  <p><a href="/datasources/upload">Upload log sources</a></p>
+</div>
+<aside id="summary">
+  <p aria-live="polite" id="sum"><span class="big"><span id="sum-kinds">0</span> <span id="sum-word">logs</span></span><span class="mid" id="sum-from"></span></p>
+  <dl class="per" id="sum-groups"></dl>
+  <p><label for="ds-name">Name</label><input class="txt" id="ds-name" name="name" value="{{ form.name }}" required pattern="[a-z0-9][a-z0-9_\-]{1,62}" placeholder="my-logs" title="Lower-case letters, digits, - or _"></p>
+  <div id="starting"><b>Starting quality</b> {{ p.q('Starting quality', 'Every log starts as “Not reviewed” with this score. It does not change which techniques are visible. 1 when unknown.') }}
     <p class="chips">{% for v in starting %}<label class="chip" title="{{ (qt.device_completeness.scores|selectattr('value', 'equalto', v)|first).text }}"><input type="radio" name="quality" value="{{ v }}" {% if form.quality == v %}checked{% endif %}> {{ v }} – {{ (qt.device_completeness.scores|selectattr('value', 'equalto', v)|first).name }}</label> {% endfor %}</p>
-    <span class="help">The score does not change what you can see (DeTT&amp;CT only asks if a log source is there); it is about how far you can trust it. If you do not know, keep 1. Logs of a product start on the machine groups of its platform, for example Windows event logs on your Windows machines; logs you ticked yourself start on all machine groups.</span>
-  </fieldset>
-  <p><button class="btn" type="submit">Finish – create file</button></p>
-</form>
+</div>
+  <p><button class="go" type="submit" name="light" value="1">Save and calculate</button></p>
+  <p><button class="ghost" type="submit">Save</button></p>
+</aside></form>
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('rows.js') }}"></script><script src="{{ static_url('ds_new.js') }}"></script>{% endblock %}

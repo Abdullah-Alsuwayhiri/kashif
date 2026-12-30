@@ -150,6 +150,26 @@ def model_from_doc(doc: Mapping) -> dict:
     return {'systems': systems, 'entries': entries}
 
 
+def new_entry(ds: str, today: str) -> dict:
+    """A row for a log that is not in the set yet: collected, with the starting quality of a new set and of the Excel template, which nobody
+    reviewed. The person says where it comes from."""
+    return {
+        'ds': ds,
+        'src': '',
+        'applicable_to': [],
+        'date_registered': today,
+        'date_connected': '',
+        'analytics': False,
+        'products': [],
+        'comment': dsf.START_NOTE.format(NEW_QUALITY),
+        'dq': dict.fromkeys(DQ_DIMENSIONS, NEW_QUALITY),
+        'enabled': True,
+        'start': True,
+        'remove': False,
+    }
+
+
+NEW_QUALITY = dsf.NEW_QUALITY
 SHARED = '(several products)'  # choice in "score all log sources of one product": the entries fed by more than one
 
 
@@ -159,7 +179,7 @@ def _scored(e: dict) -> bool:
 
 
 def _without_start(comment: str) -> str:
-    return dsf.START_RE.sub('', comment or '').strip()
+    return dsf.without_start(comment)
 
 
 def drop_start_notes(entries: list[dict]) -> None:
@@ -235,6 +255,15 @@ def systems_from_form(form: FormData) -> list[dict]:
     return systems
 
 
+def _comment(typed: str, was: str) -> str:
+    """The comment of an entry. The page shows it without the note that nobody reviewed the quality (a mark says that); the note stays."""
+    own = dsf.without_start(was)
+    if typed == own:
+        return was
+    note = dsf.start_note(was)
+    return f'{note} {typed}'.strip() if note else typed
+
+
 def entries_from_form(form: FormData) -> tuple[list[dict], list[str]]:
     """Returns (entries, errors). Bad numbers / dates are reported, never guessed."""
     entries, errors = [], []
@@ -247,13 +276,14 @@ def entries_from_form(form: FormData) -> tuple[list[dict], list[str]]:
         e = {
             'ds': ds,
             'src': g('src'),
+            'k': str(k),  # its number on the page
             'applicable_to': form.getlist(f'e-{k}-applicable_to'),
             'date_registered': g('date_registered').strip(),
             'date_connected': g('date_connected').strip(),
             'analytics': g('analytics') == 'yes',
             'enabled': g('enabled') == 'yes',
             'products': [p.strip() for p in g('products').replace('\r\n', '\n').split('\n') if p.strip()],
-            'comment': _text(g('comment')),
+            'comment': _comment(_text(g('comment')), _text(g('comment-was'))),
             'remove': g('remove') == 'yes',
             'dq': {},
         }
@@ -310,7 +340,7 @@ def check_systems(systems: list[dict], catalogue: 'Catalogue') -> list[str]:
             and p.lower() not in {x.lower() for x in catalogue.platforms}
         ]
         if bad:
-            errors.append(f"Machine group '{n}': unknown platform(s) {', '.join(bad)}.")
+            errors.append(f"Machine group '{n}': unknown platform{'s' if len(bad) != 1 else ''} {', '.join(bad)}.")
         if _is_all(s['platforms']) and len(s['platforms']) > 1:
             errors.append(f"Machine group '{n}': choose 'all platforms' or specific platforms, not both.")
     if not [s for s in systems if not s.get('remove')]:
@@ -353,7 +383,7 @@ def check_entries(
         for e in es:
             at = e['applicable_to']
             if not at:
-                errors.append(f"{label}: an entry has no machine group. Tick 'all' or at least one.")
+                errors.append(f'{label}: no machine group. Choose at least one.')
                 continue
             if _is_all(at):
                 has_all = True
@@ -398,7 +428,7 @@ def check_entries(
             # ambiguous ('all' already includes every system), so Kashif blocks it.
             errors.append(
                 f"{label}: one entry is for 'all', so this data source can have only that one entry. "
-                "Remove the other entries, or change 'all' into the machine groups you mean."
+                "Remove the other entries, or change 'all' into machine groups."
             )
         # platform check (warning only, nothing is dropped)
         if catalogue.is_official(ds):
@@ -417,7 +447,7 @@ def check_entries(
                 norm = {catalogue_platform(p, catalogue) for p in plats}
                 if not (norm & ds_plats):
                     warnings.append(
-                        f"{label} is not a data source of the platform(s) of machine group '{s['name']}' "
+                        f"{label} is not a data source of the platforms of machine group '{s['name']}' "
                         f"({', '.join(plats)}). It is kept, but DeTT&CT will not count it for that group."
                     )
     return errors, warnings

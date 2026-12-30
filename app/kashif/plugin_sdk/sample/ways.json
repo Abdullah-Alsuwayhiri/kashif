@@ -1,0 +1,37 @@
+{
+ "data": "1.0",
+ "sets": [
+  {
+   "name": "sample-rules",
+   "techniques": [
+    {
+     "id": "T1053.005",
+     "counted": 2,
+     "covered": 1,
+     "on_some_machines": 0,
+     "not_counted": 0,
+     "ways": [
+      {
+       "way": "A task made with schtasks",
+       "own": false,
+       "choice": "rule",
+       "rules": [
+        "SIEM: Task"
+       ],
+       "covered": true,
+       "machine_groups": []
+      },
+      {
+       "way": "A task made with PowerShell",
+       "own": false,
+       "choice": "none",
+       "rules": [],
+       "covered": false,
+       "machine_groups": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

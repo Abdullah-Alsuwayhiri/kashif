@@ -1,0 +1,15 @@
+{
+  "id": "hello-report",
+  "name": "Hello report",
+  "version": "1.0.0",
+  "author": "Kashif",
+  "licence": "GPL-3.0-only",
+  "about": "The smallest useful plugin: the techniques that a rule names. Copy it to start another one.",
+  "needs": {"interface": "1.0", "data": "1.0", "experimental": true},
+  "kind": "report",
+  "reads": ["rules", "scores"],
+  "proposes": [],
+  "takes": [],
+  "params": [{"name": "environment", "type": "environment", "label": "Log sources and rule set"}],
+  "limits": {"seconds": 10}
+}

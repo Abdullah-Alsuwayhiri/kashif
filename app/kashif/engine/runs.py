@@ -484,7 +484,7 @@ def _held(run: Run) -> bool:
     return False
 
 
-INTERRUPTED = 'Kashif was stopped or restarted while this was running, so it never finished. Nothing you saved is lost.'
+INTERRUPTED = 'Stopped or restarted while this was running. No saved data is lost.'
 
 
 def mark_interrupted(settings: Settings) -> list[str]:
@@ -528,18 +528,18 @@ def start(run: Run, work: Callable[[Run], dict | None], background: bool = True)
 
 # ---- waiting screen ------------------------------------------------------------------------
 PLAIN_STEPS = {
-    'Health check of the data-source file': 'Checking your log sources',
-    'Health check of the technique file': 'Checking your detection scores',
+    'Health check of the data-source file': 'Checking the logs',
+    'Health check of the technique file': 'Checking the scores',
     'Health check of the threat file': 'Checking the threat file',
     'Threat profile (number of groups per technique)': 'Building the threat profile',
-    'Threat profile overlaid with visibility': 'Matching the threat with what your logs see',
-    'Threat profile overlaid with detection': 'Matching the threat with your detection',
+    'Threat profile overlaid with visibility': 'Matching the threat with the logs',
+    'Threat profile overlaid with detection': 'Matching the threat with the scores',
     'Data-source layer': 'Mapping log sources to attack techniques',
     'Data-source layer (which log sources feed which technique)': 'Mapping log sources to attack techniques',
     'Visibility layer': 'Building the visibility map',
     'Detection layer': 'Building the detection map',
-    'Technique file with auto visibility': 'Working out what your logs can see',
-    'Technique file with auto visibility (all techniques of the platforms)': 'Working out what your logs can see',
+    'Technique file with auto visibility': 'Calculating the visibility',
+    'Technique file with auto visibility (all techniques of the platforms)': 'Calculating the visibility',
 }
 
 

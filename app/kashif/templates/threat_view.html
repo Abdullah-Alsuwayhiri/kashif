@@ -1,23 +1,24 @@
 {% extends "base.html" %}
-{% set attack_ids = True %}
-{% block title %}{{ name }}{% endblock %}
+{% import "_parts.html" as p %}
+{% block title %}{{ title }}{% endblock %}
 {% block body %}
-<p class="crumbs"><a href="/">Home</a> / <a href="/threats">threats</a> / {{ name }}</p>
-<h1>Scenario: {{ name }}</h1>
-<p class="item-actions"><a href="/items/threats/{{ name }}/rename">Rename</a>
-  <form class="inline" method="post" action="/items/threats/{{ name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>
-  <a class="danger-link" href="/items/threats/{{ name }}/delete">Delete</a></p>
-{% if saved %}<div class="box ok">{% if saved == 'same' %}No change.{% else %}✓ Saved.{% endif %}</div>{% endif %}
-<p class="actions">{% if single %}<a class="btn" href="/threats/{{ name }}?edit=1">Edit techniques</a>{% endif %}
-  <a class="btn secondary" href="/assess?threat={{ name }}">Use in an assessment →</a>
-  <a href="/threats/{{ name }}/download">Download</a></p>
-{% for g in groups %}
-<h2>{{ g.name }}{% if not g.enabled %} <span class="muted">(disabled)</span>{% endif %}</h2>
-{% if g.campaign %}<p class="muted">{{ g.campaign }}</p>{% endif %}
-<p>{% for t, n in g.techniques %}<span class="tag" title="{{ n }}"><code>{{ t }}</code> {{ n }}</span> {% endfor %}</p>
-{% endfor %}
+<p class="crumbs"><a href="/threats">Threats</a> / {{ title }}</p>
+{% if saved %}{% call p.band() %}<span>{{ 'No changes' if saved == 'same' else 'Saved' }}</span>{% endcall %}{% endif %}
+{% set on = groups|selectattr('enabled')|list %}
+<h1><span id="threat-name">{{ title }}</span></h1>
+{{ p.figures([{'value': lines|length, 'label': 'Techniques', 'k': 'threat_techniques'}] + ([{'value': on|length, 'label': 'Groups'}] if on|length != 1 else [])) }}
+{% if on|length == 1 and (on[0].name != title or (on[0].campaign and on[0].campaign != on[0].name)) %}<div class="formula">{% if on[0].name != title %}<span>Group: <b>{{ on[0].name }}</b></span>{% endif %}{% if on[0].campaign and on[0].campaign != on[0].name %}<span>Source: <b>{{ on[0].campaign }}</b></span>{% endif %}</div>{% endif %}
+<div class="tools"><form method="post" action="/assess/new/saved"><input type="hidden" name="scenario" value="{{ name }}"><button class="go" type="submit">Assess</button></form>
+  {% if single %}<a class="ghost" href="/threats/{{ name }}?edit=1">Edit</a>{% endif %}
+  <a class="ghost" href="/threats/{{ name }}/download">Download</a> {{ p.row_menu('threats', name, more=[('/assess/manual?threat=' ~ name, 'Assess with score files')]) }}</div>
+{% if field %}{% call(c) p.threat_field(field) %}{{ p.cell(c.id, c.name, 'g' ~ [c.n, 3]|min, boxes=False, says=c.id ~ ' ' ~ c.name ~ ': used by ' ~ c.n ~ ' of ' ~ on|length ~ (' group' if on|length == 1 else ' groups')) }}{% endcall %}
+<div class="legend">{% for i, text in [(1, 'used by 1 group'), (2, '2 groups'), (3, '3 or more groups')] if i == 1 or on|length >= i %}<span><i class="g{{ i }}"></i>{{ text }}</span>{% endfor %}</div>{% endif %}
+<h2>Techniques</h2>
+{% set rows, ids = [], [] %}{% for c in lines %}{% set _ = ids.append(c.id) %}{% set _ = rows.append([p.technique(c.id, c.name), c.tactics|join(', '), p.attack_groups(c.n), c.groups|join(', ')]) %}{% endfor %}
+{{ p.table(['Technique', 'Tactic', 'Used by', 'Groups'], rows, id='threat-techs', ids=ids) }}
+{% set off = groups|rejectattr('enabled')|list %}{% if off %}<h2>Disabled groups</h2>{% for g in off %}<p><b>{{ g.name }}</b> <span class="mid">(not counted)</span>: {% for t, n in g.techniques %}<span class="tag" title="{{ n }}">{{ t }}</span> {% endfor %}</p>{% endfor %}{% endif %}
+<details class="tech" id="threat-files"><summary>Files</summary><p>Threat file: <code>{{ name }}</code> · <a href="/files/threats/{{ name }}">Show</a> · <a href="/threats/{{ name }}/download">Download</a></p></details>
 <h2>Versions</h2>
-<table><thead><tr><th>#</th><th>Date (Asia/Riyadh)</th><th>What</th><th></th></tr></thead><tbody>
-{% for h in history %}<tr><td>{{ h.number }}</td><td>{{ h.date }}</td><td>{{ h.message }}</td><td class="right"><a href="/files/threats/{{ name }}?rev={{ h.rev }}">view</a> · <a href="/threats/{{ name }}/download?rev={{ h.rev }}">download</a></td></tr>{% endfor %}
-</tbody></table>
+{% set rows = [] %}{% for h in history %}{% set get %}<a href="/files/threats/{{ name }}?rev={{ h.rev }}">Show</a> · <a href="/threats/{{ name }}/download?rev={{ h.rev }}">Download</a>{% endset %}{% set _ = rows.append([p.num(h.number), p.num(h.date), h.message, get]) %}{% endfor %}
+{{ p.table(['#', 'Date (Asia/Riyadh)', 'Change', ''], rows) }}
 {% endblock %}

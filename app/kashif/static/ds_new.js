@@ -1,65 +1,118 @@
-// Wizard: the data-source list shows only names that exist on the systems' platforms.
+// Add log sources: the machine groups decide which products and which kinds of logs are offered; a ticked product ticks its kinds.
+// The long list (name="ds") is what is sent; the ticks inside a product follow it. rows.js adds and removes the machine groups.
 (function () {
   const form = document.getElementById('dsform');
+  const $ = id => document.getElementById(id);
   const items = Array.from(form.querySelectorAll('label.ds'));
-  const q = document.getElementById('q');
-  const count = document.getElementById('count');
-  const byName = new Map(items.map(el => [el.querySelector('input').value, el.querySelector('input')]));
+  const boxOf = new Map(items.map(el => [el.querySelector('input').value, el.querySelector('input')]));
+  const products = Array.from(form.querySelectorAll('[data-product]')).map(row => {
+    const tick = row.querySelector('input[name=preset]'), list = k => tick.dataset[k].split('|').filter(Boolean);
+    return { row, tick, on: row.querySelector('[data-on]'), names: list('names'), platforms: list('platforms'), main: list('main'), kinds: Array.from(row.querySelectorAll('[data-kind]')) };
+  });
+  const CLOUD = ['SaaS', 'Office Suite', 'Identity Provider', 'IaaS'];
+  let all = false;   // "Show all products"
 
-  function chosenPlatforms() {
-    const rows = Array.from(form.querySelectorAll('[data-sys]'));
-    let all = rows.length === 0;
-    const set = new Set();
-    rows.forEach(r => {
-      const ticked = Array.from(r.querySelectorAll('input[type=checkbox][name$="-platform"]:checked')).map(x => x.value);
-      if (!ticked.length) all = true;           // a system without platforms = all platforms
-      ticked.forEach(p => set.add(p));
-    });
-    return all ? null : set;
+  // the machine groups: a row without a name is not a group yet
+  function groups() {
+    return Array.from(form.querySelectorAll('[data-sys]')).map(r => ({
+      name: r.querySelector('input[type=text]').value.trim(),
+      platforms: Array.from(r.querySelectorAll('input[type=checkbox][name$="-platform"]:checked')).map(x => x.value),
+    })).filter(s => s.name || s.platforms.length);
   }
+  // the groups a product's logs come from: the same rule as presets.systems_for
+  function groupsOf(p, all) {
+    const every = s => !s.platforms.length;
+    if (p.tick.value.startsWith('NSM:')) return all.filter(s => every(s) || !s.platforms.every(x => CLOUD.includes(x)));
+    for (const wanted of [p.main, p.platforms]) {
+      const found = all.filter(s => every(s) || s.platforms.some(x => wanted.includes(x)));
+      if (found.length) return found;
+    }
+    return [];
+  }
+
   function update() {
-    const plats = chosenPlatforms();
-    const term = q.value.trim().toLowerCase();
+    const gs = groups(), any = !gs.length || gs.some(s => !s.platforms.length);
+    const plats = any ? null : new Set(gs.flatMap(s => s.platforms));
+    const term = $('q').value.trim().toLowerCase();
     let shown = 0;
     items.forEach(el => {
-      const box = el.querySelector('input');
-      const ps = el.dataset.platforms.split('|');
-      const onPlatform = !plats || ps.some(p => plats.has(p));
-      if (!onPlatform) box.checked = false;     // not on any system's platform: cannot be selected
-      box.disabled = !onPlatform;
-      const visible = onPlatform && (!term || el.dataset.name.includes(term));
-      el.hidden = !visible;
-      if (visible) shown++;
+      const box = el.querySelector('input'), ok = !plats || el.dataset.platforms.split('|').some(p => plats.has(p));
+      if (!ok) box.checked = false;               // on no platform of these machines: it cannot be chosen
+      box.disabled = !ok;
+      el.hidden = !(ok && (!term || el.dataset.name.includes(term)));
+      if (!el.hidden) shown++;
     });
     form.querySelectorAll('.dsgroup').forEach(g => { g.hidden = !g.querySelector('label.ds:not([hidden])'); });
-    // a product preset is offered only when it is used on a chosen platform and gives something there
-    form.querySelectorAll('input[name=preset]').forEach(p => {
-      const any = p.dataset.names.split('|').some(n => { const b = byName.get(n); return b && !b.disabled; });
-      const used = p.dataset.platforms.split('|').filter(Boolean);
-      const offer = any && (!plats || !used.length || used.some(x => plats.has(x)));
-      p.closest('label').hidden = !offer;
-      if (!offer) p.checked = false;
+    let seen = 0;
+    products.forEach(p => {
+      const gives = p.names.some(n => boxOf.has(n) && !boxOf.get(n).disabled);
+      const fits = gives && (!plats || !p.platforms.length || p.platforms.some(x => plats.has(x)));
+      if (!fits) p.tick.checked = false;
+      p.tick.disabled = !fits;
+      p.row.hidden = !(all || (gs.length && fits));
+      if (!p.row.hidden) seen++;
+      p.on.textContent = gs.length && fits ? groupsOf(p, gs).map(s => s.name || 'no name').join(', ') : '';
+      p.kinds.forEach(k => { const b = boxOf.get(k.dataset.kind); k.checked = !!b && b.checked && p.tick.checked; k.disabled = !b || b.disabled; });
     });
-    const on = items.filter(el => el.querySelector('input').checked).length;
-    count.textContent = `(${on} switched on, ${shown} shown)`;
+    document.querySelectorAll('[data-own-kind]').forEach(k => { const b = boxOf.get(k.dataset.ownKind); k.closest('label').hidden = !b || b.disabled; if (!b || b.disabled) k.checked = false; });
+    const n = products.length;
+    $('products-count').textContent = !gs.length && !all ? 'Choose machines first' : `Shown: ${all ? n : seen} of ${n}`;
+    $('all-products').textContent = all ? 'Show matching products' : `Show all products (${n})`;
+    const ticked = items.filter(el => el.querySelector('input').checked).map(el => el.querySelector('input').value);
+    const own = new Map();
+    document.querySelectorAll('[data-own-kind]:checked').forEach(k => own.set(k.dataset.product, (own.get(k.dataset.product) || []).concat(k.dataset.ownKind)));
+    const kinds = new Set([...ticked, ...[...own.values()].flat()]), chosen = products.filter(p => p.tick.checked), nProducts = chosen.length + own.size;
+    $('count').textContent = `(ticked ${ticked.length} · shown ${shown})`;
+    $('sum-kinds').textContent = kinds.size; $('sum-word').textContent = kinds.size === 1 ? 'log' : 'logs';
+    $('sum-from').textContent = `Products ${nProducts} · Machine groups ${gs.length}`;
+    $('sum-groups').replaceChildren(...gs.flatMap(s => {
+      const c = chosen.filter(p => groupsOf(p, gs).includes(s)).length + own.size, dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = s.name || 'no name'; dd.textContent = `${c} product${c === 1 ? '' : 's'}`;
+      return [dt, dd];
+    }));
   }
-  // product presets: ticking a product switches on its data sources; unticking switches off those no other ticked product gives
-  const presets = Array.from(form.querySelectorAll('input[name=preset]'));
-  presets.forEach(p => p.addEventListener('change', () => {
-    const keep = new Set();
-    presets.filter(x => x.checked).forEach(x => x.dataset.names.split('|').forEach(n => keep.add(n)));
-    p.dataset.names.split('|').forEach(n => {
-      const box = byName.get(n);
-      if (box && !box.disabled) box.checked = p.checked ? true : keep.has(n);
+
+  // a product ticks its kinds; without it go those that no other ticked product gives
+  products.forEach(p => {
+    p.tick.addEventListener('change', () => {
+      const keep = new Set(products.filter(x => x.tick.checked).flatMap(x => x.names));
+      p.names.forEach(n => { const b = boxOf.get(n); if (b && !b.disabled) b.checked = p.tick.checked || keep.has(n); });
     });
-  }));
+    p.kinds.forEach(k => k.addEventListener('change', () => {
+      if (k.checked && !p.tick.checked) p.tick.checked = true;   // one kind of a product is ticked: the product is in use, with this kind only
+      boxOf.get(k.dataset.kind).checked = k.checked;
+    }));
+  });
+
+  // a product without a list: every kind of log, nothing ticked
+  function ownList(product, kept) {
+    const box = document.createElement('div'), head = document.createElement('p'), kinds = document.createElement('div');
+    box.dataset.ownList = product; head.append(Object.assign(document.createElement('b'), { textContent: product }), '');
+    kinds.className = 'kinds';
+    items.forEach(el => {
+      const name = el.querySelector('input').value, l = document.createElement('label'), i = document.createElement('input');
+      Object.assign(i, { type: 'checkbox', name: 'own', value: `${product}|${name}`, checked: kept.includes(name) });
+      i.dataset.ownKind = name; i.dataset.product = product;
+      l.append(i, Object.assign(document.createElement('span'), { textContent: el.textContent.trim() })); kinds.append(l);
+    });
+    box.append(head, kinds); $('own-lists').append(box);
+  }
+  function ownToggle(b, kept) {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on);
+    if (on) ownList(b.dataset.ownProduct, kept); else document.querySelector(`[data-own-list="${CSS.escape(b.dataset.ownProduct)}"]`).remove();
+    update();
+  }
+  document.querySelectorAll('[data-own-product]').forEach(b => {
+    b.addEventListener('click', () => ownToggle(b, []));
+    const kept = JSON.parse($('own-lists').dataset.kept).filter(x => x.startsWith(b.dataset.ownProduct + '|')).map(x => x.split('|')[1]);
+    if (kept.length) { ownToggle(b, kept); $('own-products').open = true; }
+  });
+
   form.addEventListener('change', update);
-  q.addEventListener('input', update);
-  document.getElementById('all-on').addEventListener('click', () => {
-    items.forEach(el => { if (!el.hidden) el.querySelector('input').checked = true; }); update();
-  });
-  document.getElementById('all-off').addEventListener('click', () => {
-    items.forEach(el => { el.querySelector('input').checked = false; }); update();
-  });
+  form.addEventListener('input', e => { if (e.target === $('q') || (e.target.name || '').endsWith('-name')) update(); });
+  $('all-products').addEventListener('click', () => { all = !all; update(); });
+  $('all-on').addEventListener('click', () => { items.forEach(el => { if (!el.hidden) el.querySelector('input').checked = true; }); update(); });
+  $('all-off').addEventListener('click', () => { items.forEach(el => { el.querySelector('input').checked = false; }); update(); });
   update();
 })();

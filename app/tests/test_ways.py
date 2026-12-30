@@ -20,6 +20,7 @@ from kashif.web import common
 from tests.conftest import CORE
 from tests.formparse import form_fields
 from tests.results import result, technique
+from tests.shown import said, shown, table
 from tests.test_rule_sets import IDS, assess, logs, rule, save
 
 T = 'T1059.001'
@@ -109,9 +110,7 @@ def test_what_cannot_happen_leaves_the_count():
     ns = names()
     out = wy.apply(CORE, attack(CORE), [], {}, {T: [pick(n, 'na') for n in ns]})
     r = wy.result(CORE, out.ways, T)
-    assert (r['covered'], r['applicable']) == (0, 0) and r['text'].startswith(
-        'Not counted, cannot happen in my environment: '
-    )
+    assert (r['covered'], r['applicable']) == (0, 0) and r['text'].startswith('Not counted, not applicable: ')
     assert not wy.is_partly({'visibility': 4, 'detection': 3, 'ways': r})
 
 
@@ -122,8 +121,8 @@ def test_overlapping_ways_leave_the_count_and_are_named_apart():
     assert (r['covered'], r['applicable'], r['not_counted']) == (1, 2, 2)  # two rules on one way count once
     assert r['text'] == (
         f'Covered: {ns[1]} (EDR: PS2, SIEM: PS). Not covered: {ns[3]}. '
-        f'Not counted, cannot happen in my environment: {ns[2]}. '
-        f'Not counted, repeats another way of this technique: {ns[0]}.'
+        f'Not counted, not applicable: {ns[2]}. '
+        f'Not counted, duplicate: {ns[0]}.'
     )
     choices = [pick(ns[0], 'other', unnamed=True), *(pick(n, 'na') for n in ns[1:])]
     out = wy.apply(CORE, attack(CORE), [], {}, {T: choices})
@@ -135,9 +134,9 @@ def test_a_repeat_names_the_way_it_repeats():
     ns, rules = names(), [rule('PS', T, 3)]
     do = lambda *cs, ways={}: wy.apply(CORE, attack(CORE), rules, ways, {T: list(cs)})
     says = lambda *cs: ' '.join(do(*cs).errors)
-    assert 'say which way it repeats' in says(pick(ns[0], 'other'))
+    assert 'duplicate of which way?' in says(pick(ns[0], 'other'))
     assert 'not a way of this technique' in says(pick(ns[0], 'other', repeats='nope'))
-    assert 'repeat of itself' in says(pick(ns[0], 'other', repeats=ns[0]))
+    assert 'duplicate of itself' in says(pick(ns[0], 'other', repeats=ns[0]))
     assert 'not counted either' in says(pick(ns[0], 'other', repeats=ns[1]), pick(ns[1], 'na'))
     assert 'not counted either' in says(pick(ns[0], 'other', repeats=ns[1]), pick(ns[1], 'other', repeats=ns[0]))
     out = do(pick(ns[0], 'other', repeats=ns[1].upper()), pick(ns[1], 'rule', 'SIEM: PS'), pick(ns[2], 'na'))
@@ -145,7 +144,7 @@ def test_a_repeat_names_the_way_it_repeats():
     assert wy.clean(out.ways) == out.ways == wy.follow_rules(out.ways, rules)
     r = wy.result(CORE, out.ways, T)
     assert r['text'].endswith(f'Counted as one with {ns[1]}: {ns[0]}.') and r['list'][0]['repeats'] == ns[1]
-    assert wy.tally(r) == '1 of 2 ways; 1 counted as a repeat; 1 cannot happen here'
+    assert wy.tally(r) == '1 of 2 ways; 1 duplicate; 1 not applicable'
     # the way it points to cannot be left out afterwards, and pointing to another way is a change
     assert 'not counted either' in ' '.join(do(pick(ns[1], 'na'), ways=out.ways).errors)
     other = do(pick(ns[0], 'other', repeats=ns[3]), ways=out.ways)
@@ -165,13 +164,13 @@ def test_the_three_lines(client):
     covered, still_open, out = wy.lines(do(pick(ns[5], 'rule', 'SIEM: Task')))
     assert covered == {'kind': 'covered', 'label': 'Covered (2)', 'by': 'SIEM: Task', 'ways': [ns[4], ns[5]]}
     assert still_open['label'] == f'Not covered ({len(ns) - 4})' and out['label'] == 'Not counted (2)'
-    assert out['ways'] == [f'{ns[0]} (a repeat of “{ns[4]}”)', f'{ns[1]} (cannot happen here)']
+    assert out['ways'] == [f'{ns[0]} (duplicate of “{ns[4]}”)', f'{ns[1]} (not applicable)']
     assert wy.lines(do(pick(ns[5], 'rule', 'EDR: B')))[0]['ways'] == [f'{ns[4]} (SIEM: Task)', f'{ns[5]} (EDR: B)']
     alone = wy.lines(do())[0]
     assert alone['by'] == '' and alone['ways'] == [f'{ns[4]} (SIEM: Task)']
     macros = common.templates.get_template('_macros.html').module
     report = macros.ways(do(), True, 'note', 'in this environment')
-    assert 'cannot happen in this environment' in report and 'my environment' not in report
+    assert 'not applicable' in report and 'my environment' not in report
     # a run of the first version keeps its words, and gets no badge
     old = {'covered': 1, 'applicable': 2, 'text': 'Covered: a (r). Not covered: b.', 'list': []}
     assert '<b>1 of 2 ways has a rule.</b> Covered: a (r). Not covered: b.' in macros.ways(old)
@@ -193,7 +192,7 @@ def test_the_hint_finds_the_repeats_and_never_decides(client):
     hinted = [n for v in like.values() for n in v]
     assert not any('icmp' in n and 'udp' in v[n] for v in like.values() for n in v) and len(hinted) == 130
     page = client.get('/rules/ways?q=T1021.002').text
-    assert page.count('may be a repeat') >= 2 and wy.rows(CORE, {}, 'T1021.002')[0]['choice'] == ''
+    assert page.count('Possible duplicate') >= 2 and wy.rows(CORE, {}, 'T1021.002')[0]['choice'] == ''
     data = fields(client, '/rules/ways?q=T1021.002')
     client.post('/rules/ways?q=T1021.002', data={**data, 'reviewed/T1021.002': '1'})
     assert {e['choice'] for e in rulesets.read_ways(common.S())['T1021.002']} == {'none'}
@@ -203,22 +202,22 @@ def test_the_compare_window_asks_the_one_question_that_decides(client):
     """Real repeats differ in words and steps, so it does not ask for "the same steps"."""
     page = html.unescape(client.get('/rules/ways?show=all&q=T1053.005').text)
     window = page.split('id="way-compare"')[1].split('</dialog>')[0]
-    assert '<b>Could a rule detect one and miss the other?</b> If yes, or if you are not sure, keep both.' in window
-    assert 'Keep the one that covers more.' in window and 'Swap the two' in window
+    assert 'Could a rule detect one and miss the other? Yes or not sure: keep both.' in window
+    assert 'the one that covers more' in window and 'Swap' in window
     assert '<h3>Not counted</h3>' in window and '>Counted</label>' in window
-    assert 'same order' not in page and 'Logs it needs' not in page and 'Where it leaves traces:' in page
+    assert 'same order' not in page and 'Logs it needs' not in page and '<b>Logs:</b>' in page
 
 
 def test_the_page_stays_short(client):
     """The explanation is folded once something is reviewed, and a rule without a way is what is worth saying."""
     common.save_rules([rule('PS', T, 3), rule('PS2', T, 1)], 'x')
     page = client.get(f'/rules/ways?q={T}').text
-    assert re.search(r'id="ways-note" open', page) and 'without a way chosen here: <b>SIEM: PS; SIEM: PS2<' in page
+    assert 'Rules without a way: <b>SIEM: PS; SIEM: PS2<' in page
     put({T: [pick(names()[0], 'rule', 'SIEM: PS')]})
     page = client.get(f'/rules/ways?q={T}').text
-    assert not re.search(r'id="ways-note" open', page) and 'without a way chosen here: <b>SIEM: PS2<' in page
+    assert 'Rules without a way: <b>SIEM: PS2<' in page
     put({T: [pick(names()[1], 'rule', 'SIEM: PS2')]})
-    assert 'without a way chosen here' not in client.get(f'/rules/ways?q={T}').text
+    assert 'Rules without a way' not in client.get(f'/rules/ways?q={T}').text
     ids = re.findall(r'id="w-([^"]+)"', client.get('/rules/ways?show=all').text)
     att = attack(CORE)
     at = [t['short'] for t in att.tactics]
@@ -233,7 +232,7 @@ def test_the_page_never_shows_a_bare_count_when_ways_were_left_out(client):
     for i in (0, 1, 2, 3, 6):
         choose(data, t, ns[i], reason='other', repeats=ns[4])
     page = client.post(f'/rules/ways?q={t}', data=data).text
-    assert f'0 of {len(ns) - 5} ways; 5 counted as repeats' in page
+    assert shown(page, 'ways', t) == f'0 of {len(ns) - 5}' and '; 5 duplicates' in page
     warn = r'<p class="box warn way-half">'
     assert re.search(warn, page) and not re.search(warn, client.get(f'/rules/ways?q={T}').text)
     data = fields(client, f'/rules/ways?q={t}')
@@ -278,12 +277,12 @@ def test_a_rule_that_exists_is_never_tagged_but_a_new_one_is():
 @pytest.mark.parametrize(
     'choice, says',
     [
-        (pick('Something else', 'none'), 'not in MITRE'),
+        (pick('Something else', 'none'), 'not in the list'),
         (pick('?', 'none', own=True), 'needs a name'),
-        (pick('', 'rule', 'x', own=True), 'name of your own way'),
-        (pick('PLACE', 'rule'), 'choose one of your rules'),
+        (pick('', 'rule', 'x', own=True), 'name of the own way'),
+        (pick('PLACE', 'rule'), 'choose'),
         (pick('PLACE', 'rule', 'Not there'), 'there is no rule'),
-        (pick('PLACE', 'maybe'), 'choose your rules'),
+        (pick('PLACE', 'maybe'), 'choose rules'),
         (pick('PLACE', 'na', 'x'), 'Take off the rule, or the reason'),
         (pick('PLACE', 'none', own=True), 'already'),
     ],
@@ -317,7 +316,7 @@ def test_page_saves_only_what_was_chosen(client):
     assert r.status_code == 303 and 'saved=0' in r.headers['location'] and common.base_of('my-rules') == before
     choose(data, T, names()[0], 'SIEM: PS')
     r = client.post('/rules/ways?q=T1059', data=data)
-    assert r.status_code == 200 and 'id="ways-saved"' in r.text and f'1 of {len(names())} ways' in r.text
+    assert r.status_code == 200 and 'id="ways-saved"' in r.text and shown(r, 'ways', T) == f'1 of {len(names())}'
     assert set(rulesets.read_ways(common.S())) == {T} and len(common.my_rules()) == 1
 
 
@@ -328,7 +327,7 @@ def test_own_way_is_marked_and_can_be_removed(client):
     assert '<span class="tag">own way</span>' in page
     assert 'own: true' in common.rulestore().read('my-rules')
     text = wy.result(CORE, rulesets.read_ways(common.S()), T)['text']
-    assert text.endswith('Not counted, cannot happen in my environment: PowerShell from the build server (own way).')
+    assert text.endswith('Not counted, not applicable: PowerShell from the build server (own way).')
     data = fields(client, f'/rules/ways?q={T}')
     n = next(k for k, v in data.items() if v == ['PowerShell from the build server']).rsplit('/', 1)[1]
     client.post(f'/rules/ways?q={T}', data={**data, f'remove/{T}/{n}': '1'})
@@ -353,8 +352,8 @@ def test_a_refused_page_keeps_what_was_typed_and_shows_what_is_saved(client):
     data.update({f'add/{end}': ['Nobody knows it'], f'reason/{T}/1': ['na']})
     r = client.post(f'/rules/ways?q={T}', data=data)
     assert r.status_code == 422 and 'value="Nobody knows it"' in r.text and 'there is no rule' in r.text
-    assert 'data-refused="yes"' in r.text and 'Not saved. Correct the problem above' in r.text
-    assert re.search(r'way-count">not reviewed', r.text) and 'one new version' not in r.text
+    assert 'data-refused="yes"' in r.text and 'Not saved' in r.text
+    assert re.search(r'way-count">Not reviewed', r.text) and 'one new version' not in r.text
     assert not common.rulestore().exists('my-rules')
     data = as_lists(form_fields(r.text, 'ways-form'))
     assert data[f'reason/{T}/1'] == ['na']
@@ -373,9 +372,7 @@ def test_a_repeat_is_offered_only_where_it_can_be_true(client):
     assert len(names(one)) == 1 and options(client.get(f'/rules/ways?q={one}').text, 0, one) == ['', 'na']
     page = client.get(f'/rules/ways?q={T}').text
     assert options(page, 0, T) == ['', 'na', 'other']
-    assert (
-        'This is a repeat of another way' in page and 'This cannot happen here' in page and 'Count this way' not in page
-    )
+    assert '>Duplicate of</button>' in page and '>Not applicable</button>' in page and 'Count this way' not in page
     data = fields(client, f'/rules/ways?q={one}')
     choose(data, one, names(one)[0], reason='other')  # typed by hand: refused too
     assert client.post(f'/rules/ways?q={one}', data=data).status_code == 422
@@ -423,7 +420,7 @@ def test_filters(client):
     assert sorted(listed(f'show=all&threat=s:{scenario}')) == sorted(IDS)
     assert sorted(listed(f'threat=a:{aid}')) == sorted(listed(f'show=threat&threat=a:{aid}')) == sorted(IDS)
     page = client.get('/rules/ways?show=threat').text
-    assert 'Pick a threat' in page and f'value="a:{aid}"' in page and f'value="s:{scenario}"' in page
+    assert '>Threat <select' in page and f'value="a:{aid}"' in page and f'value="s:{scenario}"' in page
     assert listed('show=all&q=' + names('T1047')[0].replace(' ', '+'))  # the name of a way is found too
 
 
@@ -513,7 +510,7 @@ def test_the_first_workbook_still_uploads_and_empty_cells_mean_no_rule(client):
     assert rulesets.read_ways(common.S())[T][0] == {'way': ns[0], 'choice': 'other'}
     now = [*head, 'repeats this way']
     r = upload(client, [now, [T, ns[1], '', 'Repeats another way of this technique', '']])
-    assert r.status_code == 422 and 'say which way it repeats' in r.text
+    assert r.status_code == 422 and 'duplicate of which way?' in r.text
     r = upload(client, [now, [T, ns[2], 'SIEM: PS', '', ns[0]]])
     assert r.status_code == 422 and 'Take off the rule' in r.text
     r = upload(client, [head, [T, ns[0], '', 'because']])
@@ -527,14 +524,14 @@ def rule_form(client, url):
 
 def test_the_rule_form_lists_the_ways_and_saves_them(client):
     piece = client.get(f'/rules/form-ways?t={T},T1566.001,T9999').text
-    assert piece.count('<fieldset') == 2 and all(n in piece for n in names()) and 'Where it leaves traces:' in piece
+    assert piece.count('<fieldset') == 2 and all(n in piece for n in names()) and '<b>Logs:</b>' in piece
     form = {'name': 'PS', 'system': 'SIEM', 'techniques': f'{T} T1566.001', 'score': '3', 'base': ''}
     form |= {'shown': [T, 'T1566.001'], f'detects/{T}': [names()[1], names()[2]], f'other/{T}': 'From our build server'}
     page = client.post('/rules/save?set=my-rules', data=form)
-    assert page.status_code == 200 and re.search(
-        r'id="saved-ways".*?<b>3 ways</b>.*?T1059.001: 3 of 5 covered</a>', page.text, re.S
-    )
-    assert page.text.count('T1566.001: which ways?') == 2  # in the message and in the table
+    assert page.status_code == 200 and shown(page, 'ways', T) == '3 of 5'
+    assert shown(page, 'ways_of_rule', T) == '3'
+    assert len(re.findall(r'T1566\.001</span>\s*<a class="no-way"[^>]*>Not reviewed', page.text)) == 1  # in the table
+    assert 'Review ways' in page.text.split('id="saved-ways"')[1].split('</span>')[0]  # and one line above it
     saved = rulesets.read_ways(common.S())
     assert set(saved) == {T} and [e['choice'] for e in saved[T]] == ['none', 'rule', 'rule', 'none', 'rule']
     assert saved[T][4] == {'way': 'From our build server', 'choice': 'rule', 'rules': [['SIEM', 'PS']], 'own': True}
@@ -545,10 +542,11 @@ def test_the_rule_form_lists_the_ways_and_saves_them(client):
     r = wy.result(CORE, rulesets.read_ways(common.S()), T)
     assert (r['covered'], r['applicable']) == (3, 5) and f'{names()[1]} (EDR: PS2, SIEM: PS)' in r['text']
     # The rule's own number, and apart from it the technique's count from all rules, as a link to the Ways page
-    row = client.get('/rules?set=my-rules').text.split('<td>PS2</td>')[1].split('</tr>')[0]
-    assert '<b>1 way</b>' in row and re.search(r'href="([^"]+)"[^>]*>T1059.001: 3 of 5 covered</a>', row)
-    link = re.search(r'href="(/rules/ways[^"]+)"', row).group(1).replace('&amp;', '&')
-    assert link.endswith('#w-T1059.001') and 'id="w-T1059.001"' in client.get(link).text
+    row = client.get('/rules?set=my-rules').text.split('<b>PS2</b>')[1].split('</tr>')[0]
+    assert shown(row, 'ways_of_rule', T) == '1' and shown(row, 'ways', T) == '3 of 5'
+    assert '1 of 5' in said(row) and 'all rules: 3 of 5' in said(row)
+    link = re.search(r'href="(/rules/review[^"]+)"', row).group(1).replace('&amp;', '&')
+    assert 'change=1' in link and 'EDR: PS2' in client.get(link).text
 
     # edit: the ticks are there, saved again nothing changes, and a technique taken off takes its ways along
     before = common.rulestore().read('my-rules')
@@ -569,7 +567,7 @@ def test_ticking_a_way_that_is_not_counted_counts_it_again(client):
     common.save_rules([rule('PS', T, 3)], 'x')
     put({T: [pick(names()[0], 'other', repeats=names()[1]), pick(names()[1], 'none')]})
     form = rule_form(client, '/rules/0/edit?set=my-rules')
-    assert f'detects/{T}' not in form and f'Not counted now: repeats “{names()[1]}”' in client.get('/rules/0/edit').text
+    assert f'detects/{T}' not in form and f'duplicate of “{names()[1]}”' in client.get('/rules/0/edit').text
     client.post('/rules/save?set=my-rules', data={**form, f'detects/{T}': names()[0]})
     assert rulesets.read_ways(common.S())[T][0]['choice'] == 'rule'
 
@@ -620,9 +618,11 @@ def test_a_technique_mitre_lists_no_way_for_is_not_unfinished(client):
     assert sorted(t for t in att.techniques if wy.none_listed(CORE, t)) == [n, 'T1070.002', 'T1656', 'T1672']
     common.save_rules([rule('Log cleared', n, 3), rule('PS', T, 3)], 'x')
     page = client.get('/rules').text
-    assert page.count('MITRE lists no ways') == 1 and page.count(': which ways?') == 1
+    assert page.count('No ways listed') == 1 and page.count('>Not reviewed</a>') == 1
     card = client.get(f'/rules/ways?show=all&q={n}').text
-    assert 'way-count">MITRE lists no ways<' in card and 'class="no-way"' not in card and '>not reviewed<' not in card
+    assert (
+        'way-count">No ways listed<' in card and 'class="no-way"' not in card and 'way-count">Not reviewed' not in card
+    )
     assert f'id="w-{n}"' in card and f'id="w-{n}"' not in client.get(f'/rules/ways?show=open&q={n}').text
 
     # the workbook: one row, which uploads again and changes nothing; an own way typed there is saved
@@ -637,7 +637,7 @@ def test_a_technique_mitre_lists_no_way_for_is_not_unfinished(client):
         confirm(client, upload(client, [head, [n, 'wevtutil', 'my own', 'SIEM: Log cleared', '']])).status_code == 303
     )
     assert wy.result(CORE, rulesets.read_ways(common.S()), n)['covered'] == 1
-    assert 'MITRE lists no ways' not in client.get('/rules').text
+    assert 'No ways listed' not in client.get('/rules').text
 
 
 def test_results_and_report_do_not_ask_for_ways_that_do_not_exist(client, tmp_path):
@@ -648,12 +648,12 @@ def test_results_and_report_do_not_ask_for_ways_that_do_not_exist(client, tmp_pa
     assert [bool(t.get('no_ways')) for t in res['techniques']] == [False, True, False]
     assert (res['ways']['of'], res['ways']['none']) == (2, 1)
     texts = rpt.generated(res)
-    assert '(1 of 2 techniques checked; MITRE lists no ways for 1 more)' in texts['summary']
-    assert 'checked for 1 of 2 techniques; MITRE lists no ways for 1 more:' in texts['detection_lead']
+    assert '(reviewed for 1 of 2 techniques; no ways listed for 1 more)' in texts['summary']
+    assert 'reviewed for 1 of 2 techniques; no ways listed for 1 more.' in texts['detection_lead']
 
 
 def test_the_results_ask_for_the_ways_nobody_reviewed(client):
-    """One line with the names and a link; beside the report button one line, and the button stays."""
+    """One line with the number and a link; the report button stays."""
     logs(client)
     common.save_rules([rule('PS', T, 3)], 'x')
     aid = assess(client, 'one')
@@ -664,25 +664,24 @@ def test_the_results_ask_for_the_ways_nobody_reviewed(client):
         for x in asm.load_result(runsmod.Run(common.S(), wizard.get(common.S(), aid)['run']).dir, CORE)['techniques']
     ]
     assert len(ids) == 3
+    review = lambda page: re.search(r'<div>Ways not reviewed: (\d+)</div>\s*<a [^>]*?href="([^"]+)"', page)
     page = html.unescape(client.get(url).text)
-    assert '3 techniques whose ways you have not reviewed' in page and all(name(t) in page for t in ids)
-    link = re.search(r'id="next-review".*?href="([^"]+)"', page, re.S).group(1)
-    assert all(f'id="w-{t}"' in client.get(link).text for t in ids)
-    assert 'Not reviewed yet: the ways of 3 techniques. You can make the report anyway.' in page
+    assert review(page)[1] == '3' and all(name(t) in page for t in ids)
+    assert review(page)[2] == f'/rules/review?set=my-rules&threat=a:{aid}'
+    assert client.get(review(page)[2]).status_code == 200
     other, third = (t for t in ids if t != T)
     put({T: [pick(names()[0], 'rule', 'SIEM: PS')], third: [pick(names(third)[0], 'none')]})
     page = html.unescape(client.get(url).text)
-    assert '1 technique whose ways you have not reviewed' in page and 'id="create-report"' in page
-    link = re.search(r'id="next-review">.*?</b>\s*\((.*?)\)\..*?href="([^"]+)"', page, re.S)
-    assert link.groups() == (name(other), f'/rules/ways?set=my-rules&show=all&q={other}#w-{other}')
+    assert 'id="create-report"' in page
+    assert review(page).groups() == ('1', f'/rules/ways?set=my-rules&show=all&q={other}#w-{other}')
     put({other: [pick(names(other)[0], 'none')]})
     page = client.get(url).text
-    assert 'id="next-review"' not in page and 'class="small muted unfinished"' not in page
+    assert 'Ways not reviewed' not in page.split('id="next-panel"')[1].split('</section>')[0]
 
 
 def test_the_links_of_the_rules_table_lead_to_the_question_or_to_the_answers(client):
-    """A technique without an answer opens as a question (web/review.py); an answered one opens on the ways page, where a tagged rule
-    without a way can be placed with one press (ways.js)."""
+    """A technique without an answer opens as a question (web/review.py); an answered one opens there too, with its
+    answer. On the ways page a tagged rule without a way can be placed with one press (ways.js)."""
     common.save_rules([rule('A <b>"q"</b>', T, 2), rule('B', T, 2)], 'x')
     links = lambda: [
         html.unescape(x)
@@ -696,7 +695,8 @@ def test_the_links_of_the_rules_table_lead_to_the_question_or_to_the_answers(cli
     assert f'id="w-{T}"' in card and free == ['SIEM: A <b>"q"</b>', 'SIEM: B']
     put({T: [pick(names()[0], 'rule', 'SIEM: B')]})
     first, second = links()
-    assert first.startswith(ask) and second == f'/rules/ways?set=my-rules&show=all&q={T}#w-{T}'
+    assert first.startswith(ask) and second.startswith(ask) and second.endswith('&change=1')
+    assert re.search(r'name="catch/0" value="1" checked', client.get(second).text)
 
 
 def test_the_check_of_a_file_says_what_each_rule_has_in_ways(client):
@@ -709,7 +709,7 @@ def test_the_check_of_a_file_says_what_each_rule_has_in_ways(client):
     page = client.post('/rules/upload?set=my-rules', files={'file': ('r.csv', table.encode())})
     rows = re.findall(r'<tr class="[^"]*"><td>(.*?)</tr>', page.text, re.S)
     cells = [html.unescape(re.sub(r'<[^>]+>', ' ', r.split('<td')[4].split('>', 1)[1])).split() for r in rows]
-    assert [' '.join(c) for c in cells] == [f'{T} {first}', 'by magic', 'not chosen yet', 'as they are']
+    assert [' '.join(c) for c in cells] == [f'{T} {first}', 'by magic', 'Not reviewed', 'no change']
 
 
 def test_my_rules_stays_in_the_table_when_another_set_is_made(client):
@@ -788,7 +788,9 @@ def outputs(run):
     return out
 
 
-def test_scores_totals_and_dettect_output_stay_the_same(client):
+def with_and_without_ways(client):
+    """The same assessment calculated before anybody answered about ways, and after: (assessment, (run, result, page, scores file) of
+    both)."""
     logs(client)
     common.save_rules([rule('PS', T, 3), rule('Mail', 'T1566.001', 1)], 'x')
     aid = assess(client, 'one')
@@ -796,10 +798,7 @@ def test_scores_totals_and_dettect_output_stay_the_same(client):
     s = common.S()
     old = runsmod.Run(s, doc['run'])
     a = asm.load_result(old.dir, CORE)
-    assert '"ways"' not in json.dumps(a)  # written exactly like a run from before the ways
-    page = client.get(f'/assess/{aid}/results').text
-    assert 'ways-line' not in page and 'ways-summary' not in page and 'id="stale"' not in page
-    report_before = rpt.generated(a)
+    page_before = client.get(f'/assess/{aid}/results').text
     scores_before = common.tfstore().read(doc['techniques'])
 
     put(
@@ -808,13 +807,20 @@ def test_scores_totals_and_dettect_output_stay_the_same(client):
             'T1566.001': [pick(n, 'rule', 'SIEM: Mail') for n in names('T1566.001')],
         }
     )
-    assert common.tfstore().read(doc['techniques']) == scores_before
-    assert 'id="stale"' in client.get(f'/assess/{aid}/results').text
-    assert client.get(f'/assess/{aid}/detection').text.count('ways-line') == 2
+    scores_after = common.tfstore().read(doc['techniques'])
+    stale = client.get(f'/assess/{aid}/results').text
+    step3 = client.get(f'/assess/{aid}/detection').text
     doc = save(client, aid)
     new = runsmod.Run(s, doc['run'])
     b = asm.load_result(new.dir, CORE)
-    assert 'id="stale"' not in client.get(f'/assess/{aid}/results').text
+    page = client.get(f'/assess/{aid}/results').text
+    return aid, (old, a, page_before, scores_before), (new, b, page, scores_after), (stale, step3)
+
+
+def test_scores_totals_and_dettect_output_stay_the_same(client):
+    aid, (old, a, page_a, scores_a), (new, b, page_b, scores_b), _ = with_and_without_ways(client)
+    assert '"ways"' not in json.dumps(a)  # written exactly like a run from before the ways
+    assert scores_a == scores_b
     strip = lambda r: {
         **{k: v for k, v in r.items() if k != 'ways'},
         'techniques': [{k: v for k, v in t.items() if k != 'ways'} for t in r['techniques']],
@@ -829,31 +835,53 @@ def test_scores_totals_and_dettect_output_stay_the_same(client):
         'partly': 1,
     }
     assert any(i['source'] == 'rules/my-rules.yaml' for i in new.meta()['inputs'])
+    # and on the pages: the same scores, and the ways beside them
+    for k in ('avg_visibility', 'avg_detection', 'visible_not_detected'):
+        assert shown(page_a, k) == shown(page_b, k), k
+    for k in ('visibility', 'detection'):
+        assert table(page_a, k) == table(page_b, k) != {}, k
+    assert (
+        table(page_a, 'ways') == {}
+        and shown(page_b, 'ways_all') == f'{b["ways"]["covered"]} of {b["ways"]["applicable"]}'
+    )
+    n = len(names('T1566.001'))
+    assert table(page_b, 'ways') == {T: f'1 of {len(names())}', 'T1566.001': f'{n} of {n}'}
+    r = client.post(f'/assess/{aid}/report', follow_redirects=False)
+    printed = client.get(r.headers['location'].split('?')[0] + '/print').text
+    assert shown(printed, 'ways', T) == f'1 of {len(names())}'
+    c = compare.compare(old, new)
+    assert {'what': 'ways with a rule', 'a': '–', 'b': b['ways']['covered']} in c['totals']
+    assert {r['id'] for r in c['rows']} == {T, 'T1566.001'}
+    assert client.get(f'/runs/compare?a={old.id}&b={new.id}').status_code == 200
+
+
+def test_the_pages_and_the_report_speak_of_ways_only_after_an_answer(client):
+    aid, (old, a, page, _), (new, b, page_b, _), (stale, step3) = with_and_without_ways(client)
+    assert 'ways-line' not in page and 'data-k="ways_all"' not in page and 'id="stale"' not in page
+    report_before = rpt.generated(a)
+    assert 'id="stale"' in stale and len(table(step3, 'ways')) == 2
+    assert 'id="stale"' not in page_b
 
     # the four places
-    page = client.get(f'/assess/{aid}/results').text
-    assert 'id="ways-summary"' in page and 'id="next-partly"' in page and 'Ways: not reviewed' in page
-    assert 'ways open</span>' in page or 'way open</span>' in page
+    page = page_b
+    assert 'data-k="ways_all"' in page and 'id="next-partly"' in page and 'ot reviewed' in page
+    assert 'Techniques with a rule and open ways: 1' in page
     assert 'show=threat&amp;threat=a:' in page and 'summary-list' not in page
     assert 'ways-line' in client.get(f'/runs/{new.id}').text and 'ways-line' not in client.get(f'/runs/{old.id}').text
     r = client.post(f'/assess/{aid}/report', follow_redirects=False)
     name = r.headers['location'].rsplit('/', 1)[1]
     printed = client.get(f'/reports/{name}/print').text
-    assert f'<b>Not covered ({len(names()) - 1}):</b>' in printed and f'>1 of {len(names())} ways</span>' in printed
+    assert f'<b>Not covered ({len(names()) - 1}):</b>' in printed and ' ways</span>' in printed
     texts = rpt.generated(b)
     assert texts['detection_lead'].startswith(report_before['detection_lead'])
-    assert 'partly covered' in texts['gaps_intro'] and 'partly covered' not in report_before['gaps_intro']
+    assert 'With a rule, ways open' in texts['gaps_intro'] and 'ways open' not in report_before['gaps_intro']
     gaps_a, gaps_b = rpt.suggested_gaps(a), rpt.suggested_gaps(b)
     # the same row, which now also asks for the ways nobody reviewed, and one for the partly covered technique
     ask = {
         **gaps_a[0],
-        'recommendation': 'Its ways are not checked yet: check them first. ' + gaps_a[0]['recommendation'],
+        'recommendation': 'Review its ways first. ' + gaps_a[0]['recommendation'],
     }
     assert gaps_b[:-1] == [ask] and gaps_b[-1]['techniques'] == T
-    c = compare.compare(old, new)
-    assert {'what': 'ways with a rule', 'a': '–', 'b': b['ways']['covered']} in c['totals']
-    assert {r['id'] for r in c['rows']} == {T, 'T1566.001'}
-    assert client.get(f'/runs/compare?a={old.id}&b={new.id}').status_code == 200
 
     # a report keeps what was true in its run
     put({T: [pick(n, 'na') for n in names()]})

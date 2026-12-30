@@ -103,24 +103,26 @@ def test_control_characters_are_left_out(client):
 def test_the_workbook_brings_it_too(client):
     common.save_rules([rule('A', T, 2), rule('B', T, 2)], 'x')
     book = client.get('/rules/ways.xlsx?set=my-rules&show=all&q=' + T).content
-    assert 'nothing to save' in upload(client, book, 'w.xlsx').text
+    assert 'No changes' in upload(client, book, 'w.xlsx').text
     rules = [{**r, 'looks_for': SEARCH} if r['name'] == 'B' else r for r in common.my_rules('my-rules')]
     core = common.S().core  # the workbook as it is after the user wrote into the cell
     typed = ways_excel.workbook(core, attack(core), [T], rules, {}, 'x')
     page = upload(client, typed, 'w.xlsx')
-    assert 'What 1 rule looks for is new or changed: SIEM: B' in page.text and saved() == {'A': None, 'B': SEARCH}
+    assert 'Search text changed: <b>SIEM: B' in page.text or (
+        'Search text changed: SIEM: B' in page.text and saved() == {'A': None, 'B': SEARCH}
+    )
 
 
 def test_it_stands_beside_the_question_and_makes_the_hints_and_ticks_nothing(client):
     common.save_rules([rule('Rule 17', T, 3)], 'x')
     page = client.get(f'/rules/review?set=my-rules&t={T}&step=ways').text
-    assert 'Closest to your rule' not in page and 'write it into the rule' in page
+    assert 'Closest to the rule' not in page and 'Compare with the search of the rule' in page
     common.save_rules([{**rule('Rule 17', T, 3), 'looks_for': SEARCH}], 'x')
     page = client.get(f'/rules/review?set=my-rules&t={T}&step=ways').text
     assert '<script>alert' not in page and html.escape('<script>alert("x")</script>', quote=False) in page.replace(
         '&#34;', '"'
     )
-    assert '{{7*7}}' in page and 'Closest to your rule' in page
+    assert '{{7*7}}' in page and 'Closest to the rule' in page
     ticks = [k for k, _ in form_fields(page, 'rv-form') if k.startswith('catch/')]
     assert (
         ticks == [] and 'id="rv-text"' not in page

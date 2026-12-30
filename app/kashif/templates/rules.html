@@ -1,94 +1,88 @@
 {% extends "base.html" %}
 {% import "_guide.html" as g %}
 {% import "_tour.html" as tour %}
-{% set attack_ids = True %}
-{% block title %}Detection rules{% endblock %}
-{% macro ways_of(w) %}/rules/ways?set={{ set_name|urlencode }}&amp;show=all&amp;q={{ w.id }}#w-{{ w.id }}{% endmacro %}
-{% macro ask(w, change=False) %}/rules/review?set={{ set_name|urlencode }}&amp;t={{ w.id }}&amp;r={{ w.r }}{{ '&amp;change=1' if change }}{% endmacro %}
-{% macro rule_ways(r) %}{% for w in r._ways %}<div class="nowrap">{% if not w.known %}<span class="muted">MITRE lists no ways</span> · <a class="way-link" href="{{ ways_of(w) }}" title="There is nothing to choose. You can describe a way of your own on the Ways page.">{{ w.id }}</a>{% elif w.open %}<a class="badge manual-b no-way" href="{{ ask(w) }}" title="Asks which ways of {{ w.id }} this rule catches">{{ w.id }}: which ways?</a>{% if w.n %} <span class="muted">{{ w.n }} until now</span>{% endif %}
-  {%- else %}{% if w.n %}<b>{{ w.n }} way{{ 's' if w.n != 1 }}</b>{% if not w.tagged %} <span class="muted" title="The rule is not tagged with this technique, so it does not count for its detection score">(not tagged)</span>{% endif %}{% else %}<a class="muted" href="{{ ask(w, True) }}" title="Your answer. Opens the question again.">catches none of the ways</a>{% endif %}
-  · <a class="way-link" href="{{ ways_of(w) }}" title="The counted ways of this technique that any of your rules detects. Opens the technique on the Ways page.">{{ w.id }}: {% if w.reviewed %}{{ w.covered }} of {{ w.of }} covered{% if w.some %}, {{ w.some }} more on some machines only{% endif %}{% else %}not reviewed{% endif %}</a>{% if w.reviewed and w.left %}<div class="muted">{{ w.left }}</div>{% endif %}{% endif %}</div>{% endfor %}{% endmacro %}
+{% block title %}Rules{% endblock %}
+{% set set_q = set_name|urlencode %}
+{% macro ways_of(w) %}/rules/ways?set={{ set_q }}&amp;show=all&amp;q={{ w.id }}#w-{{ w.id }}{% endmacro %}
+{% macro ask_link(w, change=False) %}/rules/review?set={{ set_q }}&amp;t={{ w.id }}&amp;r={{ w.r }}{% if change %}&amp;change=1{% endif %}{% endmacro %}
+{# one technique of one rule: what this rule covers, and what all rules of the set cover together when that is another number #}
+{% macro way_line(w, many=False) %}<div class="way-line">{% if many %}<span class="id">{{ w.id }}</span> {% endif %}
+  {%- if not w.known %}<a class="way-link mid" href="{{ ways_of(w) }}">No ways listed</a>
+  {%- elif w.owner %}{{ p.tag(words.WAITING.label) }}<small>{{ w.owner }}</small>
+  {%- elif w.open %}<a class="no-way" href="{{ ask_link(w) }}">{{ words.NOT_ANSWERED.label }}</a>{% if w.n %}<small>ways until now: {{ w.n }}</small>{% endif %}
+  {%- else %}<a class="way-link" href="{{ ask_link(w, True) }}" aria-label="Change the ways of {{ w.id }}">{{ p.way_boxes({'covered': w.n, 'all': w.of if w.of > w.n else w.n}) }}{% set same = w.covered == w.n and not w.some %}<span class="num"><span class="unseen"{% if same %} data-k="ways" data-t="{{ w.id }}"{% endif %}>{{ w.n }} of {{ w.of }}</span><span aria-hidden="true"><span data-k="ways_of_rule" data-t="{{ w.id }}">{{ w.n }}</span>/{{ w.of }}</span></span></a>
+    {%- if not w.tagged %}<small>technique not named by the rule: no score</small>{% endif %}
+    {%- if not same %}<small>all rules: {{ p.part(w.covered, w.of, 'ways', w.id) }}{% if w.some %} · some machines only: {{ w.some }}{% endif %}</small>{% endif %}
+    {%- if w.left %}<small>{{ w.left }}</small>{% endif %}{% endif %}</div>{% endmacro %}
+{# after a rule was saved: one short line, and the question that is still open #}
+{% macro saved_ways(r) %}{% set open = r._ways|selectattr('open')|list %}<span id="saved-ways">{% if open %}<a class="ghost" href="{{ ask_link(open[0]) }}">Review ways</a>{% endif %}</span>{% endmacro %}
+{% macro rule_ways(r) %}{% for w in r._ways %}{{ way_line(w, r._ways|length > 1) }}{% endfor %}{% endmacro %}
+{% set this = sets|selectattr('name', 'equalto', set_name)|first %}
+{% set n_open = todo.quick|length + todo.choice|length %}{% set n_none = n_open + todo.owner|length %}
 {% block body %}
-{{ g.head('Detection rules', 'Your own detection rules (SIEM, EDR …) and the attack techniques each one detects. Kashif uses them to fill in detection scores in a threat assessment.', help='rules') }}
 {% include "_messages.html" %}
 {% set folder = 'rules' %}{% include "_broken.html" %}
-{% if saved == 'deleted' %}<div class="box ok" role="status">Rule deleted. Older versions stay in the history below.</div>
-{% elif saved == 'undone' %}<div class="box ok" role="status">Taken back. The rule and its answers are as they were.</div>
-{% elif saved %}<div class="box ok" role="status">Saved: {{ saved }}.{% if undo %} Its answers for the techniques you took off were cleared. <form class="inline" method="post" action="/rules/review/undo?set={{ set_name|urlencode }}" id="rule-undo"><input type="hidden" name="was" value="{{ undo }}"><input type="hidden" name="now" value="{{ base }}"><input type="hidden" name="to" value="rules"><button class="link" type="submit">Undo</button></form>{% endif %} Used in every <a href="/assess">threat assessment</a> with this rule set.{% if saved_rule %} <span id="saved-ways">Ways it detects: {{ rule_ways(saved_rule) }}</span>{% endif %}</div>{% endif %}
-{% if left %}<div class="box warn" id="left-out">Some rows of your file were left out, as you chose. <a href="/rules/upload/left-out/{{ left }}.xlsx">Download them as Excel</a> with the reason for each, correct them, and upload that file.</div>{% endif %}
+{% if saved == 'deleted' %}{% call p.band() %}<span>Rule deleted</span>{% endcall %}
+{% elif saved == 'undeleted' %}{% call p.band() %}<span>Rule restored</span>{% endcall %}
+{% elif saved == 'undone' %}{% call p.band() %}<span>Undone</span>{% endcall %}
+{% elif saved %}{% call p.band(id='saved-rule') %}<span>Saved: {{ saved }}{% if undo and saved_rule %} · Answers of the removed techniques cleared{% endif %}{% if saved_rule %} {{ saved_ways(saved_rule) }}{% endif %}</span>
+  {% if undo %}<form method="post" action="/rules/review/undo?set={{ set_q }}" id="rule-undo"><input type="hidden" name="was" value="{{ undo }}"><input type="hidden" name="now" value="{{ base }}"><input type="hidden" name="to" value="rules"><button class="ghost" type="submit">Undo</button></form>{% endif %}{% endcall %}{% endif %}
+{% if left %}<div class="box warn" id="left-out">Rows with errors left out <a class="ghost" href="/rules/upload/left-out/{{ left }}.xlsx">Download as Excel</a></div>{% endif %}
 
-{% set this = sets|selectattr('name', 'equalto', set_name)|first %}
-<div class="set-line"><h2 id="set-title">Rules in “{{ set_name }}”</h2>
-{% if sets|length > 1 %}<form method="get" action="/rules" class="inline js-only" id="set-pick"><label class="inline-l small">Rule set <select name="set">{% for x in sets %}<option value="{{ x.name }}" {% if x.name == set_name %}selected{% endif %}>{{ x.name }} ({{ x.rules }})</option>{% endfor %}</select></label></form>{% endif %}
-  <a class="small" href="#rule-sets">All rule sets: new, copy, rename, delete</a></div>
-{% if todo %}{% set n = todo.quick|length + todo.choice|length %}{% if n %}<section class="next-panel next-step" id="next-step"><div><h2>Next: which attacks do your rules really catch?</h2>
-  <p>A technique can be done in several ways. {{ n }} technique{{ 's need' if n != 1 else ' needs' }} your answer: {% if todo.quick %}{{ todo.quick|length }} with a yes or no{% endif %}{{ ' and ' if todo.quick and todo.choice }}{% if todo.choice %}{{ todo.choice|length }} with a choice{% endif %}. You can stop at any time.</p></div>
-  <a class="btn big" id="next-go" href="/rules/start?set={{ set_name|urlencode }}">Continue →</a></section>
-{% elif todo.answered %}<section class="next-panel next-step" id="next-step"><div><h2>Next: check your rules against a threat</h2>
-  <p>Every technique of these rules is answered. <b>{{ sums.covered }} of {{ sums.applicable }}</b> known ways are covered{% if sums.some %}, {{ sums.some }} more on some machines only{% endif %}.</p></div>
-  <a class="btn big" id="next-go" href="/assess">Continue →</a></section>{% endif %}{% endif %}
-<div class="list-actions" id="rules-actions">
-  <a class="btn{{ ' secondary' if rules }}" href="/rules/add?set={{ set_name }}" id="rules-add">Add one rule</a>
-  <a class="btn secondary" href="/rules/upload?set={{ set_name }}" id="rules-upload">Upload a list (Excel or CSV)</a>
-  <a class="btn secondary" href="/rules/ways?set={{ set_name }}" id="rules-ways" title="The known ways to carry out each technique: say which of them your rules detect">All ways in one table</a>
-  {% if rules|length > 8 %}<label class="inline-l js-only list-find"><input type="search" id="rules-find" placeholder="find a rule or technique" aria-label="Find a rule or technique" autocomplete="off"></label>{% if todo and (todo.quick or todo.choice) %}<label class="inline-l js-only small"><input type="checkbox" id="rules-open"> only rules that need an answer</label>{% endif %}<span class="small muted js-only" id="rules-shown" aria-live="polite"></span>{% endif %}
-</div>
+<h1 id="rules-head">Rules</h1>
+<details class="change" id="rule-sets"{% if errors or request.query_params.get('sets') %} open{% endif %}><summary><span class="formula"><span>Rule set: <b id="set-title">{{ set_name }}</b></span><u>Change</u></span></summary><div class="panel-in">
+  {% if sets %}<table id="sets-table" class="stack"><thead><tr><th>Name</th><th class="r">Rules</th><th class="r">Techniques</th><th></th></tr></thead><tbody>
+  {% for x in sets %}<tr{% if x.name == set_name %} aria-current="true"{% endif %}><td data-head="Name"><div><a href="/rules?set={{ x.name|urlencode }}">{{ x.name }}</a>{% if x.sample %} {{ p.tag('sample') }}{% endif %}{% if x.name == set_name %} {{ p.tag('open') }}{% endif %}</div></td>
+    <td data-head="Rules" class="r"><div>{{ x.rules }}</div></td><td data-head="Techniques" class="r"><div>{{ x.techniques }}</div></td><td><div class="right">{% if not x.empty %}{% if x.sample %}<form class="inline" method="post" action="/items/rules/{{ x.name }}/duplicate"><button class="link" type="submit">Duplicate</button></form>{% else %}{{ p.row_menu('rules', x.name) }}{% endif %}{% endif %}</div></td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+  <form method="post" action="/rules/new" id="rules-new" class="inline-form"><label>New rule set<input name="name" value="{{ new_name|default('') }}" required maxlength="63" placeholder="customer-a"></label>
+  {% set with_na = sets|selectattr('na')|list %}{% if with_na %}<label>Copy exclusions from<select name="copy_na" id="copy-na"><option value="">– none –</option>{% for x in with_na %}<option value="{{ x.name }}">{{ x.name }} ({{ x.na }})</option>{% endfor %}</select></label>{% endif %}
+  <button class="ghost" type="submit">Create</button></form></div></details>
 
-{% macro rule_table(rows, tid) %}
-<table id="{{ tid }}"><thead><tr><th>Rule</th><th>Tool <button type="button" class="tip" data-tip title="The tool the rule runs in: SIEM, EDR, …">?<span class="sr"> Explain</span></button></th><th>Machine groups <button type="button" class="tip" data-tip title="The machines the rule watches. A rule counts for a detection score when it misses none of the machine groups the technique can happen on.">?<span class="sr"> Explain</span></button></th><th>Attack techniques</th>
-  <th>Ways <button type="button" class="tip" data-tip title="First the number of known ways this rule detects (choose them on the Ways page, or with Edit). Then, per technique, how many of its counted ways any of your rules detects.">?<span class="sr"> Explain</span></button></th>
-  <th>Detection score {{ tour.score_button('detection') }}</th><th>Note</th><th></th></tr></thead><tbody>
-{% for r in rows %}{% set i = r._i %}<tr>
-  <td>{{ r.name }}{% if r._sample %} <span class="badge sample-b">sample</span>{% endif %}</td><td>{{ r.system or '–' }}</td>
-  <td class="small applies-col">{{ (r.applies_to or ['all'])|join(', ') }}</td>
-  <td>{% for t in r.techniques %}<span class="tag" title="{{ att.name(t) }}"><code>{{ t }}</code> {{ att.name(t) }}</span>{% endfor %}</td>
-  <td class="small ways-col">{{ rule_ways(r) }}</td>
-  <td>{% set s = det_scale|selectattr('value', 'equalto', r.score)|first %}<span title="{{ s.text if s }}">{{ r.score }} – {{ s.name if s }}</span></td>
-  <td class="small">{{ r.note }}</td>
-  <td class="right nowrap"><span class="item-actions"><a class="btn small secondary" href="/rules/{{ i }}/edit?set={{ set_name }}">Edit</a>
-    <details class="row-menu"><summary aria-label="More for {{ r.name }}" title="Duplicate, delete">⋯</summary><div>
-    <form method="post" action="/rules/{{ i }}/duplicate?set={{ set_name }}"><button class="link" type="submit">Duplicate</button></form>
-    <a class="danger-link" href="/rules/{{ i }}/delete?set={{ set_name }}">Delete</a></div></details></span></td>
-</tr>{% endfor %}
-</tbody></table>
-{% endmacro %}
-{% set mine = rules|rejectattr('_sample')|list %}{% set samples_ = rules|selectattr('_sample')|list %}
-{% if mine %}{{ rule_table(mine, 'rules-table') }}
-{% elif not (this and this.sample) %}
-<div class="empty" id="rules-empty"><strong>No rules yet</strong>Add one, or upload a list from Excel or CSV. Without rules, you set detection scores by hand in each assessment.</div>
-{% endif %}
-{% if samples_ %}
-<h2>Sample rules <span class="muted">({{ samples_|length }})</span></h2>
-<div class="sample-banner" id="sample-rules-note">From “Try it with sample data”. They only fill in the sample assessment, never yours, and “Remove sample data” on Home removes them.</div>
-{{ rule_table(samples_, 'sample-rules-table') }}
-{% endif %}
+{% if rules %}{{ p.figures([{'value': rules|length, 'label': 'Rules', 'k': 'rules'}, {'value': named, 'label': 'Techniques', 'k': 'rule_techniques'}] + ([{'value': n_none, 'label': 'Ways not reviewed', 'k': 'unanswered'}] if n_none else []) + ([{'value': sums.covered, 'of': sums.applicable, 'label': 'Ways', 'k': 'ways_all'}] if todo.answered else [])) }}
+{% if todo.answered and sums.some %}<p class="figs2">{{ words.SOME.label }} <b data-k="ways_some">{{ sums.some }}</b></p>{% endif %}{% endif %}
+{% if rules or (this and this.sample) %}<p class="actions" id="rules-actions"><a class="go" href="/rules/add?set={{ set_q }}" id="rules-add">Add rule</a> <a class="ghost" href="/rules/upload?set={{ set_q }}" id="rules-upload">Upload rules</a>
+{% if n_open %}<span id="rules-questions"><a class="ghost" id="next-go" href="/rules/start?set={{ set_q }}">Review ways ({{ n_open }})</a>{% if last_open and last_open < n_open %} <a class="ghost" id="next-threat" href="/rules/review?set={{ set_q }}&amp;threat=a:{{ last.id }}">Review ways for {{ last.title }} ({{ last_open }})</a>{% endif %}</span>{% endif %}</p>{% endif %}
 
+{% set names = {'': 'All', 'open': words.NOT_ANSWERED.label, 'owner': words.WAITING.label, 'records': words.RECORDS.label, 'cannot': words.CANNOT.label} %}
+<nav class="tabs" id="rules-tabs" aria-label="Which rules">{% for k, text in names.items() if rules or not k %}<a href="{{ link(tab=k, page='') }}"{% if k == ask.tab %} aria-current="page"{% endif %} data-tab="{{ k }}">{{ text }}{% if k != 'cannot' or cannot.ids is not none %} {{ p.num(tabs[k]) }}{% endif %}</a>{% endfor %}
+  <a href="/sigma?set={{ set_q }}" id="rules-published">Published rules</a></nav>
+{% if rules %}
+<div class="toolbar"><form method="get" action="/rules" id="rules-search" role="search"><input type="hidden" name="set" value="{{ set_name }}">{% for k in ('tab', 'tool', 'threat') if ask[k] %}<input type="hidden" name="{{ k }}" value="{{ ask[k] }}">{% endfor %}
+    <input type="search" class="find" name="q" id="rules-find" value="{{ ask.q }}" placeholder="Rule, technique or ID" aria-label="Find a rule, a technique or an ID" autocomplete="off"> <button class="ghost" type="submit">Find</button></form>
+  {% if tools|length > 1 %}{% if tools|length < 6 %}{% set items = [[link(tool='', page=''), 'All', not ask.tool]] %}{% for t, n in tools %}{% set _ = items.append([link(tool=t, page=''), t ~ ' ' ~ n, t|lower == ask.tool|lower]) %}{% endfor %}{{ p.switch('Tool', items) }}
+  {% else %}<form method="get" action="/rules" id="rules-tool">{% for k, v in {'set': set_name, 'tab': ask.tab, 'q': ask.q, 'threat': ask.threat}.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<label class="inline-l">Tool <select name="tool"><option value="">All</option>{% for t, n in tools %}<option value="{{ t }}"{% if t|lower == ask.tool|lower %} selected{% endif %}>{{ t }} ({{ n }})</option>{% endfor %}</select></label> <button class="ghost" type="submit">Show</button></form>{% endif %}{% endif %}
+  {% if last %}{{ p.switch('Threat', [[link(threat='', page=''), 'All', not ask.threat], [link(threat='1', page=''), last.title, ask.threat]]) }}{% endif %}</div>
+
+{% if ask.tab == 'cannot' %}<p id="cannot-note">{% if cannot.ids is none %}{% if cannot.logs %}{{ words.NOT_CALCULATED.label }}: {{ cannot.logs }} <a class="ghost" href="/">Open map</a>{% else %}No log sources <a class="ghost" href="/datasources/new">Add log sources</a>{% endif %}
+  {%- else %}Techniques: {{ p.n(cannot.ids|length, 'state_cannot') }} · Logs: <b>{{ cannot.logs }}</b> · {{ cannot.day }} · <a href="/">Map</a>{% endif %}</p>{% if cannot.old %}{% call p.old_numbers(cannot.what) %}<form method="post" action="/map/calculate"><input type="hidden" name="logs" value="{{ cannot.logs }}"><button class="ghost" type="submit">Update</button></form>{% endcall %}{% endif %}
+{% elif ask.tab == 'owner' and waits %}<section class="note" id="owner-list"><b><span aria-hidden="true">i</span><span class="unseen">Note</span></b><div>
+  <div class="actions"><a class="ghost" href="/rules/owner/questions.xlsx?set={{ set_q }}" id="owner-download">Download questions ({{ waits|length }})</a>
+  <form method="post" action="/rules/owner/answers?set={{ set_q }}" enctype="multipart/form-data" id="owner-upload"><input type="hidden" name="base" value="{{ base }}"><span class="lab">Answers (Excel)</span> {{ g.file('.xlsx', label='Answers (Excel)') }} <button class="ghost" type="submit">Upload answers</button></form></div></div></section>{% endif %}
+
+{% if shown %}
+<div class="tw"><table id="rules-table" class="stack"><thead><tr><th scope="col">Rule</th><th scope="col">Tool</th><th scope="col">Techniques</th><th scope="col">Machine groups</th>
+  <th scope="col">{{ words.RULE_SCORE.label }} {{ tour.score_button('detection') }}</th><th scope="col">{{ words.WAYS.label }} {{ p.q(words.WAYS.label, words.WAYS.means) }}</th><th scope="col"><span class="unseen">Actions</span></th></tr></thead><tbody>
+{% for r in shown %}<tr id="rule-{{ r._i }}"><td data-head="Rule"><div><b>{{ r.name }}</b>{% if r._sample %} {{ p.tag('sample') }}{% endif %}{% if r.note %}<small>{{ r.note }}</small>{% endif %}</div></td>
+  <td data-head="Tool"><div>{{ r.system or '–' }}</div></td>
+  <td data-head="Techniques"><div>{% for t in r.techniques %}<div><span class="id">{{ t }}</span> {{ att.name(t) }}</div>{% endfor %}{% for t, text in r._why or [] %}<small class="cannot-why">{% if r.techniques|length > 1 %}{{ t }}: {% endif %}{{ text }}</small>{% endfor %}</div></td>
+  <td data-head="Machine groups" class="applies-col"><div>{{ (r.applies_to or ['all'])|join(', ') }}</div></td>
+  <td data-head="{{ words.RULE_SCORE.label }}"><div>{% if r.score is none or r.score < 0 %}{{ p.pips(none) }}<span>{{ words.NO_SCORE }}</span>{% else %}<span class="nowrap">{{ p.pips(r.score) }}<span class="num" data-k="rule_score" data-t="{{ r.name }}">{{ r.score }}</span> {{ levels.detection[r.score] }}</span>{% if r.score == 0 %}<small>{{ words.RECORDS.label|lower }}</small>{% endif %}{% endif %}</div></td>
+  <td data-head="{{ words.WAYS.label }}" class="ways-col"><div>{{ rule_ways(r) }}</div></td>
+  <td><div class="item-actions"><a href="/rules/{{ r._i }}/edit?set={{ set_q }}">Edit</a><details class="row-menu"><summary aria-label="More for {{ r.name }}">⋯</summary><div><form method="post" action="/rules/{{ r._i }}/duplicate?set={{ set_q }}"><button type="submit">Duplicate</button></form><a class="danger-link" href="/rules/{{ r._i }}/delete?set={{ set_q }}">Delete</a></div></details></div></td></tr>{% endfor %}
+</tbody></table></div>
+<p class="mid" id="rules-shown">{{ first }}–{{ first + shown|length - 1 }} of {{ n_listed }}{% if page > 1 %} · <a href="{{ link(page=page - 1) }}" rel="prev">Previous</a>{% endif %}{% if page < pages %} · <a href="{{ link(page=page + 1) }}" rel="next">Next</a>{% endif %}</p>
+{% else %}{% call p.empty() %}<p>{% if ask.q or ask.tool or ask.threat %}No match <a class="ghost" href="{{ link(q='', tool='', threat='', page='') }}">Show all</a>{% else %}No rules{% endif %}</p>{% endcall %}{% endif %}
+{% elif not (this and this.sample) %}{% call p.empty() %}<p id="rules-empty">No rules in this set <a class="go" href="/rules/add?set={{ set_q }}" id="rules-add">Add rule</a> <a class="ghost" href="/rules/upload?set={{ set_q }}" id="rules-upload">Upload rules</a></p>{% endcall %}{% endif %}
 {{ tour.score_window('detection', det_scale) }}
 
-<section id="rule-sets">
-<h2>Rule sets <button type="button" class="tip" data-tip title="A rule set is a named list of rules, for example one per environment or customer. An assessment uses one rule set.">?<span class="sr"> Explain</span></button></h2>
-{% if sets %}<table id="sets-table"><thead><tr><th>Name</th><th>Rules</th><th>Techniques</th><th></th></tr></thead><tbody>
-{% for x in sets %}<tr{% if x.name == set_name %} aria-current="true"{% endif %}>
-  <td><a href="/rules?set={{ x.name }}">{{ x.name }}</a>{% if x.sample %} <span class="badge sample-b">sample</span>{% endif %}{% if x.name == set_name %} <span class="badge st-done">shown above</span>{% endif %}</td>
-  <td>{{ x.rules }}</td><td>{{ x.techniques }}</td>
-  <td class="right nowrap"><span class="item-actions">{% if x.name != set_name %}<a href="/rules?set={{ x.name }}">Open</a>{% endif %}{% if not x.empty %}
-    <details class="row-menu"><summary aria-label="More for the rule set {{ x.name }}" title="Duplicate, rename, delete">⋯</summary><div>
-    <form method="post" action="/items/rules/{{ x.name }}/duplicate"><button class="link" type="submit" title="Copies the rules and the scores saved with this set">Duplicate</button></form>
-    {% if not x.sample %}<a href="/items/rules/{{ x.name }}/rename">Rename</a>
-    <a class="danger-link" href="/items/rules/{{ x.name }}/delete">Delete</a>{% endif %}</div></details>{% endif %}</span></td></tr>{% endfor %}
-</tbody></table>
-{% if sets|length > 1 %}{% include "_scores_note.html" %}{% endif %}{% endif %}
-<form method="post" action="/rules/new" id="rules-new" class="inline-form"><label>New rule set<input name="name" value="{{ new_name|default('') }}" required maxlength="63" placeholder="e.g. customer-a"></label>
-  {% set with_na = sets|selectattr('na')|list %}{% if with_na %}<label>Copy the ways that cannot happen from<select name="copy_na" id="copy-na"><option value="">– none –</option>{% for x in with_na %}<option value="{{ x.name }}">{{ x.name }} ({{ x.na }})</option>{% endfor %}</select></label>{% endif %}
-  <button class="btn secondary" type="submit">Create</button></form>
-</section>
-
-<details class="tech"><summary>Details for power users</summary>
-<p class="small">Stored as <code>rules/{{ set_name }}.yaml</code> in the data folder; the scores of an assessment are in the DeTT&amp;CT technique file <code>techniques/&lt;log sources&gt;{{ '' if set_name == 'my-rules' else '.' ~ set_name }}.yaml</code>; every change is a version. In an assessment, a technique gets the <b>highest</b> score of the rules that list it, and “Based on” lists those rules (<code>SIEM: Rule name</code>), like <code>scripts/fill_detection.py</code>. A rule only counts for the exact technique IDs it lists. Prefilled scores are saved only when you press Save in the assessment.</p>
-{% if history %}<p><a href="/rules/download?set={{ set_name }}">Download this rule set</a> <span class="muted">(to combine two rule sets: download one, open the other and upload the file there)</span></p>
-<table><thead><tr><th>#</th><th>Date (Asia/Riyadh)</th><th>What</th><th></th></tr></thead><tbody>
-{% for h in history %}<tr><td>{{ h.number }}</td><td>{{ h.date }}</td><td>{{ h.message }}</td><td><a href="/rules/download?set={{ set_name }}&amp;rev={{ h.rev }}">download</a></td></tr>{% endfor %}
-</tbody></table>{% endif %}
+{% if history %}<details class="tech"><summary>Versions</summary>
+<table><thead><tr><th class="r">#</th><th>Date (Asia/Riyadh)</th><th>Change</th><th></th></tr></thead><tbody>
+{% for h in history %}<tr><td class="r">{{ h.number }}</td><td>{{ h.date }}</td><td>{{ h.message }}</td><td><a href="/rules/download?set={{ set_q }}&amp;rev={{ h.rev }}">Download</a></td></tr>{% endfor %}
+</tbody></table></details>{% endif %}
+<details class="tech"><summary>Files</summary>
+<p><a href="/rules/download?set={{ set_q }}">Download rule set (YAML)</a> · <span class="id">rules/{{ set_name }}.yaml</span></p>
+<p>Technique file: <span class="id">techniques/&lt;log sources&gt;{{ '' if set_name == 'my-rules' else '.' ~ set_name }}.yaml</span></p>
 </details>
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('rules.js') }}"></script>{% endblock %}

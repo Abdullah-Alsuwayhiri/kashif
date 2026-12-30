@@ -37,7 +37,7 @@ def registry(monkeypatch):
     monkeypatch.setattr(plugins, '_items', {k: dict(v) for k, v in plugins._items.items()})
     monkeypatch.setattr(plugins, '_problems', {})
     yield
-    rule_sources.index.cache_clear()
+    rule_sources._index.cache_clear()
 
 
 @pytest.fixture

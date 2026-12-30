@@ -1,0 +1,19 @@
+<!doctype html>
+{% import "_plugin_blocks.html" as b with context %}<html lang="en"><head><meta charset="utf-8"><meta name="darkreader-lock"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ answer.title }}</title>
+<style>
+{{ report_css|safe }}
+</style>
+<style>
+  @page { size:A4; margin:12mm 12mm 14mm;
+    @bottom-right { content:"Page " counter(page) " of " counter(pages); font:11px "Schibsted Grotesk", system-ui, sans-serif; } }
+</style></head>
+<body class="k report" data-theme="light">
+{% if print_page %}<div class="printbar" id="printbar">Closed lists are not printed. <button type="button" class="ghost" onclick="window.print()">Print / Save as PDF</button></div>{% endif %}
+<main id="report" class="sheet plugin-sheet"><h1>{{ answer.title }}</h1>
+<p class="meta">{{ about }}</p>
+{{ b.sections(answer, none, True) }}
+<footer class="mid"><p>{{ meta.name }} {{ meta.version }} · Visibility and saved scores: DeTT&amp;CT · No rule was tested</p>
+<p>Technique IDs and names: MITRE ATT&amp;CK® Enterprise 18.1.</p></footer></main>
+{% if print_page %}<script>addEventListener('load', () => window.print())</script>{% endif %}
+</body></html>

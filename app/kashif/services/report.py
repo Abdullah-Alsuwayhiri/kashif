@@ -14,6 +14,7 @@ import io
 import os
 import re
 from collections.abc import Iterable, Mapping
+from types import MappingProxyType
 
 from ruamel.yaml import YAML
 
@@ -21,13 +22,14 @@ from ..config import Settings
 from ..engine.runs import Run
 from . import assessment as asm
 from . import datasources as dsf
+from . import percent, rule_sources, states, threatmap, words
 from . import ways as wy
 from .assessment import one_group
 from .machines import listed
-from .numbers import show
 
 TOOL_NAMES = ['DeTT&CT', 'Navigator', 'QRadar', 'Splunk', 'Sigma']
 TOP_GAPS = 3  # rows of the gaps table in the summary
+NAMED = 10  # techniques named in one row of page 1
 SECTIONS = [  # key, title, kind
     ('purpose', 'Purpose', 'text'),
     ('summary', 'Summary', 'text'),
@@ -78,7 +80,7 @@ def _some_more(ways: dict) -> str:
 
 def _none_listed(ways: dict) -> str:
     n = ways.get('none')
-    return f'; MITRE lists no ways for {n} more' if n else ''
+    return f'; no ways listed for {n} more' if n else ''
 
 
 def title_for(threat: str) -> str:
@@ -101,151 +103,96 @@ def generated(res: dict) -> dict[str, str]:
     techs = asm.counted(res['techniques'])
     n = t.get('counted', t['techniques'])
     groups = [g['name'] for g in res['groups']]
-    no_vis = [x['id'] for x in techs if x['visibility'] == 0]
-    vis_no_det = [x['id'] for x in techs if x['visibility'] > 0 and asm.no_rule(x)]
+    no_vis = [x['id'] for x in techs if not _seen(x)]
+    vis_no_det = [x['id'] for x in techs if _seen(x) and asm.no_rule(x)]
+    no_rule = [x['id'] for x in techs if _seen(x) and asm.no_rule(x) and not x.get('basis')]
     some = [x for x in techs if x['detection'] <= 0 and x.get('limited')]
     weakest = sorted(res['per_tactic'], key=lambda p: (p['det'], p['vis'], p['tactic']))
+    said = percent.result(res)
     adds = [(clean_ds(m), c) for m, c in res['missing_sources']]
     out = {}
-    out['purpose'] = (
-        f'This report shows how well our log data and detection rules cover the '
-        f'{_pl(t["techniques"], "technique")} used by {_list(groups)}.'
-    )
+    out['purpose'] = f'Visibility and rules for the {_pl(t["techniques"], "technique")} of {_list(groups)}.'
     only = one_group(res)
     out['summary'] = summary(res, suggested_gaps(res))
-    out['threat_intro'] = (
-        f'The threat profile is one group: {only["name"]}.'
-        if only
-        else f'The threat profile combines {_pl(len(groups), "group")}. '
-        f'A darker cell means the technique is used by more of them'
-        + (f' (up to {t["max_groups"]}).' if t['max_groups'] > 1 else '.')
-    )
-    outside = res.get('outside') or []
-    if outside:
+    out['threat_intro'] = f'One group: {only["name"]}.' if only else f'{_pl(len(groups), "group")}.'
+    if outside := res.get('outside') or []:
         doms = '/'.join(dict.fromkeys(o['domain'] for o in outside))
-        out['threat_intro'] += (
-            f' {_pl(len(outside), "technique")} of the threat '
-            f'{"is" if len(outside) == 1 else "are"} outside Enterprise ATT&CK ({doms}: '
-            f'{_list([o["id"] for o in outside])}); '
-            f'{"it is" if len(outside) == 1 else "they are"} listed separately and not counted '
-            'in the matrices or averages.'
-        )
-    silent = res.get('no_logs') or []  # machine groups without any log source: no number says anything about them
-    s = (
-        f'Average visibility: {show(t["visibility_pct"])} of the maximum score. '
-        if t['visibility_pct'] is None
-        else (f'Average visibility is {t["visibility_pct"]}% of the maximum score. ')
-    )
-    s += (
-        f'{_pl(len(no_vis), "technique")} of {n} {"has" if len(no_vis) == 1 else "have"} no visibility '
-        f'({_list(no_vis)}). '
-        if no_vis
-        else ''
-        if not n
-        else f'All {n} techniques have some visibility. '
-        if not silent
-        else f'All {n} techniques have some visibility on the machine groups that have log sources. '
-    )
-    s += ''.join(f'{g}: no log sources, not included in this number. ' for g in silent)
-    s += f'{left} ' if (left := asm.left_out_text(res)) else ''
+        out['threat_intro'] += f' Outside Enterprise ATT&CK, not counted ({doms}): {_list([o["id"] for o in outside])}.'
+    s = [f'Average visibility: {said["visibility"]} of the maximum score.']
+    if n:
+        s.append(f'Not visible: {len(no_vis)} of {_pl(n, "technique")}{f" ({_list(no_vis)})" if no_vis else ""}.')
+    # machine groups without any log source: no number says anything about them
+    s += [f'No logs: {g} (not in this number).' for g in res.get('no_logs') or []]
+    s += [f'{left}.'] if (left := asm.left_out_text(res)) else []
     if t['overrides']:
-        s += (
-            f'{_pl(t["overrides"], "score")} {"was" if t["overrides"] == 1 else "were"} set by hand instead of the '
-            'automatic value; the reasons are in the table. '
-        )
+        s.append(f'Scores by hand: {t["overrides"]}, with the reason in the table.')
     if adds:
-        s += (
-            'The log sources that would add the most visibility are '
-            + _list([f'{m} ({_pl(c, "technique")})' for m, c in adds])
-            + '.'
-        )
-    out['visibility_lead'] = s.strip()
+        s.append(f'Logs to add: {_list([f"{m} ({_pl(c, 'technique')})" for m, c in adds])}.')
+    out['visibility_lead'] = ' '.join(s)
     out['visibility_note'] = (
-        'Visibility is scored 0–4 from the log sources that are collected for each technique; '
-        'a score set by hand shows the automatic value next to it.'
+        'Visibility: 0 to 4, from the logs that are collected, on the best machine group. A score by hand shows the automatic value beside it.'
     )
-    out['quality_note'] = 'Data quality is scored 0–5 per dimension; 0 means not known or not documented, not bad.'
-    s = (
-        f'Average detection is {t["detection_pct"]}% of the maximum score (no detection counts as 0). '
-        f'{_pl(t["no_detection"], "technique")} of {n} {"has" if t["no_detection"] == 1 else "have"} no detection. '
-        if n
-        else f'Average detection: {show(None)}. '
-    )
+    out['quality_note'] = 'Quality: 0 to 5 for each part. 0 means not known or not documented, not bad.'
+    s = [f'Average score: {said["detection"]} of the maximum (no score counts as 0).']
+    if n:
+        s.append(f'Without a score of 1 or more: {t["no_detection"]} of {_pl(n, "technique")}.')
     if some:
-        s += (
-            f'{_pl(len(some), "technique")} {"has" if len(some) == 1 else "have"} a rule on some machine groups that the score '
-            f'for all machines leaves out: {"; ".join(f"{x["name"]} ({x["id"]}): {asm.limited_text(x)}" for x in some[:4])}'
-            + (f'; and {len(some) - 4} more. ' if len(some) > 4 else '. ')
+        more = f'; and {len(some) - 4} more' if len(some) > 4 else ''
+        s.append(
+            f'Rule on some machines, not in the score for all: {len(some)} '
+            f'({"; ".join(f"{x["name"]} ({x["id"]}): {asm.limited_text(x)}" for x in some[:4])}{more}).'
         )
     if vis_no_det:
-        s += (
-            f'{_pl(len(vis_no_det), "technique")} {"is" if len(vis_no_det) == 1 else "are"} visible but not detected '
-            f'({_list(vis_no_det)}): the data is there, a rule is missing. '
-        )
+        s.append(f'Visible, without a score of 1 or more: {len(vis_no_det)} ({_list(vis_no_det)}).')
     if weakest:
         w = [p for p in weakest if p['det'] == weakest[0]['det']]
-        s += (
-            'The weakest tactic'
-            + ('s are ' if len(w) > 1 else ' is ')
-            + _list([p['tactic'] for p in w])
-            + f' ({w[0]["det"]}% detection).'
+        s.append(
+            f'Lowest score: {_list([p["tactic"] for p in w])} ({percent.result(res, w[0]["tactic"], w[0])["detection"]}).'
         )
     if (w := res.get('ways') or {}).get('reviewed'):
-        kind = 'counted way' if 'not_counted' in w else 'applicable way'
-        s += (
-            f' The known ways to carry out a technique were checked for {w["reviewed"]} of '
-            f'{_pl(w.get("of", n), "technique")}{_none_listed(w)}: '
-            f'{w["covered"]} of {_pl(w["applicable"], kind)} {"has" if w["covered"] == 1 else "have"} a rule{_some_more(w)}, and '
-            f'{_pl(w["full"], "technique")} {"has" if w["full"] == 1 else "have"} one for every way. '
-            + (f'Ways not counted: {left}. ' if (left := _left_out(techs)) else '')
-            + 'This count is a guide, not a measurement.'
+        s.append(
+            f'Ways: {w["covered"]} of {w["applicable"]} with a rule{_some_more(w)}; '
+            f'reviewed for {w["reviewed"]} of {_pl(w.get("of", n), "technique")}{_none_listed(w)}.'
         )
-    out['detection_lead'] = s.strip()
+        s += [f'Ways not counted: {left}.'] if (left := _left_out(techs)) else []
+        s.append('Ways are a guide, not a measurement.')
+    out['detection_lead'] = ' '.join(s)
     out['scoring_note'] = (
-        'Detection is scored -1 to 5: -1 none, 0 logged for forensics only, 1 basic signature, '
-        '2 fair (correlation rule), 3 good, 4 very good, 5 excellent. Each score was filled in from the highest-scored rule of '
-        'the technique, or set by hand'
+        'Score: none, 0 logged for forensics only, 1 basic signature, '
+        '2 fair (correlation rule), 3 good, 4 very good, 5 excellent. From the highest rule of the technique, or by hand'
         + ('; the table says which. ' if res.get('schema') else '. ')
-        + 'With several rules the highest score counts, because an average would go down when a rule is added. '
-        'The percentages in this report are an average of these scores.'
+        + 'An average of the rules would go down when a rule is added. The percentages are an average of these scores. '
+        'No rule was tested.'
     )
     parts = []  # a part whose count is zero is left out
     if no_vis:
-        parts.append(f'{_pl(len(no_vis), "technique")} {"lacks" if len(no_vis) == 1 else "lack"} data')
-    if vis_no_det:
-        has = 'has' if len(vis_no_det) == 1 else 'have'
-        parts.append(f'{_pl(len(vis_no_det), "technique")} {has} data but no detection')
+        parts.append(f'{NOW["no_data"].rstrip(".")}: {len(no_vis)}')
+    if no_rule:
+        parts.append(f'{NO_RULE}: {len(no_rule)}')
+    if more := len(vis_no_det) - len(no_rule):
+        parts.append(f'{NOW["no_score"]}: {more}')
     if some:
-        parts.append(
-            f'{_pl(len(some), "technique")} {"has" if len(some) == 1 else "have"} a rule for some machines only'
-        )
+        parts.append(f'Rule on some machines, not in the score for all: {len(some)}')
     out['gaps_intro'] = (
-        listed(parts) or ('Every technique has data and a detection' if n else 'No technique of this threat is counted')
+        '. '.join(parts) or ('Every technique is visible and has a score' if n else 'No technique is counted')
     ) + '.'
-    if suggested_gaps(res):
-        out['gaps_intro'] += ' The table lists what to do first.'
     if partly := [x['id'] for x in techs if wy.is_partly(x)]:
-        how = 'not in every known way' + (' or not on every machine' if (res.get('ways') or {}).get('some') else '')
-        out['gaps_intro'] += (
-            f' {_pl(len(partly), "technique")} {"is" if len(partly) == 1 else "are"} partly covered '
-            f'(detected, but {how}): {_list(with_names(partly, res))}.'
-        )
+        out['gaps_intro'] += f' With a rule, ways open: {len(partly)} ({_list(with_names(partly, res))}).'
     return out
 
 
 def summary(res: dict, gaps: list[dict]) -> str:
     """The short summary on page 1, one fact per line: the averages, the ways and the first rows of the gaps table."""
-    t, w = res['totals'], res.get('ways') or {}
+    t, w, said = res['totals'], res.get('ways') or {}, percent.result(res)
     out = [
-        f'Average visibility: {show(t["visibility_pct"])} of the maximum score.',
-        *(f'{g}: no log sources, not included in this number.' for g in res.get('no_logs') or []),
-        f'Average detection: {show(t["detection_pct"])} of the maximum score.',
+        f'Average visibility: {said["visibility"]} of the maximum score.',
+        *(f'No logs: {g} (not in this number).' for g in res.get('no_logs') or []),
+        f'Average score: {said["detection"]} of the maximum.',
     ]
     if w.get('reviewed'):
-        n = t['techniques']
         out.append(
-            f'Ways covered: {w["covered"]} of {w["applicable"]} known ways have a rule{_some_more(w)} '
-            f'({w["reviewed"]} of {_pl(w.get("of", n), "technique")} checked{_none_listed(w)}).'
+            f'Ways: {w["covered"]} of {w["applicable"]} with a rule{_some_more(w)} '
+            f'(reviewed for {w["reviewed"]} of {_pl(w.get("of", t["techniques"]), "technique")}{_none_listed(w)}).'
         )
     if top := gaps[:TOP_GAPS]:
         out.append('Top gaps:' if len(top) > 1 else 'Top gap:')
@@ -257,10 +204,11 @@ def summary(res: dict, gaps: list[dict]) -> str:
     return '\n'.join(out)
 
 
-def suggested_gaps(res: dict) -> list[dict]:
-    """Default rows for the gaps table (deterministic; edited by the analyst)."""
+def suggested_gaps(res: dict, say: Mapping = MappingProxyType({})) -> list[dict]:
+    """Default rows for the gaps table (deterministic; edited by the analyst). say = the words, NOW or those of an earlier version."""
+    say = say or NOW
     rows = []
-    no_vis = [x for x in asm.counted(res['techniques']) if x['visibility'] == 0]
+    no_vis = [x for x in asm.counted(res['techniques']) if not _seen(x, say)]
     by_missing = {}
     for x in no_vis:
         key = tuple(clean_ds(m) for m in x['missing'])
@@ -268,93 +216,174 @@ def suggested_gaps(res: dict) -> list[dict]:
     for missing, ids in by_missing.items():
         rows.append(
             {
-                'gap': 'No data to see these techniques.',
-                'recommendation': ('Collect: ' + ', '.join(missing) + '.') if missing else 'Find a log source.',
+                'gap': say['no_data'],
+                'recommendation': f'{say["collect"]}{", ".join(missing)}.' if missing else say['find'],
                 'techniques': ', '.join(ids),
             }
         )
-    return rows + _limited_rows(res) + _no_rule_rows(res) + _partly_rows(res)
+    return rows + _limited_rows(res, say) + _no_rule_rows(res, say) + _partly_rows(res, say)
 
 
-NO_RULE = 'No rule, although the data is collected'
-NOT_CHECKED = ('Its ways are not checked yet: check them first.', 'Their ways are not checked yet: check them first.')
-WORDS_BEFORE = {  # reports from before 1.1.0 keep their gap rows in the file, in these words
-    NO_RULE: 'Data is collected but no detection rule exists',
-    NOT_CHECKED[0]: 'Review its known ways first.',
-    NOT_CHECKED[1]: 'Review their known ways first.',
+def _limited_then(x: dict) -> str:
+    """asm.limited_text() as it was before 1.2.0."""
+    what = 'a rule exists' if len(x['limited']['rules']) == 1 else 'rules exist'
+    return f'{what} for {listed(x["limited"]["groups"])}{"" if x["limited"].get("all") else " only"}'
+
+
+def _ways_then(x: dict) -> str:
+    c, n = x['ways']['covered'], x['ways']['applicable']
+    return f'{c} of {_pl(n, "way")} {"has" if c == 1 or n == 1 else "have"} a rule{_some_more(x["ways"])}'
+
+
+# The words of the gap rows. A report keeps its rows in the file, in the words of the version that made it: THEN = 1.1.0 and before 1.2.0.
+# The rows of both are made by the same functions, so an old row that nobody changed is found again and shown in the words of now
+NOW = {
+    'best': True,  # the states as on the Map: see _seen() and _named()
+    'no_data': 'Not visible.',
+    'collect': 'Add logs: ',
+    'find': 'Find a log.',
+    'no_rule': 'Visible, no rule',
+    'no_score': 'Visible, rule without a score of 1 or more',
+    'limited': lambda x: f'{asm.limited_text(x)[0].upper()}{asm.limited_text(x)[1:]}.',
+    'all_groups': 'Save one score for each machine group (step Rules).',
+    'extend': lambda others: f'Extend rule: {listed(others)}.' if others else 'Extend rule to all machines.',
+    'build': ('Write and test a rule.', 'Write and test rules.'),
+    'review': ('Review its ways first.', 'Review their ways first.'),
+    'of_ways': lambda x: f'ways {x["ways"]["covered"]} of {x["ways"]["applicable"]}{_some_more(x["ways"])}',
+    'partly': 'With a rule, ways open',
+    'open_ways': ('Write a rule for: ', 'Write rules for: '),
+    'extend_ways': 'Extend rules to the other machines for: ',
+    'answer': lambda rules: f'First review the ways of {listed(rules)}. Then:',
+}
+THEN = {
+    'no_data': 'No data to see these techniques.',
+    'collect': 'Collect: ',
+    'find': 'Find a log source.',
+    'no_rule': 'No rule, although the data is collected',
+    'no_score': 'Data is collected but the score says that nothing is detected',
+    'limited': lambda x: f'Data is collected, and {_limited_then(x)}.',
+    'all_groups': 'The rules reach every machine group together: open step 3 and save the score per machine group that they give.',
+    'extend': lambda others: (
+        f'Extend detection to the other machines{f" ({listed(others)})" if others else ""}, or say that the technique does not matter there.'
+    ),
+    'build': (
+        'Build and test detection use cases for this technique.',
+        'Build and test detection use cases for these techniques.',
+    ),
+    'review': (
+        'Its ways are not answered yet: answer them first.',
+        'Their ways are not answered yet: answer them first.',
+    ),
+    'of_ways': _ways_then,
+    'partly': 'Partly covered',
+    'open_ways': (
+        'Build and test detection use cases for the open way: ',
+        'Build and test detection use cases for the open ways: ',
+    ),
+    'extend_ways': 'Extend the rules to the other machines for: ',
+    'answer': lambda rules: (
+        f'First answer which of the ways the rule{f" {rules[0]} covers" if len(rules) == 1 else f"s {listed(rules)} cover"}. '
+        'Then, for what is still open:'
+    ),
+}
+WAS = {**NOW, 'best': False}  # the rows of before 1.2.0 in the words of now
+NO_RULE = NOW['no_rule']
+WORDS_1_1 = {
+    THEN['review'][0]: 'Its ways are not checked yet: check them first.',
+    THEN['review'][1]: 'Their ways are not checked yet: check them first.',
+    ' covers. Then, for what': ' catches. Then, for what',
+    ' cover. Then, for what': ' catch. Then, for what',
+}
+WORDS_BEFORE = {  # before 1.1.0
+    **WORDS_1_1,
+    THEN['no_rule']: 'Data is collected but no detection rule exists',
+    THEN['review'][0]: 'Review its known ways first.',
+    THEN['review'][1]: 'Review their known ways first.',
 }
 
 
-def _words_before(row: dict) -> tuple[str, str, str]:
+def _words_before(row: dict, words: dict[str, str] = WORDS_BEFORE) -> tuple[str, str, str]:
     gap, text = row['gap'], row['recommendation']
-    for now, then in WORDS_BEFORE.items():
+    for now, then in words.items():
         gap, text = gap.replace(now, then), text.replace(now, then)
     return gap, text, row['techniques']
 
 
-def _no_rule_rows(res: dict) -> list[dict]:
+def _no_rule_rows(res: dict, say: Mapping = NOW) -> list[dict]:
     """Seen but not detected: the techniques without open ways together, and one row per technique that names its open ways."""
-    return _plain_rows(res) + _named_rows(res)
+    return _plain_rows(res, say) + _named_rows(res, say)
 
 
-def _undetected(res: dict) -> list[dict]:
-    return [x for x in asm.counted(res['techniques']) if x['visibility'] > 0 and asm.no_rule(x)]
+def _seen(x: dict, say: Mapping = MappingProxyType({'best': True})) -> bool:
+    """Does a log show the technique on at least one machine group? DeTT&CT's score for all groups together can be 0 although one group sees it:
+    before 1.2.0 such a technique stood under "not visible", which the Map does not say."""
+    best = any(g['score'] for g in x.get('visibility_groups') or [])
+    return x['visibility'] > 0 or bool(say.get('best') and best)
 
 
-def _limited_rows(res: dict) -> list[dict]:
+def _named(x: dict, say: Mapping) -> bool:
+    """Is there a rule, only without a score of 1 or more? Then it is not "no rule"."""
+    return bool(say.get('best') and x.get('basis'))
+
+
+def _undetected(res: dict, say: Mapping = MappingProxyType({'best': True})) -> list[dict]:
+    return [x for x in asm.counted(res['techniques']) if _seen(x, say) and asm.no_rule(x)]
+
+
+def _limited_rows(res: dict, say: Mapping = NOW) -> list[dict]:
     """Seen, and there is a rule, but only for some machine groups: one row per set of groups. It is never called "no rule"."""
     rows: dict[str, list[dict]] = {}
     for x in asm.counted(res['techniques']):
-        if x['visibility'] > 0 and x['detection'] <= 0 and x.get('limited'):
-            rows.setdefault(asm.limited_text(x), []).append(x)
+        if _seen(x, say) and x['detection'] <= 0 and x.get('limited'):
+            rows.setdefault(say['limited'](x), []).append(x)
     out = []
-    for text, xs in rows.items():
+    for gap, xs in rows.items():
         named = {g.casefold() for g in xs[0]['limited']['groups']}
         others = [g for g in res.get('machine_groups') or [] if g.casefold() not in named]
-        if xs[0]['limited'].get('all'):
-            do = 'The rules reach every machine group together: open step 3 and save the score per machine group that they give.'
-        else:
-            do = f'Extend detection to the other machines{f" ({listed(others)})" if others else ""}, or say that the technique does not matter there.'
-        out.append(
-            {
-                'gap': f'Data is collected, and {text}.',
-                'recommendation': do,
-                'techniques': ', '.join(x['id'] for x in xs),
-            }
-        )
+        do = say['all_groups'] if xs[0]['limited'].get('all') else say['extend'](others)
+        out.append({'gap': gap, 'recommendation': do, 'techniques': ', '.join(x['id'] for x in xs)})
     return out
 
 
-def _plain_rows(res: dict) -> list[dict]:
+def _plain_rows(res: dict, say: Mapping = NOW) -> list[dict]:
     """Those without open ways. In a run with reviewed ways, the ones whose ways nobody reviewed have a row that says so."""
-    plain = [x for x in _undetected(res) if not _open(x)]
+    plain = [x for x in _undetected(res, say) if not _open(x)]
+    scored = [x for x in plain if _named(x, say)]
+    plain = [x for x in plain if x not in scored]
     any_way = (res.get('ways') or {}).get('reviewed')
     todo = [x for x in plain if any_way and not x.get('ways') and not x.get('no_ways')]
     rows = []
     for techs, first in ((todo, True), ([x for x in plain if x not in todo], False)):
         if techs:
-            one = len(techs) == 1
-            text = f'Build and test detection use cases for {"this technique" if one else "these techniques"}.'
-            if first:
-                text = f'{NOT_CHECKED[0 if one else 1]} {text}'
-            rows.append({'gap': f'{NO_RULE}.', 'recommendation': text, 'techniques': ', '.join(x['id'] for x in techs)})
-    return rows
-
-
-def _named_rows(res: dict) -> list[dict]:
-    rows = []
-    for x in _undetected(res):
-        if _open(x):
-            gap = (
-                NO_RULE if not x['ways']['covered'] else 'Data is collected but the score says that nothing is detected'
+            many = len(techs) > 1
+            text = f'{say["review"][many]} {say["build"][many]}' if first else say['build'][many]
+            rows.append(
+                {'gap': f'{say["no_rule"]}.', 'recommendation': text, 'techniques': ', '.join(x['id'] for x in techs)}
             )
-            rows.append(_ways_row(f'{gap}: {_of_ways(x)}.', x))
+    if scored:
+        ids = ', '.join(x['id'] for x in scored)
+        rows.append(
+            {'gap': f'{say["no_score"]}.', 'recommendation': 'Review the rule and its score.', 'techniques': ids}
+        )
     return rows
 
 
-def _partly_rows(res: dict) -> list[dict]:
+def _named_rows(res: dict, say: Mapping = NOW) -> list[dict]:
+    rows = []
+    for x in _undetected(res, say):
+        if _open(x):
+            gap = say['no_score' if x['ways']['covered'] or _named(x, say) else 'no_rule']
+            rows.append(_ways_row(f'{gap}: {say["of_ways"](x)}.', x, say))
+    return rows
+
+
+def _partly_rows(res: dict, say: Mapping = NOW) -> list[dict]:
     """Detected, but not in every known way: one row per technique that names its open ways."""
-    return [_ways_row(f'Partly covered: {_of_ways(x)}.', x) for x in asm.counted(res['techniques']) if wy.is_partly(x)]
+    return [
+        _ways_row(f'{say["partly"]}: {say["of_ways"](x)}.', x, say)
+        for x in asm.counted(res['techniques'])
+        if wy.is_partly(x)
+    ]
 
 
 def _open(x: dict) -> list[str]:
@@ -362,38 +391,28 @@ def _open(x: dict) -> list[str]:
     return [w['way'] for w in wy.open_ways(x.get('ways'))]
 
 
-def _of_ways(x: dict) -> str:
-    c, n = x['ways']['covered'], x['ways']['applicable']
-    return f'{c} of {_pl(n, "way")} {"has" if c == 1 or n == 1 else "have"} a rule{_some_more(x["ways"])}'
-
-
-def _ways_row(gap: str, x: dict) -> dict:
+def _ways_row(gap: str, x: dict, say: Mapping) -> dict:
     ways = _open(x)
     some = [f'{w["way"]} ({wy.only_on(w["at"])})' for w in x['ways']['list'] if w.get('state') == wy.PART]
-    text = (
-        [f'Build and test detection use cases for the open way{"" if len(ways) == 1 else "s"}: {"; ".join(ways)}.']
-        if ways
-        else []
-    )
-    text += [f'Extend the rules to the other machines for: {"; ".join(some)}.'] if some else []
+    text = [f'{say["open_ways"][len(ways) > 1]}{"; ".join(ways)}.'] if ways else []
+    text += [f'{say["extend_ways"]}{"; ".join(some)}.'] if some else []
     if rules := x.get('unanswered'):  # never "build a rule" for something the user may have already
-        these = f'the rule {rules[0]}' if len(rules) == 1 else f'the rules {listed(rules)}'
-        text = [
-            f'First answer which of the ways {these} {"catches" if len(rules) == 1 else "catch"}. Then, for what is still open:',
-            *text,
-        ]
-    text = ' '.join(text)
-    return {'gap': gap, 'recommendation': text, 'techniques': x['id']}
+        text = [say['answer'](rules), *text]
+    return {'gap': gap, 'recommendation': ' '.join(text), 'techniques': x['id']}
 
 
 def _follow_generator(rows: list[dict], res: dict) -> list[dict]:
     """Reports made by earlier versions: a row that is still word for word what was generated then becomes the rows generated now.
     A row the user changed stays, and one the user removed stays away. A run without reviewed ways keeps its rows as they are."""
-    same = {_words_before(g): g for g in suggested_gaps(res)}
+    was, now = suggested_gaps(res, WAS), suggested_gaps(res)
+    pairs = list(zip(suggested_gaps(res, THEN), was, strict=True))
+    same = {_words_before(old, words): now for words in (WORDS_BEFORE, WORDS_1_1, {}) for old, now in pairs}
     rows = [same.get((r.get('gap'), r.get('recommendation'), r.get('techniques')), r) for r in rows]
+    if rows == was:  # nobody changed a row
+        return now
     if not (res.get('ways') or {}).get('reviewed'):
         return rows
-    no_rule = WORDS_BEFORE[NO_RULE]
+    no_rule = WORDS_BEFORE[THEN['no_rule']]
     vnd = [x['id'] for x in _undetected(res)]
     plain = [x['id'] for x in _undetected(res) if not _open(x)]
     partly = [x['id'] for x in res['techniques'] if wy.is_partly(x)]
@@ -408,10 +427,10 @@ def _follow_generator(rows: list[dict], res: dict) -> list[dict]:
             _partly_rows,
         ),
     ]
-    now = {(gap, text, ', '.join(ids)): make for gap, text, ids, make in then if ids}
+    make_now = {(gap, text, ', '.join(ids)): make for gap, text, ids, make in then if ids}
     out = []
     for r in rows:
-        make = now.get((r.get('gap'), r.get('recommendation'), r.get('techniques')))
+        make = make_now.get((r.get('gap'), r.get('recommendation'), r.get('techniques')))
         out += make(res) if make else [r]
     return out
 
@@ -458,6 +477,89 @@ def current(doc: dict, res: dict) -> dict:
     return {**doc, 'texts': texts, 'gaps': gaps, 'groups': groups}
 
 
+def _needs_a_log(row: dict) -> bool:
+    """Is this row about a log that nobody collects? Then somebody has to decide it first."""
+    return row.get('gap') in (NOW['no_data'], THEN['no_data']) or str(row.get('recommendation') or '').startswith(
+        (NOW['collect'], THEN['collect'])
+    )
+
+
+def _short(text: str, n: int = 190) -> str:
+    text = ' '.join(str(text or '').split())
+    return text if len(text) <= n else text[: text.rfind(' ', 0, n)].rstrip(' ,;:') + ' …'
+
+
+def first_page(settings: Settings, run: Run, res: dict, doc: dict) -> dict:
+    """Page 1 of a report and the map of page 2, from the run only: the formula, the counts (services/states.py), what the team can do
+    without a decision, and a suggestion for the decision. Nothing here is stored; the report keeps only the decision a person wrote."""
+    view, rules = threatmap.of_run(settings.core, run, res)
+    published = rule_sources.published(settings)
+    cells = threatmap.cells(settings.core, view, rules, saved=True)
+    n = states.count(c.state for c in cells)
+    meta = run.meta()
+    logs = next((i['source'] for i in meta['inputs'] if i['source'].startswith('datasources/')), '')
+    rows = [r for r in doc['gaps'] if not _needs_a_log(r)]
+    team = _team(rows, res, {c.id: c for c in cells}, published)
+    return {
+        'formula': {
+            'threat': _list([g['name'] for g in res['groups']], 2),
+            'logs': logs.removeprefix('datasources/').removesuffix('.yaml'),
+            'rules': (meta.get('params') or {}).get('rule_set') or '',
+        },
+        'made_with': {'dettect': meta.get('dettect') or '2.2.0', 'attack': meta.get('attack') or '18.1'},
+        'counts': n,
+        'field': threatmap.field(settings.core, cells),
+        'team': team[:TOP_GAPS],
+        'team_more': max(len(team) - TOP_GAPS, 0),
+        'best': {
+            c.id: c.best for c in cells
+        },  # the visibility on the machine group that sees the technique best, as on the map
+        'each': {c.id: c.row.visibility for c in threatmap.differ(cells)},
+        'need_a_log': len(doc['gaps']) - len(rows),
+        'suggestion': suggested_decision(threatmap.first_dark(settings.core, cells)),
+    }
+
+
+def _team(rows: list[dict], res: dict, cells: Mapping[str, threatmap.Cell], published: Mapping[str, int]) -> list[dict]:
+    """The rows of "Next steps" on page 1, each with its techniques: at most NAMED of them, those that most ATT&CK groups use first. The rows
+    "Visible, no rule" that Kashif made are one row here; with the number of published rules for each technique."""
+    key = lambda r: tuple(str(r.get(k) or '') for k in ('gap', 'recommendation', 'techniques'))
+    made = {key(r) for r in _no_rule_rows(res) if r['gap'].startswith(NO_RULE)}
+    out: list[dict] = []
+    together: list[dict] = []
+    for r in rows:
+        row = {'rows': [r], 'ideas': str(r.get('gap') or '').startswith(NO_RULE)}
+        if key(r) not in made:
+            out.append(row)
+        elif together:
+            together[0]['rows'].append(r)
+        else:
+            together.append(row)
+            out.append(row)
+    for x in out:
+        ids = [t.strip() for r in x['rows'] for t in str(r.get('techniques') or '').split(',') if t.strip()]
+        ids.sort(key=lambda t: -(cells[t].row.used_by if t in cells else 0))
+        one = x['rows'][0]
+        x['what'] = _short(one.get('recommendation') or '') if len(x['rows']) == 1 else 'Write and test rules.'
+        x['why'] = _short(one.get('gap') or '') if len(x['rows']) == 1 else f'{NO_RULE}: {len(ids)}.'
+        x['names'] = [
+            f'{name}, {words.many(published.get(t, 0), "published rule")}' if x['ideas'] and t in cells else name
+            for t, name in zip(ids[:NAMED], with_names(ids[:NAMED], res), strict=True)
+        ]
+        x['left'] = len(ids) - len(x['names'])
+    return out
+
+
+def suggested_decision(dark: dict | None) -> str:
+    """The first line says what to approve, the second why ('' = no technique is in the dark for want of a log that has a name)."""
+    if not dark or not dark['log']:
+        return ''
+    return (
+        f'Approve collecting the log {clean_ds(dark["log"])}.\n'
+        f'{_pl(dark["n"], "technique")} of {dark["tactic"]}, not visible today, can become visible.'
+    )
+
+
 def dump(doc: dict) -> str:
     """The report document as YAML text."""
     y = YAML()
@@ -477,7 +579,7 @@ def load(text: str) -> dict:
 def tool_name_warnings(doc: dict, res: dict) -> list[str]:
     """Tool names found in the report text (sorted)."""
     hits = set()
-    texts = [v['text'] for v in doc['texts'].values()] + [
+    texts = [doc.get('decision') or '', *(v['text'] for v in doc['texts'].values())] + [
         g.get('who', '') + ' ' + g.get('why', '') for g in doc['groups']
     ]
     texts += [r['gap'] + ' ' + r['recommendation'] for r in doc['gaps']] + list(doc.get('gap_text', {}).values())
@@ -520,18 +622,8 @@ def quality_start(rows: list[dict]) -> str:
     n, values = len({r['name'] for r in left}), {r['scores'][0] for r in left}
     if not n:
         return ''
-    if total == 1:
-        who = 'This log source has not been reviewed'
-    elif n == total:
-        who = f'None of these {total} log sources has been reviewed'
-    else:
-        who = f'{n} of these {total} log sources {"has" if n == 1 else "have"} not been reviewed'
-    what = (
-        f'{values.pop()} is a starting value, not a measurement'
-        if len(values) == 1
-        else 'their scores are starting values, not measurements'
-    )
-    return f'{who}: {what}.'
+    what = f'{values.pop()} is a starting value' if len(values) == 1 else 'their scores are starting values'
+    return f'Logs not reviewed: {n} of {total}. {what[0].upper()}{what[1:]}, not a measurement.'
 
 
 QUALITY_HEAD = ['Device', 'Fields', 'Timeliness', 'Consistency', 'Retention']
@@ -539,13 +631,10 @@ QUALITY_HEAD = ['Device', 'Fields', 'Timeliness', 'Consistency', 'Retention']
 
 def quality_dot(v: int | None) -> str:
     """The dot of one data-quality score (0–5): darker and larger = better."""
-    from .matrix import GRID, cell_colours
-
     lv = min(max(int(v or 0), 0), 5)
-    fill, _ = cell_colours('v', lv)
     return (
         f'<svg class="qdot" viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">'
-        f'<circle class="l{lv}" cx="14" cy="14" r="{6 + lv * 1.4:g}" fill="{fill}" stroke="{GRID}"/></svg>'
+        f'<circle class="l{lv}" cx="14" cy="14" r="{6 + lv * 1.4:g}"/></svg>'
     )
 
 
@@ -571,12 +660,19 @@ def apply_form(doc: dict, form: Mapping) -> dict:
     if new and new != old:  # the texts and the table follow in current(); a title the user wrote stays
         doc['threat_name'] = new
         doc['title'] = title_for(new) if doc['title'] == title_for(old) else doc['title']
+    now = dt.datetime.now(dt.UTC).isoformat(timespec='seconds')
     for k, _, _ in SECTIONS:
         v = form.get(f'text-{k}')
         if v is not None:
             v = v.replace('\r\n', '\n').strip()
             if v != doc['texts'][k]['text']:
                 doc['texts'][k] = {'text': v, 'source': 'edited'}
+                doc.setdefault('written', {})[k] = now
+    if (v := form.get('decision')) is not None:
+        v = v.replace('\r\n', '\n').strip()
+        if v != (doc.get('decision') or ''):
+            doc['decision'] = v  # '' = no box on page 1
+            doc.setdefault('written', {})['decision'] = now
     for i, g in enumerate(doc['groups']):
         g['who'] = (form.get(f'g-{i}-who') or '').strip()
         g['why'] = (form.get(f'g-{i}-why') or '').strip()
@@ -607,12 +703,14 @@ def context(settings: Settings, run: Run, doc: dict) -> dict:
         ds_text = f.read()
     q = quality_rows(res, ds_text)
     doc = current(doc, res)
+    page_1 = first_page(settings, run, res, doc)
     return {
         'doc': doc,
         'res': res,
         'threat_name': (one_group(res) or {}).get('name', ''),
         'run': run,
-        'svgs': asm.matrices(res, settings.core, 'print'),
+        'svgs': asm.matrices(res, settings.core, 'print', page_1['best']),
+        **page_1,
         'quality': q,
         'quality_start': quality_start(q),
         'logs_state': dsf.review_state(ds_text, {a for x in res['techniques'] for a in x['available']}),

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}More{% endblock %}
+{% block body %}
+<h1>More</h1>
+{% for title, items in groups %}{% if title %}<h2>{{ title }}</h2>{% endif %}
+<ul class="menu">{% for url, name, line in items %}<li><a href="{{ url }}"{% if url.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a><small>{{ line }}</small></li>{% endfor %}</ul>{% endfor %}
+{% if not sample %}<h2>Sample data</h2>
+<form method="post" action="/sample/load" id="sample-load"><button class="ghost" type="submit">Load sample data</button> <span class="mid">Invented company: logs, rules, threat</span></form>{% endif %}
+{% endblock %}

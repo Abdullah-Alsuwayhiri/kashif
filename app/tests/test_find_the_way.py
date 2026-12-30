@@ -8,7 +8,8 @@ import pytest
 from kashif.services import rulesets
 from kashif.web import common
 from tests.formparse import form_fields
-from tests.test_review import ONE, form
+from tests.shown import said, shown
+from tests.test_review import ONE, form, no_to_rest
 from tests.test_rule_sets import logs, rule
 from tests.test_ways import names, pick, put
 
@@ -41,14 +42,14 @@ def test_the_upload_page_asks_which_set_and_makes_a_new_one_only_with_the_save(c
     page = client.get('/rules/upload?set=old').text
     assert '<option value="old" selected>old (1 rule)</option>' in page and 'New rule set …</option>' in page
     r = send(client, into='+new', new_name='Customer B')
-    assert r.status_code == 200 and 'go into a new rule set <b>customer-b</b>' in r.text and sets() == {'old': 1}
+    assert r.status_code == 200 and 'New rule set: <b>customer-b</b>' in r.text and sets() == {'old': 1}
     assert confirm(client, r).headers['location'].startswith('/rules?set=customer-b&') and sets() == {
         'old': 1,
         'customer-b': 1,
     }
     # the choice of the page wins over the address
     r = send(client, into='customer-b', data=CSV.replace(b'New one', b'Second'))
-    assert 'the rule set <b>customer-b</b>, which has 1 rule now' in r.text
+    assert '<b>customer-b</b> (1 rule)' in r.text
     confirm(client, r)
     assert sets() == {'old': 1, 'customer-b': 2}
     # without the choice (an older link or script) the address decides
@@ -58,9 +59,9 @@ def test_the_upload_page_asks_which_set_and_makes_a_new_one_only_with_the_save(c
 
 def test_a_new_set_needs_a_free_name(client):
     common.save_rules([rule('Old', T, 2)], 'x', 'old')
-    for name, said in (('old', 'already exists'), ('', 'Type a name')):
+    for name, says in (('old', 'already exists'), ('', 'Type a name')):
         r = send(client, into='+new', new_name=name)
-        assert r.status_code == 422 and said in r.text and '<option value="+new" selected>' in r.text, name
+        assert r.status_code == 422 and says in r.text and '<option value="+new" selected>' in r.text, name
     r = send(client, into='+new', new_name='late')
     common.save_rules([rule('Other', T, 2)], 'x', 'late')  # made in another window meanwhile
     assert confirm(client, r).status_code == 409 and sets()['late'] == 1
@@ -75,7 +76,7 @@ def test_wrong_rows_and_the_workbook_of_ways_work_for_a_new_set_too(client):
     book = f'technique,way,my rules,not counted,repeats this way\n{T},"{names()[0]}",SIEM: Made here,,\n'.encode()
     r = send(client, into='+new', new_name='cc', data=book)
     m = re.search(r'action="(/rules/ways/upload/[0-9a-f]+\?new=cc)"', r.text)
-    assert m and 'new rule set <b>cc</b>' in r.text and 'cc' not in sets()
+    assert m and 'New rule set: <b>cc</b>' in r.text and 'cc' not in sets()
     base = re.search(r'name="base" value="([^"]*)"', r.text).group(1)
     assert client.post(m.group(1), data={'base': base}, follow_redirects=False).status_code == 303 and sets()['cc'] == 1
 
@@ -92,15 +93,19 @@ def test_continue_asks_how_to_work_and_a_threat_asks_only_about_its_rules(client
     common.save_rules([rule('Dump', ONE, 3), rule('PS', T, 3)], 'x')
     assert 'id="next-go" href="/rules/start?set=my-rules"' in client.get('/rules').text
     page = client.get('/rules/start?set=my-rules').text
-    assert 'Choose a threat' in page and '2 techniques to answer' in page and 'recommended' in page
+    assert (
+        'Rules for one threat' in page
+        and 'Not reviewed: 2' in said(page)
+        and page.index('id="start-threat"') < page.index('id="start-all"')
+    )
     aid = assessment(client, [T])
     page = client.get('/rules/start?set=my-rules').text
     link = re.search(rf'href="(/rules/review\?set=my-rules&amp;threat=a%3A{aid})">[^<]*Paper Fox', page)
-    assert link and '1 technique to answer, then back to step 3' in page
+    assert link and 'Not reviewed: 1 · assessment' in said(page)
     page = client.get(link.group(1).replace('&amp;', '&')).text
-    assert '<b>0</b> of 1 attacks answered' in page
+    assert shown(page, 'answered') == '0 of 1'
     page = client.get('/rules/review?set=my-rules&threat=s:paper-fox').text  # the same threat, without an assessment
-    assert '<b>0</b> of 1 attacks answered' in page and 'Back to my rules' in page
+    assert shown(page, 'answered') == '0 of 1' and 'href="/rules?set=my-rules' in page
     common.save_rules([], 'x')
     assert client.get('/rules/start?set=my-rules', follow_redirects=False).status_code == 303  # nothing to ask
 
@@ -111,13 +116,13 @@ def test_an_answer_is_changed_from_step_3_and_comes_back_there(client):
     put({T: [pick(names()[0], 'rule', 'SIEM: PS')]})
     aid = assessment(client, [T])
     page = client.get(f'/assess/{aid}/detection').text
-    link = re.search(r'class="small ways-change" href="([^"]+)"', page).group(1).replace('&amp;', '&')
+    link = re.search(r'class="ghost ways-change" data-ask href="([^"]+)"', page).group(1).replace('&amp;', '&')
     assert link == f'/rules/review?set=my-rules&threat=a:{aid}&t={T}&change=1' and f'id="d-{T}"' in page
     page = client.get(link).text
     action = re.search(r'action="([^"]+)" id="rv-form"', page).group(1).replace('&amp;', '&')
     data = form(client, link, 'rv-form')
     assert [k for k in data if k.startswith('catch/')] and form_fields(page, 'rv-form')
-    data = {k: v for k, v in data.items() if not k.startswith('catch/')}
+    data = no_to_rest({k: v for k, v in data.items() if not k.startswith('catch/')})
     r = client.post(action, data=data, follow_redirects=False)
     assert r.headers['location'] == f'/assess/{aid}/detection#d-{T}'
     assert all(e['choice'] != 'rule' for e in rulesets.read_ways(common.S())[T])

@@ -24,13 +24,17 @@ def _wait(monkeypatch):
     monkeypatch.setattr(common, 'BACKGROUND_RUNS', False)
 
 
-def test_the_guide_has_a_place_of_its_own_per_page_and_no_tick(client):
+def test_each_page_has_its_own_guide_and_it_opens_only_when_asked(client):
     common.save_rules([rule('One', T, 2)], 'x')
     page = client.get(f'/rules/review?set=my-rules&t={T}&step=ways').text
-    assert 'data-seen="questions"' in page and guide.of('yesno')['name'] == 'yesno' and not hasattr(guide, 'SAME')
-    assert 'id="gd-never">' in page and 'id="gd-never" checked' not in page
+    assert 'data-guide-of="questions"' in page and guide.of('yesno')['name'] == 'yesno'
+    assert 'Explain this page' in page and 'gd-never' not in page
     with open(os.path.join(common.PKG_DIR, 'static', 'guide.js'), encoding='utf-8') as f:
-        assert 'e.target === box' not in f.read()  # a click outside
+        script = f.read()
+    assert 'e.target === box' not in script  # a click outside
+    assert 'Storage' not in script and re.findall(
+        r"addEventListener\('click', open\)", script
+    )  # nothing opens it but the button
 
 
 def test_the_help_with_a_score_has_dettects_names_wherever_it_is_chosen(client):
@@ -46,7 +50,7 @@ def test_the_help_with_a_score_has_dettects_names_wherever_it_is_chosen(client):
         'Speed',
         'Bypass',
         'Misses',
-        'False alarms',
+        'False positives',
     ]
     assert set(guide.SCORES['visibility']['scale']) == {s['value'] for s in score_scale(core, 'visibility')}
 
@@ -54,20 +58,20 @@ def test_the_help_with_a_score_has_dettects_names_wherever_it_is_chosen(client):
 def test_the_steps_say_where_they_come_from_and_no_answer_is_claimed(client):
     common.save_rules([rule('One', T, 2)], 'x')
     page = client.get(f'/rules/review?set=my-rules&t={T}&step=ways').text
-    assert 'The attack, step by step (from MITRE)' in page and 'a second rule of yours would raise an alert' in page
+    assert '>Steps<' in page and '>Other rule<' in page
     answer(client, T, 'One', names()[0])
     common.save_rules([*common.my_rules(), rule('Two', T, 2)], 'x')
     page = client.get(f'/rules/review?set=my-rules&t={T}&step=ways').text
-    assert 'There is no saved answer for this rule yet.' in page and 'never asked' not in page
+    assert 'New rule: not reviewed.' in page and 'never asked' not in page
 
 
-def test_the_button_is_always_called_continue(client):
+def test_the_button_says_what_comes_next(client):
     common.save_rules([rule('One', T, 2)], 'x')
-    for _ in range(2):
-        page = client.get('/rules').text
-        assert re.search(r'id="next-go"[^>]*>Continue →</a>', page)
-        assert 'Continue with all rules' in client.get('/rules/start').text or 'id="next-go" href="/assess"' in page
-        answer(client, T, 'One', names()[0])
+    assert re.search(r'id="next-go"[^>]*>Review ways \(1\)<', client.get('/rules').text)
+    assert 'Review all rules' in client.get('/rules/start').text
+    answer(client, T, 'One', names()[0])
+    page = client.get('/rules').text  # nothing is open: no button, and an assessment starts on its own page only
+    assert 'id="next-go"' not in page and 'href="/assess"' not in page
 
 
 def edit(client, **new):
@@ -83,7 +87,7 @@ def test_taking_a_technique_off_a_rule_says_what_it_clears_and_undo_brings_it_ba
     before = common.rulestore().read('my-rules')
     r = edit(client, techniques=OTHER)
     assert r.status_code == 200 and 'Not saved yet' in r.text and common.rulestore().read('my-rules') == before
-    assert (names()[0].split()[0] in r.text) if ways else 'catches none of the ways' in r.text
+    assert (names()[0].split()[0] in r.text) if ways else 'none of the ways' in r.text
     r = client.post('/rules/save?set=my-rules', data=dict(form_fields(r.text, 'rule-form')), follow_redirects=False)
     assert r.status_code == 303 and common.my_rules()[0]['techniques'] == [OTHER]
     page = client.get(r.headers['location']).text
@@ -92,7 +96,7 @@ def test_taking_a_technique_off_a_rule_says_what_it_clears_and_undo_brings_it_ba
     )
     assert r.headers['location'] == '/rules?set=my-rules&saved=undone'
     assert common.rulestore().read('my-rules') == before and T in rulesets.read_asked(s, 'my-rules')
-    assert 'Taken back' in client.get(r.headers['location']).text
+    assert 'Undone' in client.get(r.headers['location']).text
 
 
 def test_an_edit_that_clears_nothing_is_saved_at_once(client):
@@ -122,6 +126,6 @@ def test_the_list_of_log_sources_counts_what_was_reviewed(client):
     form = {'name': 'site', 'quality': '2', 'sys-0-name': 'pcs', 'sys-0-platform': 'Windows'}
     client.post('/datasources/new', data={**form, 'ds': ['Process Creation', 'File Creation']}, follow_redirects=False)
     page = client.get('/datasources').text
-    badge = re.search(r'<span class="qbadge ([^"]*)">([^<]*)</span>', page)
-    assert badge.groups() == ('q-none', '0 of 2 reviewed') and '2 still have their starting quality' in page
+    cell = lambda t: re.search(r'data-head="Not reviewed"[^>]*><div>(.*?)</div>', t, re.S).group(1)
+    assert cell(page) == '<b><span class="num">2</span></b>'
     assert ' scored</span>' not in page  # nothing looks finished

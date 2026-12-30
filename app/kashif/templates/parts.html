@@ -1,0 +1,86 @@
+{% import "_parts.html" as p %}
+{% macro row(x) %}{{ p.table(['Technique', 'Visibility', 'Detection score', words.RULE_SCORE.label, words.WAYS.label, 'Quality of the log', 'ATT&CK groups', 'Published rules', 'Count', 'Link', 'Tag'],
+  [[p.technique(*x.name), p.visibility(x.visibility), p.detection(x.detection), p.rule_score(x.rule_score), p.ways(x.ways), p.quality(x.quality), p.attack_groups(x.attack_groups), p.published(x.published), p.count(x.count), p.link('/datasources', 'Process Creation'), p.tag('some machines only', 'warning')]]) }}{% endmacro %}
+{% macro every(title, where) %}
+{% call p.top('/rules') %}{% call p.explain('Parts of a page') %}<p>This panel opens only when you ask. It holds text, and one picture where a picture helps.</p>{% endcall %}{% endcall %}
+<div class="k-in body">
+  <h1>{{ title }}: <b>every part</b> of a page, once.</h1>
+  {% call p.formula('lab-logs', 'lab-rules', 'Lab threat', 'saved 28 Dec 2026, 14:10') %}{% endcall %}
+  {% call p.change('lab-logs', 'lab-rules') %}<form><label>Rules <select><option>lab-rules</option></select></label> <button class="ghost" type="button">Show</button></form>{% endcall %}
+
+  <h2>Bands</h2>
+  {% call p.band() %}<span>The rule “SMB admin share” is in the Trash.</span><button class="ghost" type="button">Undo</button>{% endcall %}
+  {% call p.old_numbers('1 log edited', id='old-' ~ where ~ '-numbers') %}<button class="go" type="button">Update</button>{% endcall %}
+
+  <h2>Text, list, notes, an empty place</h2>
+  <p>A plain paragraph. {{ words.DETECTION.means }} <a href="#text">A link</a>.</p>
+  <ul><li>One line of a list</li><li>A second line, with {{ p.technique('T1059.001', 'PowerShell') }}</li></ul>
+  {% call p.note() %}<p>{{ words.NOT_TESTED }}</p>{% endcall %}
+  {% call p.note(warning=True) %}<p>Logs not reviewed: 12 of 14</p>{% endcall %}
+  {% call p.empty() %}<p>No assessments <a href="/assessments">Assessments</a></p>{% endcall %}
+
+  <h2>Figures</h2>
+  {{ p.facts([{'value': '92%', 'label': 'Average visibility', 'counted': '6 techniques'},
+    {'value': '37%', 'label': 'Average score', 'counted': 'No score counts as 0'},
+    {'value': '5 of 14', 'label': 'Ways', 'counted': 'Not reviewed: 1'}]) }}
+
+  <h2>Every cell, one value for all machine groups</h2>
+  {{ row(one) }}
+  <h2>Every cell, one value per machine group</h2>
+  {{ row(each) }}
+
+  <h2>What a score looks like</h2>
+  {% set rows = [['none', p.visibility(none), p.detection(none)]] %}{% for s in range(0, 6) %}{% set _ = rows.append([s, p.visibility(s) if s < 5 else '', p.detection(s)]) %}{% endfor %}
+  {{ p.table(['Score', 'Visibility', 'Detection score'], rows) }}
+  <p>Ways: {{ p.ways({'covered': 2, 'all': 5, 'open': 0, 'answered': True}) }} · {{ p.ways({'covered': 0, 'all': 4, 'open': 4, 'answered': False}) }}</p>
+  <p>A product: {{ p.product('WinEventLog:Security') }}</p>
+  <p>Tags: {{ p.tag('information') }} {{ p.tag('fine', 'fine') }} {{ p.tag('warning', 'warning') }} {{ p.tag('bad', 'bad') }}</p>
+  <p>ATT&CK groups: {{ p.attack_groups(1) }} {{ p.attack_groups(2) }} {{ p.attack_groups(3) }}</p>
+
+  <h2>Choices</h2>
+  <p>{{ p.switch('Machine group', [('#a', 'All together', True), ('#b', groups[0], False), ('#c', groups[1], False), ('#d', groups[2], False)]) }}</p>
+  <p>{{ p.row_menu('threats', 'an-example', duplicate=False) }}</p>
+  {{ p.tabs('Rules', [('#a', 'All 4', True), ('#b', 'Not reviewed 1', False), ('#c', 'Records only 0', False)]) }}
+  <p>{{ words.RULE_SCORE.label }}: {{ words.RULE_SCORE.means }}</p>
+  {{ p.scale('score-' ~ where, 3) }}
+  <p style="margin-top:16px"><button class="go" type="button">The main button</button> <button class="ghost" type="button">Another button</button> <button class="plain" type="button">A button like a link</button></p>
+  <p><label>Name <input class="txt" value="lab-rules"></label></p>
+
+  <h2>The map</h2>
+  <div class="tools"><label for="find-{{ where }}">Search</label><input class="txt find" id="find-{{ where }}" placeholder="Name or ID"></div>
+  {{ p.field(field, id='map-' ~ where) }}
+  {{ p.field(field, past=true, id='old-' ~ where) }}
+  {{ p.field(field, all=words.NOT_CALCULATED.label, id='new-' ~ where) }}
+  {{ p.legend() }}
+
+  <h2>A technique in a result</h2>
+  <div class="cells">{{ p.cell('T1053.005', 'Scheduled Task', 'v4', 2) }}{{ p.cell('T1059.001', 'PowerShell', 'v3', 3) }}{{ p.cell('T1003.001', 'LSASS Memory', 'v2', 4, ['v4', 'v1', 'v1']) }}{{ p.cell('T1021.002', 'SMB/Windows Admin Shares', 'v1', 0) }}{{ p.cell('T1486', 'Data Encrypted for Impact', 'vp', none, ['v4', 'v0', 'v0']) }}{{ p.cell('T1566.001', 'Spearphishing Attachment', 'v0', none) }}</div>
+
+  <h2>The techniques of a threat, and the four steps</h2>
+  {{ p.rail('logs', {'threat': true}, '#x') }}
+  {% call(c) p.threat_field(threat, id='threat-' ~ where) %}{{ p.cell(c.id, c.name, c.ground, c.score, number=c.number, boxes=c.score is not none, says=c.says) }}{% endcall %}
+
+  <h2>Next steps</h2>
+  {{ p.next([{'fact': 'Add log: Network Traffic Content', 'reason': 'Not visible without it: 7', 'url': '/datasources', 'action': 'Add'},
+    {'fact': 'Logs not reviewed: 12', 'reason': '', 'url': '/datasources', 'action': 'Review'}]) }}
+
+  <h2>One at a time</h2>
+  <div class="tri"><ol><li><a href="#x"><span class="open" aria-hidden="true">?</span><span>Spearphishing Attachment<small>not reviewed</small></span></a></li><li><a href="#x" aria-current="true"><span aria-hidden="true">✓</span><span>PowerShell<small>3 Good, 1 of 4 ways</small></span></a></li><li><a href="#x"><span aria-hidden="true">−</span><span>Data Encrypted for Impact<small>no rule</small></span></a></li></ol>
+    <div class="one"><span class="id">T1059.001</span><h2>PowerShell</h2><p class="mid">{{ words.WAYS.means }}</p><p><button class="ghost" type="button">Yes<kbd>Y</kbd></button> <button class="ghost" type="button">No<kbd>N</kbd></button> <button class="ghost" type="button">Not my rule<kbd>U</kbd></button></p>
+      <div class="bar"><span><button class="ghost" type="button">Previous<kbd>K</kbd></button> <button class="ghost" type="button">Next<kbd>J</kbd></button></span><button class="go" type="button">Save</button></div></div></div>
+
+  <h2>The sheet of a report</h2>
+  <div class="k sheet" data-theme="light"><h1>Lab threat</h1><p>The page of a report is white in both themes, on the screen and on paper.</p><p>{{ p.visibility(4) }} {{ p.detection(3) }}</p></div>
+</div>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Parts · Kashif</title>
+<link rel="stylesheet" href="{{ static_url('kashif.css') }}"><link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
+<style>.shelf { display:flex; flex-wrap:wrap; gap:24px; } .shelf > section { width:390px; max-width:100%; }</style></head>
+<body class="k">
+<section class="k k-box" data-theme="light" id="light">{{ every('Light', 'light') }}</section>
+<section class="k k-box" data-theme="dark" id="dark">{{ every('Dark', 'dark') }}</section>
+<div class="shelf"><section class="k k-box" data-theme="light" id="phone-light">{{ every('Phone, light', 'phone-light') }}</section>
+<section class="k k-box" data-theme="dark" id="phone-dark">{{ every('Phone, dark', 'phone-dark') }}</section></div>
+</body></html>

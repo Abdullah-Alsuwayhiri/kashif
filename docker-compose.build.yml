@@ -14,7 +14,7 @@ services:
       target: app
       additional_contexts:
         core: ${KASHIF_CORE_SRC:?set KASHIF_CORE_SRC in .env (the core folder made by collect_core.py)}
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:${KASHIF_VERSION:-1.1.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:${KASHIF_VERSION:-1.2.0}
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       DETTECT_EDITOR_PORT: ${DETTECT_EDITOR_PORT:-8080}
@@ -32,7 +32,7 @@ services:
   pdf:
     profiles: [full]
     build: ./pdf
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:pdf-${KASHIF_VERSION:-1.1.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:pdf-${KASHIF_VERSION:-1.2.0}
     restart: unless-stopped
 
   navigator:
@@ -44,7 +44,7 @@ services:
         kashif: ./navigator
         symbols: ./vendor/material-symbols
         core: ${KASHIF_CORE_SRC:?set KASHIF_CORE_SRC in .env}
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:navigator-${KASHIF_VERSION:-1.1.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:navigator-${KASHIF_VERSION:-1.2.0}
     ports:
       - "${KASHIF_BIND:-127.0.0.1}:${NAVIGATOR_PORT:-4200}:4200"
     restart: unless-stopped
@@ -56,7 +56,7 @@ services:
       dockerfile: ../../editor/Dockerfile
       additional_contexts:
         kashif: ./editor
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:dettect-${KASHIF_VERSION:-1.1.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:dettect-${KASHIF_VERSION:-1.2.0}
     ports:
       - "${KASHIF_BIND:-127.0.0.1}:${DETTECT_EDITOR_PORT:-8080}:8080"
     restart: unless-stopped
@@ -71,7 +71,7 @@ services:
       target: dev
       additional_contexts:
         core: ${KASHIF_CORE_SRC:?set KASHIF_CORE_SRC in .env}
-    image: kashif-dev:${KASHIF_VERSION:-1.1.0}
+    image: kashif-dev:${KASHIF_VERSION:-1.2.0}
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       KASHIF_DATA: /tmp/unused

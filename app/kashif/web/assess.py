@@ -14,11 +14,12 @@ from ..engine.core import score_scale
 from ..services import assessment as asm
 from ..services import coverage as cov
 from ..services import datasources as dsf
-from ..services import machines, overview, review, rulesets
+from ..services import machines, overview, review, rule_sources, rulesets, states, threatmap
 from ..services import report as rpt
 from ..services import samples as smp
 from ..services import techfiles as tf
 from ..services import threats as thr
+from ..services import ways as wy
 from ..services import wizard as wz
 from ..services.score_saves import Saved, typed, version
 from ..storage import items as itm
@@ -29,6 +30,7 @@ from .common import (
     S,
     attack_actors,
     get_run,
+    my_rules,
     navigator_url,
     one_change,
     render,
@@ -39,6 +41,7 @@ from .common import (
     tstore,
 )
 from .forms import PageForm, PageRoute, read
+from .home import home
 
 router = APIRouter(route_class=PageRoute)
 
@@ -109,20 +112,11 @@ def assess_start(request: Request, form: PageForm) -> Response:
 
 # ---------------------------------------------------------------- Guided threat assessment (wizard)
 THREAT_HOW = {
-    'attack': (
-        'Pick from ATT&CK',
-        'Search the known attacker groups and campaigns in MITRE ATT&CK and tick the ones you care about.',
-    ),
-    'saved': ('Use a saved threat', 'Reuse a threat you or a colleague saved before.'),
-    'upload': (
-        'Upload a DeTT&CT threat file (YAML)',
-        'A file of named groups, each with its technique IDs, for example one that you downloaded from Kashif.',
-    ),
-    'report': (
-        'Read a threat report (PDF, text, Navigator layer, STIX)',
-        'Kashif finds the ATT&CK technique IDs in it; you check them before they are used.',
-    ),
-    'build': ('Build from techniques', 'Pick the attack techniques yourself, for example from a threat-intel report.'),
+    'saved': 'Saved threat',
+    'build': 'Custom threat',
+    'attack': 'ATT&CK group or campaign',
+    'report': 'Threat report',
+    'upload': 'DeTT&CT file',
 }
 
 
@@ -154,7 +148,6 @@ def assess_start_page(request: Request) -> Response:
         how=None,
         choices=THREAT_HOW,
         saved_threats=len(tstore().list()),
-        open_items=[dict(a, state=overview.assessment_state(S(), a['doc'])) for a in wz.listing(S())[:6]],
         steps=wz.STEPS,
         now='threat',
         done={},
@@ -192,7 +185,8 @@ def _threat_option(request: Request, how: str, status_code: int = 200, **kw: obj
         'picked': [],
         'name': '',
         'group_name': '',
-        'open_items': [],
+        'campaign': '',
+        'only': how == 'report' and request.query_params.get('only') == 'threat',  # save the threat, no assessment
         'review': None,
         'pasted': '',
         'many': None,
@@ -207,7 +201,13 @@ def _threat_option(request: Request, how: str, status_code: int = 200, **kw: obj
             sm = thr.summary(thr.load(ts.read(n)))
             h = ts.history(n)
             rows.append(
-                {'name': n, 'groups': sm['groups'], 'n': len(sm['techniques']), 'changed': h[0]['date'] if h else ''}
+                {
+                    'name': n,
+                    'title': thr.title(thr.load(ts.read(n)), n),
+                    'groups': sm['groups'],
+                    'n': len(sm['techniques']),
+                    'changed': h[0]['date'] if h else '',
+                }
             )
         ctx['scenarios'] = rows
     elif how == 'build' or kw.get('review'):
@@ -247,7 +247,7 @@ def assess_new_submit(request: Request, form: PageForm, how: str) -> Response:
     if how == 'attack':
         ids = [i for i in form.getlist('actor') if i in att.groups or i in att.campaigns]
         if not ids:
-            return _threat_option(request, how, 422, errors=['Tick at least one group or campaign in the list.'])
+            return _threat_option(request, how, 422, errors=['No group or campaign chosen'])
         groups = [i for i in ids if i in att.groups]
         camps = [i for i in ids if i in att.campaigns]
         names = [(att.groups.get(i) or att.campaigns.get(i))['name'] for i in ids]
@@ -262,18 +262,16 @@ def assess_new_submit(request: Request, form: PageForm, how: str) -> Response:
     elif how == 'saved':
         scen = form.get('scenario') or ''
         if not scen or dsf.check_file_name(scen) or not ts.exists(scen):
-            return _threat_option(request, how, 422, errors=['Pick one of the saved threats.'])
+            return _threat_option(request, how, 422, errors=['No threat chosen'])
         title = wz.threat_title(thr.summary(thr.load(ts.read(scen)))['groups'], scen)
         threat = {'kind': 'scenario', 'scenario': scen}
     elif how == 'upload':
         up = form.get('file')
         raw = read(up)
         if raw == b'':
-            return _threat_option(request, how, 422, errors=['Choose a file to upload.'])
+            return _threat_option(request, how, 422, errors=['No file chosen'])
         if raw is None:
-            return _threat_option(
-                request, how, 422, errors=['The file is larger than 5 MB, the limit for a threat file.']
-            )
+            return _threat_option(request, how, 422, errors=['The file is larger than 5 MB'])
         try:
             text = raw.decode('utf-8-sig')
         except UnicodeDecodeError:
@@ -290,19 +288,24 @@ def assess_new_submit(request: Request, form: PageForm, how: str) -> Response:
         title = wz.threat_title(thr.summary(thr.load(text))['groups'], scen)
         threat = {'kind': 'scenario', 'scenario': scen}
     else:
-        selected = list(dict.fromkeys(t.strip() for t in form.getlist('technique') if t.strip()))
-        group_name = (form.get('group_name') or '').strip()
+        selected = thr.typed(form)
+        group_name, campaign = (form.get('group_name') or '').strip(), (form.get('campaign') or '').strip()
         if not selected:
-            errors.append('Tick at least one technique in the list.')
+            errors.append('No technique chosen')
         if not group_name:
-            errors.append('Give the threat a short name (it is shown in the results and the report).')
+            errors.append('Name is missing')
         if not errors:
-            text = thr.build(group_name, '', selected)
-            _, errors, _ = thr.validate(text, att)
+            text = thr.build(group_name, campaign, selected)
+            errors = thr.unknown(selected, att) or thr.validate(text, att)[1]
         if errors:
-            return _threat_option(request, how, 422, errors=errors, selected=selected, group_name=group_name)
+            return _threat_option(
+                request, how, 422, errors=errors, selected=selected, group_name=group_name, campaign=campaign
+            )
         scen = wz.create_unique(
-            ts, slug_name(group_name) or 'threat', text, f'Threat assessment: built from {len(selected)} techniques'
+            ts,
+            slug_name(group_name) or 'threat',
+            text,
+            f'Threat assessment: built from {len(selected)} technique{"" if len(selected) == 1 else "s"}',
         )
         title = group_name
         threat = {'kind': 'scenario', 'scenario': scen}
@@ -323,10 +326,10 @@ def assess_discard(aid: str) -> Response:
     """Delete a DRAFT assessment (never run). Its saved threat stays under Use a saved threat."""
     doc = _wz(aid)
     if overview.assessment_state(S(), doc) != 'draft':
-        raise HTTPException(409, 'Only drafts can be discarded')
+        raise HTTPException(409, 'Only a draft can be discarded')
     e = itm.delete(S(), 'assessments', aid, doc.get('title') or aid)  # to the Trash, restorable
     return RedirectResponse(
-        '/?discarded=' + quote(doc.get('title') or aid) + '&trashed=' + quote(e['id']), status_code=303
+        '/assessments?discarded=' + quote(doc.get('title') or aid) + '&trashed=' + quote(e['id']), status_code=303
     )
 
 
@@ -334,17 +337,10 @@ def assess_discard(aid: str) -> Response:
 def assess_threat_view(request: Request, aid: str) -> Response:
     """The techniques of the assessment's threat."""
     doc = _wz(aid)
-    att = attack(S().core)
-    ids = wz.threat_techniques(doc, att, tstore())
-    rows = [
-        {
-            'id': t,
-            'name': att.name(t),
-            'tactics': ', '.join(att.tactic_name(x) for x in att.techniques.get(t, {}).get('tactics', [])),
-        }
-        for t in ids
-    ]
-    return render(request, 'wz_threat_view.html', rows=rows, **_wz_ctx(aid, doc, 'threat'))
+    text = _threat_text(doc)
+    field, lines = threatmap.use(S().core, text) if text else ([], [])
+    of = len({n for x in lines for n in x['groups']})
+    return render(request, 'wz_threat_view.html', field=field, lines=lines, of=of, **_wz_ctx(aid, doc, 'threat'))
 
 
 @router.get('/assess/{aid}/logs', response_class=HTMLResponse)
@@ -374,16 +370,15 @@ def assess_logs(request: Request, aid: str, change: int = 0, then: str = '') -> 
             return RedirectResponse(f'/assess/{aid}/logs?change=1', status_code=303)
         if rulesets.deleted(S(), doc) and rulesets.chosen(S(), doc) is None:
             return RedirectResponse(f'/assess/{aid}/rules', status_code=303)
-        wz.start_logs_run(S(), aid, doc, doc['datasource'], common.BACKGROUND_RUNS)
-        return RedirectResponse(f'/assess/{aid}/logs', status_code=303)
-    if wz.renew_visibility(S(), aid, doc, common.BACKGROUND_RUNS):
-        return RedirectResponse(f'/assess/{aid}/logs', status_code=303)
-    layer = os.path.join(runsmod.runs_root(S()), doc.get('techgen_run') or '-', 'output', 'datasources-layer.json')
-    if not os.path.exists(layer) and store().exists(doc['datasource']):
-        # an older assessment without the data-source layer in its run: make the layer now, then show the table
-        wz.start_logs_run(S(), aid, doc, doc['datasource'], common.BACKGROUND_RUNS)
-        return RedirectResponse(f'/assess/{aid}/logs', status_code=303)
+        return render(request, 'wz_logs.html', mode='uncalculated', **ctx)
     rows, ids = wz.visibility_rows(S(), doc, att)
+    view = threatmap.of_assessment(S(), doc)
+    cells = threatmap.cells(S().core, view)
+    by_id = {c.id: c for c in cells}
+    for r in rows:
+        groups = by_id[r['id']].row.visibility if r['id'] in by_id else []
+        r['best'] = by_id[r['id']].best if r['id'] in by_id else None
+        r['no_log'], r['of'] = [g for g, v in groups if v is None], len(groups)
     vis_scale = {s['value']: s for s in score_scale(S().core, 'visibility')}
     summary = (gen or {}).get('summary') or {}
     return render(
@@ -395,8 +390,10 @@ def assess_logs(request: Request, aid: str, change: int = 0, then: str = '') -> 
         gen=gen,
         dropped=summary.get('dropped') or [],
         logs_used=wz.logs_used(S(), doc, att),
-        seen=sum(1 for r in rows if r['vis'] > 0 and not r['no_machines']),
-        counted=sum(1 for r in rows if not r['no_machines']),
+        field=threatmap.field(S().core, cells),
+        counts=states.count(c.state for c in cells),
+        has_layer=bool(threatmap.step_file(S(), doc)),
+        **_older(doc),
         left_out=machines.not_registered([r for r in rows if r['no_machines']], len(rows)),
         **ctx,
     )
@@ -414,7 +411,7 @@ def assess_logs_pick(request: Request, aid: str, file: str = Form('')) -> Respon
             status_code=422,
             mode='pick',
             files=dsf.file_rows(store(), history=False),
-            errors=['Pick one of your log-source sets.'],
+            errors=['No log sources chosen'],
             **_wz_ctx(aid, doc, 'logs'),
         )
     if not next((f for f in dsf.file_rows(store(), history=False) if f['name'] == file), {}).get('filled'):
@@ -424,10 +421,44 @@ def assess_logs_pick(request: Request, aid: str, file: str = Form('')) -> Respon
             status_code=422,
             mode='pick',
             files=dsf.file_rows(store(), history=False),
-            errors=[f"'{file}' has no quality scores yet, so every result would be empty. Press “Fill it in” first."],
+            errors=[f'“{file}” is empty. Add logs first.'],
             **_wz_ctx(aid, doc, 'logs'),
         )
     wz.start_logs_run(S(), aid, doc, file, common.BACKGROUND_RUNS)
+    return RedirectResponse(f'/assess/{aid}/logs', status_code=303)
+
+
+def _older(doc: dict) -> dict:
+    """by_older = an older version of Kashif made this visibility; can_calculate = it can be made again now. Nothing is started here."""
+    old = wz.made_before(tfstore(), doc.get('techniques') or '')
+    return {
+        'by_older': old,
+        'can_calculate': store().exists(doc.get('datasource') or '') and rulesets.chosen(S(), doc) is not None,
+    }
+
+
+@router.post('/assess/{aid}/calculate', response_class=HTMLResponse)
+def assess_calculate(aid: str, then: str = Form('')) -> Response:
+    """The button of steps 2 and 3 when their numbers are missing or were made by an older version. Opening a step never starts a run."""
+    doc = _wz(aid)
+    logs = doc.get('datasource') or ''
+    if not store().exists(logs):
+        return RedirectResponse(f'/assess/{aid}/logs?change=1', status_code=303)
+    if wz.techgen_state(S(), doc)[0] == 'running':
+        return RedirectResponse(f'/assess/{aid}/logs', status_code=303)
+    chosen, gone = rulesets.chosen(S(), doc), rulesets.deleted(S(), doc)
+    if chosen is None and (gone or then == 'detection'):
+        return RedirectResponse(f'/assess/{aid}/rules', status_code=303)
+    if then == 'detection':
+        started = wz.use_rules(S(), aid, doc, chosen, common.BACKGROUND_RUNS)
+        if gone:  # said once, on the page that opens next
+            doc['rules_deleted'] = gone
+            wz.save(S(), aid, doc, f'Rule set {gone} was deleted')
+        return RedirectResponse(
+            f'/assess/{aid}/' + ('logs?then=detection' if started else 'detection'), status_code=303
+        )
+    if not wz.renew_visibility(S(), aid, doc, common.BACKGROUND_RUNS):
+        wz.start_logs_run(S(), aid, doc, logs, common.BACKGROUND_RUNS)
     return RedirectResponse(f'/assess/{aid}/logs', status_code=303)
 
 
@@ -436,6 +467,89 @@ def assess_detection_page(request: Request, aid: str, answered: str = '', was: s
     """Step 3. answered = the user comes back from the last question about the ways; was, now = the versions of the rule set before and
     after the last answer, to take it back."""
     return assess_detection(request, aid, answered=bool(answered), undo=(was, now))
+
+
+def rule_sets_for(doc: dict) -> dict:
+    """What the picker of rule sets shows (_rules_picker.html)."""
+    sets, chosen = rulesets.listing(S()), rulesets.chosen(S(), doc)
+    for x in sets:  # which sets already have scores for these log sources (scores are made per set)
+        file = rulesets.technique_file(doc['datasource'], x['name'])
+        env = rulesets.env(S(), x['name'], doc['datasource'])
+        x['ways'] = wy.summary(S().core, rulesets.read_ways(S(), x['name']), env)
+        x['saved'] = tf.saved_scores(tfstore().read(file)) if tfstore().exists(file) else 0
+    gone = rulesets.deleted(S(), doc)
+    suggested = ('', '') if chosen or gone else _suggested(doc, sets)
+    return {
+        'sets': sets,
+        'chosen': chosen,
+        'suggested': suggested,
+        'rules_deleted': gone or doc.get('rules_deleted') or '',
+    }
+
+
+def _suggested(doc: dict, sets: list[dict]) -> tuple[str, str]:
+    """(set, why) to preselect: the one used last with these log sources, else the only one that has rules ('' = neither).
+    Only a suggestion: nothing is chosen before the user presses the button."""
+    names = {x['name'] for x in sets if not x['sample']}
+    for a in wz.listing(S()):  # most recently changed first
+        if a['doc'].get('datasource') == doc['datasource'] and a['doc'].get('rules') in names:
+            return a['doc']['rules'], 'used last with these log sources'
+    filled = [x['name'] for x in sets if x['rules'] and not x['sample']]
+    return (filled[0], 'the only one with rules') if len(filled) == 1 else ('', '')
+
+
+def _threat_text(doc: dict) -> str:
+    """The threat file of the assessment ('' = its saved copy is gone)."""
+    th, ts = doc.get('threat') or {}, tstore()
+    if th.get('kind') == 'attack':  # the saved copy may have been changed or deleted since; ATT&CK's own lists count
+        return wz.attack_scenario_text(attack(S().core), th.get('groups', []) + th.get('campaigns', []))
+    return ts.read(th['scenario']) if ts.exists(th.get('scenario') or '') else ''
+
+
+def _say_more(rows: list[dict], doc: dict, rule_set: str, questions: dict) -> None:
+    """What step 3 says about each technique beside its scores: how many groups of the threat use it, what its logs show per machine group,
+    how many published rules name it, and its sign in the list."""
+    core, text = S().core, _threat_text(doc)
+    used = {x['id']: x['n'] for x in threatmap.use(core, text)[1]} if text else {}
+    of = len({n for x in threatmap.use(core, text)[1] for n in x['groups']}) if text else 0
+    view = threatmap.of_assessment(S(), doc, my_rules(rule_set))
+    cells = {c.id: c for c in threatmap.cells(core, view, my_rules(rule_set), saved=True)}
+    each = {t['id']: [(g['group'], g['visibility']['score']) for g in t['groups']] for t in view['techniques']}
+    published = rule_sources.published(S())
+    waiting = {*questions['quick'], *questions['choice']}
+    for r in rows:
+        tid, c = r['id'], cells.get(r['id'])
+        r['n'], r['of'] = used.get(tid, 0), of
+        r['number'], r['state'] = (c.number, c.state) if c else (0, states.State(states.DARK, states.NO_RULE))
+        # it can only happen on machines that nobody registered: it is in no count, so it is not "in the dark" either
+        r['left_out'] = '' if c else ', '.join(attack(core).techniques.get(tid, {}).get('platforms') or [])
+        groups = each.get(tid) or []
+        r['vis_groups'] = groups if len({s for _, s in groups}) > 1 else []
+        r['published'], r['named'] = published.get(tid, 0), c.row.named_by if c else []
+        r['scored'] = any(p['score'] >= 0 for p in r['parts'])
+        r['ways_n'] = len(wy.rows(core, {}, tid))
+        for n, v in enumerate(r['visibility']):
+            v['n'], v['by_hand'] = n, v['manual'] and v['score'] != v['auto']
+        r['from_rules'] = all(p['prefilled'] or (p['rules'] and not p['differs']) for p in r['parts'])
+        has = r['ways'] or r['no_ways']
+        r['sign'] = (
+            'open'
+            if tid in waiting
+            else 'owner'
+            if tid in questions['owner']
+            else 'done'
+            if r['from_rules'] and has
+            else 'none'
+        )
+        names = {s['value']: s['name'] for s in score_scale(core, 'detection')}
+        one = len(r['parts']) == 1
+        r['score_text'] = ', '.join(
+            f'{p["score"]} {names[p["score"]]}'
+            if one
+            else f'{", ".join(p["to"])} {p["score"] if p["score"] >= 0 else "none"}'
+            for p in r['parts']
+            if p['score'] >= 0 or not one
+        )
 
 
 def assess_detection(
@@ -461,16 +575,13 @@ def assess_detection(
     if other or not tfstore().exists(name):
         if not store().exists(logs):
             return RedirectResponse(f'/assess/{aid}/logs?change=1', status_code=303)
-        gone = rulesets.deleted(S(), doc)
-        started = wz.use_rules(S(), aid, doc, chosen, common.BACKGROUND_RUNS)
-        if gone:  # said once, on the page that opens next
-            doc['rules_deleted'] = gone
-            wz.save(S(), aid, doc, f'Rule set {gone} was deleted')
-        return RedirectResponse(
-            f'/assess/{aid}/' + ('logs?then=detection' if started else 'detection'), status_code=303
+        return render(
+            request,
+            'wz_uncalculated.html',
+            rule_set=chosen,
+            rules_deleted=rulesets.deleted(S(), doc),
+            **_wz_ctx(aid, doc, 'detection'),
         )
-    if posted is None and wz.renew_visibility(S(), aid, doc, common.BACKGROUND_RUNS):
-        return RedirectResponse(f'/assess/{aid}/logs', status_code=303)  # step 2 shows what became of it
     att = attack(S().core)
     rows = wz.detection_rows(S(), doc, att)
     for r in rows:  # a refused page shows the machine groups that it had
@@ -479,12 +590,14 @@ def assess_detection(
             r['parts'], r['offer'] = r['offer'], None
     ids = {r['id'] for r in rows}
     open_ = review.of_set(S(), chosen, ids)
+    _say_more(rows, doc, chosen, open_)
     todo = len(open_['quick']) + len(open_['choice'])
     ways_env = rulesets.env(S(), chosen, logs)
     return render(
         request,
         'wz_detection.html',
         todo=todo,
+        **rule_sets_for(doc),
         sums=review.sums(S().core, rulesets.read_ways(S(), chosen), ways_env, ids),
         answered=answered and not todo,
         undo=undo if undo[0] and undo[1] == common.base_of(chosen) else ('', ''),
@@ -495,10 +608,10 @@ def assess_detection(
         det_scale=score_scale(S().core, 'detection'),
         base=tfstore().head(doc['techniques']),
         rule_set=chosen,
-        rules_deleted=doc.get('rules_deleted') or '',
         rules_n=len(rulesets.rules_for(S(), doc)),
         posted=posted or {},
         logs_used=wz.logs_used(S(), doc, att),
+        **_older(doc),
         **_wz_ctx(aid, doc, 'detection'),
     )
 
@@ -518,9 +631,11 @@ def _detection_save(request: Request, aid: str, form: FormData) -> Response:
     base = form.get('base') or ''
     edits, errors = tf.edits_from_form(form)
     if form.get('file', name) != name:  # the log sources or the rule set were changed: these scores are of another file
-        clash = [f'this assessment now uses the scores “{name}”, your page showed “{form["file"]}”']
+        clash = [f'scores now “{name}”, on the page “{form["file"]}”']
     else:
         clash = []
+        if (old := _older(doc))['by_older'] and old['can_calculate']:
+            errors = ['Not saved: this visibility was calculated by an older version. ' 'Press “Update” first.']
         if not errors:
             try:
                 out = wz.save_detection(S(), aid, doc, base, edits, common.BACKGROUND_RUNS)
@@ -531,8 +646,8 @@ def _detection_save(request: Request, aid: str, form: FormData) -> Response:
             errors, clash = out.errors, out.clash
     if clash:
         errors = [
-            'This was changed in another window since you opened this page, so nothing was saved. What you typed is still '
-            f'below; check it and press Save again. Changed meanwhile: {"; ".join(clash[:8])}'
+            'Not saved: changed in another window after this page was opened. The input is still '
+            f'below; check it and save again. Changed meanwhile: {"; ".join(clash[:8])}'
             + (f'; and {len(clash) - 8} more.' if len(clash) > 8 else '.')
         ]
     shown = version(fs, name, base) or fs.read(name)
@@ -540,8 +655,9 @@ def _detection_save(request: Request, aid: str, form: FormData) -> Response:
 
 
 @router.get('/assess/{aid}/results', response_class=HTMLResponse)
-def assess_results(request: Request, aid: str) -> Response:
-    """Step 4: results of the assessment run (or its progress)."""
+def assess_results(request: Request, aid: str, group: str = '', show: str = '', compare: str = '') -> Response:
+    """Step 4: results of the assessment run (or its progress). group = one machine group with its own scores, show = one of
+    threatmap.FILTERS, compare = a strip with every machine group on the cells. They change the map and the table, no other number."""
     doc = _wz(aid)
     ctx = _wz_ctx(aid, doc, 'results')
     if not doc.get('run'):
@@ -586,10 +702,11 @@ def assess_results(request: Request, aid: str) -> Response:
         meta=meta,
         res=res,
         nav=nav,
-        svgs=asm.matrices(res, S().core),
         one_group=asm.one_group(res),
         nxt=asm.next_steps(res),
         rule_set=rule_set,
+        **result_map(run, res, group, show, compare),
+        todo=review.of_set(S(), rule_set, {t['id'] for t in res['techniques']}),
         no_review=wz.ways_not_reviewed(S(), rule_set, res),
         stale=wz.stale(S(), doc, meta),
         reports=reports,
@@ -599,6 +716,45 @@ def assess_results(request: Request, aid: str) -> Response:
         files=run.files(),
         **ctx,
     )
+
+
+def result_map(run: runsmod.Run, res: dict, group: str = '', show: str = '', compare: str = '') -> dict:
+    """The map of a result, its counts, and what to do first. The counts of the headline are always those of all machine groups."""
+    core = S().core
+    view, rules = threatmap.of_run(core, run, res)
+    cells = threatmap.cells(core, view, rules, saved=True)
+    groups = [g for g in view['machine_groups'] if any(x['group'] == g for c in cells for x in c.each)]
+    group = group if group in groups and len(groups) > 1 else ''
+    here = threatmap.on_group(cells, group) if group else cells
+    n = {k: sum(states.is_in(c.state, k) for c in here) for k, _ in threatmap.FILTERS}
+    show = {'none': 'no_rule', 'watch': 'with_rule', 'unsaved': 'no_score'}.get(show, show)  # an older address
+    published = rule_sources.published(S())
+    gaps = [c.id for c in cells if states.is_in(c.state, 'no_rule')]
+    with_published = {t for t in gaps if published.get(t)}
+    if show == 'published' and with_published:  # from "Do next": those a published rule names
+        drawn = [c for c in here if c.id in with_published]
+    else:
+        show = show if n.get(show) else ''
+        drawn = [c for c in here if not show or states.is_in(c.state, show)]
+    return {
+        'cells': cells,
+        'counts': states.count(c.state for c in cells),
+        'here': here,
+        'drawn': {c.id: c for c in drawn},
+        'field': threatmap.field(core, drawn),
+        'filters': [(k, name, n[k]) for k, name in threatmap.FILTERS if n[k] or k in ('dark', 'no_rule', 'with_rule')],
+        'group': group,
+        'show': show,
+        'compare': bool(compare) and len(groups) > 1 and not group,
+        'groups': groups,
+        'differ': threatmap.differ(cells),
+        'cannot_on': list(dict.fromkeys(g for c in cells for g in c.state.cannot_on)),
+        'dark_first': threatmap.first_dark(core, cells),
+        'gaps': gaps,
+        'published': published,
+        'all_cells': {c.id: c for c in cells},
+        'gaps_published': [t for t in gaps if t in with_published],
+    }
 
 
 @router.post('/assess/{aid}/results', response_class=HTMLResponse)
@@ -643,22 +799,23 @@ def sample_load(request: Request) -> Response:
     try:
         _, aid = smp.load(S(), SAMPLES_DIR)
     except (OSError, ValueError) as e:
-        return render(
-            request,
-            'home.html',
-            status_code=500,
-            problems=[f'The sample data could not be loaded: {e}'],
-            state={},
-            recent=[],
-            sample=None,
-            first_run=False,
-        )
+        return home(request, 500, [f'The sample data could not be loaded: {e}'])
     # step 2 straight away: the sample log sources are picked for the user
     return assess_logs_pick(request, aid, smp.datasource_name(S()) or smp.DS)
 
 
 @router.post('/sample/remove', response_class=HTMLResponse)
 def sample_remove() -> Response:
-    """Remove everything the sample data added."""
+    """Move everything the sample data added to the Trash."""
     gone = smp.remove(S())
     return RedirectResponse('/?removed=' + quote(', '.join(gone) or 'nothing'), status_code=303)
+
+
+@router.post('/sample/undo', response_class=HTMLResponse)
+def sample_undo() -> Response:
+    """Put the removed sample data back."""
+    try:
+        smp.undo(S())
+    except ValueError as e:
+        raise HTTPException(409, f'{e} Nothing was changed.') from None
+    return RedirectResponse('/', status_code=303)

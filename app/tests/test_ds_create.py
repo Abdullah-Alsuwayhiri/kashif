@@ -74,7 +74,7 @@ def test_platform_filter(client, cat):
     assert set(cat.names_for_platforms([])) == set(cat.names)
     # server refuses a name outside the chosen platform
     r = create(client, 'win-only', ['Process Creation', 'Active DNS'], platforms=['Windows'])
-    assert r.status_code == 422 and 'Not available on the platform(s) of any machine group: Active DNS' in r.page
+    assert r.status_code == 422 and 'Not available on the platforms of any machine group: Active DNS' in r.page
     r = create(client, 'win-only', ['Process Creation'], platforms=['Windows', 'Linux'])
     assert r.status_code == 303
 
@@ -112,7 +112,7 @@ def test_create_writes_dettect_v1_1_file_and_health_passes(client, data_dir):
     assert h.ok, h.raw
     # page after creation
     page = client.get(r.headers['location'])
-    assert 'Created and checked' in page.text and 'Process Creation' in page.text
+    assert '✓ Saved' in page.text and 'Process Creation' in page.text
 
 
 def test_no_platform_means_all(client, data_dir):

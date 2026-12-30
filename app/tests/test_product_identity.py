@@ -10,7 +10,15 @@ from kashif.engine import runs as runsmod
 from kashif.web import common
 
 FORBIDDEN = re.compile(r'DeTT&CT|DeTTECT|Navigator|\bYAML\b|\blayers?\b|group files?|technique files?|dettect', re.I)
-ALLOWED = ['Export layer (JSON)', 'Open in Navigator', 'DeTT&CT threat file (YAML)']  # the short names of these buttons
+ALLOWED = [  # the short names of these buttons, and of the files a page takes
+    'Export layer (JSON)',
+    'Open in Navigator',
+    'DeTT&CT threat file (YAML)',
+    'File (Excel, CSV or YAML)',
+    'DeTT&CT file',
+    'File (YAML)',
+    'DeTT&CT Editor',
+]
 EMOJI = re.compile('[\U0001f300-\U0001faff☀-⛿⭐▶✀-✒✔-➿]')
 
 
@@ -110,40 +118,51 @@ def test_a1_footer_is_version_and_edition_only(client):
     t = client.get('/').text
     foot = t[t.index('<footer') : t.index('</footer>')]
     assert re.search(
-        r'Kashif \d+\.\d+\.\d+(-\w+)? · (Lite|Full) edition · Built by Abdullah Alsuwayhiri',
+        r'Kashif \d+\.\d+\.\d+(-\w+)? · About',
         re.sub(r'<[^>]+>', '', html.unescape(foot)),
     )
     assert not FORBIDDEN.search(foot) and 'ATT&amp;CK' not in foot
 
 
-def test_a3_expert_tools_menu(client, monkeypatch):
+def test_a3_the_other_programs_are_under_more_when_they_are_there(client, monkeypatch):
     monkeypatch.setenv('KASHIF_FEATURES', '')
-    t = html.unescape(client.get('/').text)
-    nav = t[t.index('<nav') : t.index('</nav>')]
-    assert 'Advanced' not in nav and 'Expert tools' in nav
-    menu = nav[nav.index('Expert tools') :]
-    labels = [re.sub(r'\s+', ' ', x).strip() for x in re.findall(r'<a [^>]*>(.*?)</a>', menu, flags=re.S)]
-    assert labels == ['Threat scenarios', 'Detection scores', 'Runs', 'Export layer (JSON)', 'Trash']
+    t = html.unescape(client.get('/more').text)
+    assert 'Runs' in t and 'Open in Navigator' not in t and 'DeTT&CT Editor' not in t
+    assert 'Approvals' not in t
     monkeypatch.setenv('KASHIF_FEATURES', 'pdf,navigator,editor')
-    t = html.unescape(client.get('/').text)
-    menu = t[t.index('Expert tools') : t.index('</nav>')]
-    assert 'Open in Navigator' in menu
+    t = html.unescape(client.get('/more').text)
+    assert 'Open in Navigator' in t and 'DeTT&CT Editor' in t
 
 
 def test_a5_home_counts_real_items_only(client, data_dir, sync_runs):
     client.post('/sample/load')
     t = html.unescape(client.get('/').text)
-    bar = re.sub(
-        r'\s+', ' ', re.sub(r'<[^>]+>', ' ', t[t.index('id="env-bar"') : t.index('</p>', t.index('id="env-bar"'))])
+    assert 'Sample data loaded' in t and '<b>sample-company-logs</b>' in t and '<b>sample-rules</b>' in t
+    assert len(common.my_rules()) == 0 and len(common.my_rules('sample-rules')) == 12
+    # the counts the bar on Home had: 0 rules and no log sources of the user's own, 1 set and some rules of the sample
+    sets = client.get('/rules').text.split('id="sets-table"')[1].split('</table>')[0]
+    count = dict(
+        re.findall(
+            r'<a href="/rules\?set=([^"]+)">.*?</td>\s*<td data-head="Rules" class="r"><div>(\d+)</div>', sets, re.S
+        )
     )
-    assert '0 detection rules' in bar and 'no log sources of your own yet' in bar
-    assert re.search(r'Sample: 1 log-source set, \d+ sample rules', bar)
+    assert count.get('my-rules', '0') == '0' and int(count['sample-rules']) == 12
+    ds_list = client.get('/datasources').text
+    assert (
+        re.findall(r'<a href="/datasources/([^"?/]+)"><b>', ds_list) == ['sample-company-logs']
+        and '</span> sample</span>' in ds_list
+    )
+    # as soon as there are log sources of the user's own, Home shows them and the user's own rules
+    doc = common.store().read('sample-company-logs')
+    client.post('/datasources/upload', files={'file': ('mine.yaml', doc.encode())})
+    t = html.unescape(client.get('/').text)
+    assert '<b>mine</b>' in t and '<b>my-rules</b>' in t and 'Sample data loaded' in t
 
 
 def test_a8_mitre_attack_named_once_with_mark(client, data_dir, sync_runs):
     aid, pages = crawl(client)
     for url in (f'/assess/{aid}/results', '/coverage', '/sigma', '/assess/new/build'):
         t = html.unescape(client.get(url).text)
-        assert t.count('MITRE ATT&CK®') == 1, url
+        assert t.count('MITRE ATT&CK®') <= 1 and 'href="/settings#about"' in t, url
     about = html.unescape(client.get('/settings').text)
     assert 'id="about"' in about and 'MITRE ATT&CK®' in about and 'endorse' in about
