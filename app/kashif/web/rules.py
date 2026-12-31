@@ -2,7 +2,8 @@
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass
 from typing import Annotated
 from urllib.parse import quote, urlencode
 
@@ -12,10 +13,11 @@ from starlette.datastructures import FormData
 
 from ..engine.attack import attack
 from ..engine.core import score_scale
-from ..services import asked, hints, lightmap, overview, review, rulesets, states, ways_excel
+from ..services import asked, hints, lightmap, overview, review, rules_excel, rulesets, states, ways_excel
 from ..services import checklist as ckl
 from ..services import datasources as dsf
 from ..services import myrules as mr
+from ..services import rule_groups as rg
 from ..services import samples as smp
 from ..services import ways as wy
 from ..storage import items as itm
@@ -52,7 +54,8 @@ def _back(name: str, saved: str, left: str = '', was: str = '') -> Response:
 
 # ---------------------------------------------------------------- rule sets and their rules
 PAGE = 25  # rules on one page
-TABS = ('', 'open', 'owner', 'records', 'cannot')  # all, not answered, waiting for the owner, records only, cannot fire
+# all, not answered, waiting for the owner, records only, cannot fire; and on a machine group that no log source has: a line leads there
+TABS = ('', 'open', 'owner', 'records', 'cannot', 'groups')
 
 
 def _asked_for(request: Request) -> dict:
@@ -110,6 +113,7 @@ def _shown(rules: list[dict], ask: Mapping, last: Mapping | None, cannot: Mappin
             'owner': any(w['owner'] for w in r['_ways']),
             'records': r['score'] == 0,
             'cannot': id(r) in cannot.get('rules', {}),
+            'groups': bool(r['_unknown']),
         }
     return left, {t: sum(r['_tabs'][t] for r in left) for t in TABS}
 
@@ -119,11 +123,11 @@ def rules_list(request: Request, name: str, status_code: int = 200, **kw: object
     rules, att, rs, keys = my_rules(name), attack(core), rulestore(), smp.rule_keys(s)
     ways_now, env = rulesets.read_ways(s, name), rulesets.env(s, name)
     todo = review.of_set(s, name)
-    waits = asked.waiting(rules, rulesets.read_asked(s, name))
+    waits, groups = asked.waiting(rules, rulesets.read_asked(s, name)), _groups()
     days = {(x['rule'], x['technique']): x['day'] for x in waits}
     for i, r in enumerate(rules):
         r['_i'], r['_sample'], label = i, mr.is_sample(r, keys), mr.label(r)
-        r['_ways'] = wy.rule_summary(core, ways_now, r, env)
+        r['_ways'], r['_unknown'] = wy.rule_summary(core, ways_now, r, env), rg.not_in_logs(r, groups)
         for w in r['_ways']:
             w['open'] = label in todo['open'].get(w['id'], {})
             w['owner'] = days.get((label, w['id']), '')
@@ -155,6 +159,7 @@ def rules_list(request: Request, name: str, status_code: int = 200, **kw: object
         'last_open': len({*todo['quick'], *todo['choice']} & last['ids']) if last else 0,
         'cannot': cannot,
         'waits': waits,
+        'n_unknown': sum(bool(r['_unknown']) for r in rules),
         'att': att,
         'set_name': name,
         'sets': rulesets.table(s),
@@ -238,6 +243,11 @@ def _sections(name: str, rule: dict, before: dict | None, ticked: dict[str, list
     return out
 
 
+def _groups() -> list[str]:
+    """The machine groups of all log sources: what a rule can run on."""
+    return rg.of_logs(dsf.load(store().read(n)) for n in store().list())
+
+
 def _rule_form(
     request: Request,
     name: str,
@@ -253,10 +263,7 @@ def _rule_form(
     saved for the rule. clears = the answers that saving would clear (asked.cleared): the page says so, and the next press saves."""
     att = attack(S().core)
     before = my_rules(name)[index] if index is not None and index < len(my_rules(name)) else None
-    found = sorted(
-        {str(x.get('applicable_to')) for n in store().list() for x in dsf.load(store().read(n)).get('systems') or []}
-    )
-    groups = list({g.casefold(): g for g in reversed(found) if g.casefold() != 'all'}.values())[::-1]
+    groups = _groups()
     to = (rule or {}).get('applies_to') or ['all']
     known = {g.casefold() for g in groups} | {'all'}
     return render(
@@ -441,6 +448,7 @@ def _upload_page(request: Request, set_name: str, new: str = '', **kw: object) -
     sets = [x for x in rulesets.table(S()) if not x['sample'] or x['name'] == set_name]
     into = {'new': new} if new else {'set': set_name}
     ctx = {'errors': [], 'preview': None, 'sets': sets, 'pick': common.NEW_SET if new else set_name, 'new_name': new}
+    ctx['groups'] = _groups()
     return render(request, 'rules_upload.html', set_name=set_name, new=new, into=urlencode(into), **ctx | kw)
 
 
@@ -502,99 +510,183 @@ def rules_upload(
     if errors:
         return _upload_page(request, name, new, status_code=422, errors=errors)
     gone = ckl.removals(file.filename, data, my_rules(name))  # a use-case register: rows no longer marked "yes"
-    in_file = _ways_in(file.filename, data)  # a downloaded rule set brings its ways and answers along
-    return _preview(request, name, file.filename or '', rows, gone, *in_file, new=new)
+    ways_, marks = _ways_in(file.filename, data)  # a downloaded rule set brings its ways and answers along
+    doc = {
+        'filename': file.filename or '',
+        'rows': rows,
+        'gone': [mr.key(r) for r in gone],
+        'ways': ways_,
+        'asked': marks,
+    }
+    return _kept(request, name, json.loads(json.dumps(doc, default=str)), new)
+
+
+def _kept(request: Request, name: str, doc: dict, new: str) -> Response:
+    """Keep the rows of a file until they are saved, and show them."""
+    return _preview(request, name, doc, rulestore().put_pending(ROWS, json.dumps(doc)), new)
+
+
+def _waiting(token: str) -> dict:
+    """The rows of an uploaded file that waits. StoreError when there is none."""
+    kind, text = rulestore().get_pending(token)
+    if kind == 'rules-upload':  # checked by an older version, in the minute of the update
+        raise StoreError('Upload the file again: the program was updated since it was checked.')
+    if kind != ROWS:
+        raise HTTPException(404, 'Unknown upload')
+    return json.loads(text)
 
 
 @router.post('/rules/upload/{token}/new-ids', response_class=HTMLResponse)
 def rules_upload_new_ids(request: Request, token: str, name: SetName = '', new: NewSet = '') -> Response:
     """Check an uploaded file again, with the IDs that ATT&CK put in the place of old ones. Nothing is saved yet."""
-    name, rs = target_set(name, new), rulestore()
+    name = target_set(name, new)
     try:
-        kind, text = rs.get_pending(token)
+        doc = _waiting(token)
     except StoreError as e:
         return _upload_page(request, name, new, status_code=410, errors=[str(e)])
-    if kind != ROWS:
-        raise HTTPException(404, 'Unknown upload')
-    rs.drop_pending(token)
-    doc = json.loads(text)
-    wanted = {tuple(k) for k in doc['gone']}
-    gone = [r for r in my_rules(name) if mr.key(r) in wanted]
-    rows = mr.use_new_ids(doc['rows'], attack(S().core))
-    return _preview(
-        request, name, doc['filename'], rows, gone, wy.clean(doc['ways']), asked.clean(doc['asked']), new=new
+    rulestore().drop_pending(token)
+    return _kept(request, name, {**doc, 'rows': mr.use_new_ids(doc['rows'], attack(S().core))}, new)
+
+
+@router.get('/rules/upload/{token}', response_class=HTMLResponse)
+def rules_upload_again(request: Request, token: str, name: SetName = '', new: NewSet = '') -> Response:
+    """The check page of a file that waits, for somebody who comes back to it: with the machine groups of now."""
+    name = target_set(name, new)
+    try:
+        return _preview(request, name, _waiting(token), token, new)
+    except StoreError as e:
+        return _upload_page(request, name, new, status_code=410, errors=[str(e)])
+
+
+@router.post('/rules/upload/{token}/groups', response_class=HTMLResponse)
+def rules_upload_groups(request: Request, token: str, form: PageForm, name: SetName = '', new: NewSet = '') -> Response:
+    """The check page again after a machine group was added in the log sources; what was ticked stays."""
+    name = target_set(name, new)
+    try:
+        return _preview(request, name, _waiting(token), token, new, ticks=_ticks(form))
+    except StoreError as e:
+        return _upload_page(request, name, new, status_code=410, errors=[str(e)])
+
+
+def _ticks(form: FormData) -> dict[str, list[str]]:
+    """{question: the machine groups that are ticked} of the check page. A question that was shown and has none is there too."""
+    return {str(q): [str(g) for g in form.getlist(str(q))] for q in form.getlist('question')}
+
+
+@dataclass
+class _Checked:
+    """The rows of a file, checked against the rule set, ATT&CK and the machine groups of the log sources."""
+
+    rows: list[dict]
+    checked: list[tuple[dict, list[str]]]
+    detects: list[dict]  # per row: its column `ways`
+    unmarked: list[bool]  # per row: no machine group is marked
+    groups: list[str]
+    questions: list[dict]
+    mistakes: int
+    dup: int
+
+    @property
+    def good(self) -> list[dict]:
+        return [r for r, e in self.checked if not e]
+
+    @property
+    def stated(self) -> list[list]:
+        return [[*mr.key(r), d] for (r, e), d in zip(self.checked, self.detects, strict=True) if d and not e]
+
+    def number(self, i: int) -> int:
+        return self.rows[i].get(mr.ROW, i + 2)
+
+    def answers(self, ticks: Mapping[str, list[str]]) -> dict[str, list[str]]:
+        """{question: groups} of the questions that have a usable answer. Without any machine group, a name can have none."""
+        can = {'all', *self.groups}
+        asks = [q['field'] for q in self.questions if self.groups or not q['name']]
+        return {q: on for q in asks if (on := [g for g in ticks.get(q, []) if g in can])}
+
+
+def _check_rows(name: str, rows: list[dict]) -> _Checked:
+    groups = _groups()
+    said = [rg.of_row(r, groups) for r in rows]
+    checked = mr.validate_rows(
+        [{**r, 'applies_to': names} for r, (names, _, _) in zip(rows, said, strict=True)], attack(S().core)
     )
+    seen = my_rules(name)
+    for i, (rule, errors) in enumerate(checked):  # one spelling per tool: the set's, else the first one in the file
+        rule.update(mr.same_spelling(rule, seen))
+        seen.append(rule)
+        errors += [f'Row {rows[i].get(mr.ROW, i + 2)}: {x}' for x in said[i][2]]
+    detects = _ways_column(name, rows, checked)
+    mistakes = sum(1 for _, e in checked if e)
+    out = _Checked(
+        rows, checked, detects, [x[1] for x in said], groups, [], mistakes, mr.mark_duplicates(checked, rows)
+    )
+    asks = ((out.number(i), r, out.unmarked[i]) for i, (r, e) in enumerate(checked) if not e)
+    out.questions = rg.questions(asks, groups)
+    return out
+
+
+def _gone(name: str, doc: dict) -> list[dict]:
+    """The rules that a use-case register removes."""
+    wanted = {tuple(k) for k in doc['gone']}
+    return [r for r in my_rules(name) if mr.key(r) in wanted]
 
 
 def _preview(
     request: Request,
     name: str,
-    filename: str,
-    rows: list[dict],
-    gone: list[dict],
-    in_file: dict,
-    marks: dict,
+    doc: dict,
+    token: str,
     new: str = '',
+    ticks: Mapping[str, list[str]] | None = None,
+    missing: Collection[str] = (),
 ) -> Response:
-    """Every row of an uploaded file with its problems, and the buttons that save it. gone = rules it removes (a register);
-    in_file = its choices per way, marks = which rules they were asked about (a rule set)."""
-    att = attack(S().core)
-    checked = mr.validate_rows(rows, att)
-    seen = my_rules(name)
-    for rule, _ in checked:  # one spelling per tool: the set's, else the first one in the file
-        rule.update(mr.same_spelling(rule, seen))
-        seen.append(rule)
-    detects = _ways_column(name, rows, checked)
-    mistakes = sum(1 for _, e in checked if e)
-    dup = mr.mark_duplicates(checked, rows)
-    good = [r for r, e in checked if not e]
-    bad = sum(1 for _, e in checked if e)
-    token = ''
-    stated = [[*mr.key(r), d] for (r, e), d in zip(checked, detects, strict=True) if d and not e]
+    """Every row of an uploaded file with its problems, the questions about its machine groups, and the button that saves it.
+    doc = the file that waits under this token; ticks = what is ticked already; missing = the questions without an answer."""
+    att, rows = attack(S().core), doc['rows']
+    c, gone, in_file = _check_rows(name, rows), _gone(name, doc), wy.clean(doc['ways'])
+    good, bad = c.good, sum(1 for _, e in c.checked if e)
     trial = (
-        _with_ways(ckl.sync(my_rules(name), good, gone)[0], name, in_file, stated, None) if in_file or stated else None
+        _with_ways(ckl.sync(my_rules(name), good, gone)[0], name, in_file, c.stated, None)
+        if in_file or c.stated
+        else None
     )
     refused = trial.errors if trial else []
-    left = _left_out(rows, checked)
+    left = _left_out(rows, c.checked)
     left_token = rulestore().put_pending(LEFT_OUT, json.dumps(left)) if left and good and not refused else ''
-    # with wrong rows in the file, the page offers to leave those out; nothing is left out unless the user says so
-    if good and not refused:
-        text = mr.dump({'rules': good, 'ways': in_file, 'asked': marks}) + f'stated: {json.dumps(stated)}\n'
-        text += f'left_out: {json.dumps([left_token, len(left)] if left else [])}\n'
-        if gone:
-            text += 'remove:\n' + ''.join(f'  - {json.dumps([r["system"], r["name"]])}\n' for r in gone)
-        token = rulestore().put_pending('rules-upload', text)
     existing = {mr.key(r) for r in my_rules(name)}
-    old_ids = sum(any(t in att.replaced for t in r['techniques']) for r, _ in checked)
-    ids_token = ''
-    if old_ids:
-        keys = [mr.key(r) for r in gone]
-        doc = {'filename': filename, 'rows': rows, 'gone': keys, 'ways': in_file, 'asked': marks}
-        ids_token = rulestore().put_pending(ROWS, json.dumps(doc, default=str))
+    # with wrong rows in the file, the page offers to leave those out; nothing is left out unless the user says so
+    save = bool(good) and not refused
+    for q in c.questions:
+        q['missing'] = q['field'] in missing
+        if ticks and q['field'] in ticks:
+            q['ticked'] = ticks[q['field']]
     return _upload_page(
         request,
         name,
         new,
-        status_code=200 if token and not bad else 422,
+        status_code=200 if save and not bad and not missing else 422,
         errors=refused[:20],
-        filename=filename,
+        filename=doc['filename'],
         preview=[
             {
                 'rule': r,
                 'errors': e,
                 'replaces': mr.key(r) in existing,
-                'old_ids': row.get(mr.OLD_IDS) or [],
-                'detects': d,
-                'typed': str(row.get('ways') or '').strip(),
+                'unmarked': c.unmarked[i],
+                'old_ids': rows[i].get(mr.OLD_IDS) or [],
+                'detects': c.detects[i],
+                'typed': str(rows[i].get('ways') or '').strip(),
             }
-            for row, (r, e), d in zip(rows, checked, detects, strict=True)
+            for i, (r, e) in enumerate(c.checked)
         ],
-        old_ids=old_ids,
-        ids_token=ids_token,
+        old_ids=sum(any(t in att.replaced for t in r['techniques']) for r, _ in c.checked),
+        questions=c.questions,
+        no_groups=not c.groups and any(q['name'] for q in c.questions),
         bad=bad,
-        dup=dup,
-        mistakes=mistakes,
+        dup=c.dup,
+        mistakes=c.mistakes,
         token=token,
+        save=save,
         left_token=left_token,
         att=att,
         gone=gone,
@@ -678,23 +770,29 @@ def _with_ways(rules: list[dict], name: str, in_file: dict, stated: list[list], 
 
 @router.post('/rules/upload/{token}', response_class=HTMLResponse)
 @one_change
-def rules_upload_confirm(request: Request, token: str, name: SetName = '', new: NewSet = '') -> Response:
-    """Save the rules of a checked upload (merged with the rules of the set)."""
+def rules_upload_confirm(
+    request: Request, token: str, form: PageForm, name: SetName = '', new: NewSet = ''
+) -> Response:
+    """Save the rules of a checked upload (merged with the rules of the set), when every question has its answer."""
     name = target_set(name, new)
     rs = rulestore()
     try:
-        _, text = rs.get_pending(token)
+        doc = _waiting(token)
     except StoreError as e:
         return _upload_page(request, name, new, status_code=410, errors=[str(e)])
-    doc = mr.load(text)
-    current = my_rules(name)
-    wanted = {(str(k[0]).lower(), str(k[1]).lower()) for k in doc.get('remove') or [] if len(k) == 2}
-    gone = [r for r in current if mr.key(r) in wanted]
-    rules, added, replaced, removed = ckl.sync(current, doc['rules'], gone)
-    out = _with_ways(rules, name, wy.clean(doc.get('ways')), doc.get('stated') or [], ckl.moved(current, doc['rules']))
+    c, ticks = _check_rows(name, doc['rows']), _ticks(form)
+    answers = c.answers(ticks)
+    if not c.good or (missing := {q['field'] for q in c.questions} - set(answers)):
+        return _preview(request, name, doc, token, new, ticks, missing if c.good else ())
+    for i, (rule, _) in enumerate(c.checked):
+        if not c.checked[i][1]:
+            rule['applies_to'] = rg.answered(rule, c.number(i), c.unmarked[i], answers)
+    current, good = my_rules(name), c.good
+    rules, added, replaced, removed = ckl.sync(current, good, _gone(name, doc))
+    moved = ckl.moved(current, good)
+    out = _with_ways(rules, name, wy.clean(doc['ways']), c.stated, moved)
     if out.errors:
         return _upload_page(request, name, new, status_code=409, errors=out.errors[:20])
-    moved = ckl.moved(current, doc['rules'])
     save_rules(
         out.rules,
         f'Upload rules: {added} added, {replaced} replaced, {removed} removed',
@@ -702,32 +800,37 @@ def rules_upload_confirm(request: Request, token: str, name: SetName = '', new: 
         ways=out.ways,
         renamed=moved,
         # a rule whose file says which ways it catches has its answer, also for the techniques where it names none
-        answered=[(t, mr.key({'system': a, 'name': b})) for a, b, d in doc.get('stated') or [] for t in d],
-        asked=asked.clean(doc.get('asked')),
+        answered=[(t, mr.key({'system': a, 'name': b})) for a, b, d in c.stated for t in d],
+        asked=asked.clean(doc['asked']),
     )
     rs.drop_pending(token)
-    left, n = doc.get('left_out') or ['', 0]
+    left = _left_out(doc['rows'], c.checked)
     done = f'{added} added, {replaced} updated' + (f', {removed} removed' if removed else '')
-    return _back(name, done + (f', {n} left out' if n else ''), left)
+    if not left:
+        return _back(name, done)
+    return _back(name, f'{done}, {len(left)} left out', rs.put_pending(LEFT_OUT, json.dumps(left)))
 
 
+@router.get('/rules/template.csv')
 @router.get('/rules/example.csv')
-def rules_example_csv() -> Response:
-    """Download the example rules file (CSV)."""
+def rules_template_csv() -> Response:
+    """The columns of the template as a CSV file."""
     return Response(
-        mr.example_csv(),
+        rules_excel.template_csv(_groups()),
         media_type='text/csv',
-        headers={'Content-Disposition': 'attachment; filename="my-rules-example.csv"'},
+        headers={'Content-Disposition': 'attachment; filename="rules-template.csv"'},
     )
 
 
+@router.get('/rules/template.xlsx')
 @router.get('/rules/example.xlsx')
-def rules_example_xlsx() -> Response:
-    """Download the example rules file (Excel)."""
+def rules_template_xlsx() -> Response:
+    """The template for rules, with a column for every machine group of the log sources."""
+    levels = common.templates.env.globals['levels'].detection
     return Response(
-        mr.example_xlsx(),
+        rules_excel.template(_groups(), levels),
         media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        headers={'Content-Disposition': 'attachment; filename="my-rules-example.xlsx"'},
+        headers={'Content-Disposition': 'attachment; filename="rules-template.xlsx"'},
     )
 
 

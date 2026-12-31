@@ -536,3 +536,4 @@ html.js .k table.results tr.line { cursor:pointer; } html.js .k table.results tr
 .k .plugin-page .note > div { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; } .k .plugin-page .note > div > * { margin:0; }
 /* the filters of the page Techniques: each name above its field, so that all fields stand on one line */
 .k #filter { align-items:flex-end; } .k #filter label { display:grid; gap:4px; } .k #filter .find { width:220px; }
+.k #ask-groups tr.missing > td:first-child { box-shadow:inset 4px 0 0 var(--warn); padding-left:12px; } .k #ask-groups .bad { margin:6px 0 0; color:var(--warn); font-weight:600; } .k #ask-groups details ul { margin:6px 0 0; padding-left:18px; }

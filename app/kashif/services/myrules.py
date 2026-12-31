@@ -32,6 +32,7 @@ COLUMNS = ['name', 'system', 'techniques', 'score', 'note', 'applies_to']
 LOOKS = 'looks_for'  # optional: the search or query of the rule, or a note on what it looks for. It stays on this machine (in_run)
 MAX_LOOKS = 32_000  # characters; a cell of Excel holds 32,767
 OLD_IDS = '_old_ids'  # IDs of a row that ATT&CK replaced, and the user took the new ones
+RUNS = '_runs'  # {machine group: what its column says} of a row of the template
 ROW = '_row'  # the number of a row in its file, beside its cells
 SYSTEMS = ('EDR', 'Microsoft Sentinel', 'QRadar', 'SIEM', 'Splunk')  # known before the user has any rule
 REQUIRED_COLUMNS = ['name', 'techniques', 'score']
@@ -50,31 +51,10 @@ TOOL, GROUPS = (
     'machine groups',
 )  # the columns for `system` and `applies_to` in Excel and CSV files; the older names still upload
 LOOKS_HEAD = 'looks for'
-EXAMPLE_COLUMNS = [*COLUMNS, 'ways', LOOKS]
+RUNS_ON = 'Runs on: '  # the start of a column for one machine group; its cells say “yes”
+TABLE_COLUMNS = [*COLUMNS, 'ways', LOOKS]
 LEFT_WHY, LEFT_ROW = 'why it was left out', 'row in your file'  # columns of left_out_xlsx()
-EXAMPLE_HEAD = [{'system': TOOL, 'applies_to': GROUPS, LOOKS: LOOKS_HEAD}.get(c, c) for c in EXAMPLE_COLUMNS]
-EXAMPLE_ROWS = [
-    {
-        'name': 'Office app spawning a command shell',
-        'system': 'EDR',
-        'techniques': 'T1204.002',
-        'score': '2',
-        'note': 'Parent process is an Office application',
-        'applies_to': 'workstations',
-        'ways': 'Open malicious file/attachment',
-        LOOKS: 'parent.name IN (winword.exe, excel.exe) AND process.name IN (cmd.exe, powershell.exe)',
-    },
-    {
-        'name': 'Phishing URL clicked',
-        'system': 'SIEM',
-        'techniques': 'T1566.002 T1204.001',
-        'score': '1',
-        'note': 'Proxy log matched with a threat-intel list',
-        'applies_to': 'all',
-        'ways': 'T1204.001: Open malicious link and download payload',
-        LOOKS: 'A user opens a link from a mail, and the proxy knows the address as phishing',
-    },
-]
+TABLE_HEAD = [{'system': TOOL, 'applies_to': GROUPS, LOOKS: LOOKS_HEAD}.get(c, c) for c in TABLE_COLUMNS]
 
 
 def empty_doc() -> dict:
@@ -159,8 +139,8 @@ def check(row: Mapping, att: Attack, where: str = '') -> tuple[dict, list[str]]:
             errors.append(f"{p}'{t}' is not a technique ID. Use the format T1234 or T1234.001.")
         elif t not in att.techniques:
             errors.append(p + att.why_not(t))
-    raw_to = row.get('applies_to')  # a list has whole names ("Windows servers"); a cell of a table is split
-    names = raw_to if isinstance(raw_to, list | tuple) else re.split(r'[\s,;|]+', str(raw_to or ''))
+    raw_to = row.get('applies_to')  # a list has whole names; a cell of a table can hold several, never split at a space
+    names = raw_to if isinstance(raw_to, list | tuple) else re.split(r'[,;|\n]', str(raw_to or ''))
     applies = [n for x in names if (n := ' '.join(str(x).split()))]
     applies = ['all'] if not applies or 'all' in [a.lower() for a in applies] else list(dict.fromkeys(applies))
     raw = str(row.get('score') if row.get('score') is not None else '').strip()
@@ -350,7 +330,7 @@ LOOKS_WORDS = (
 
 
 def _norm_head(h: object) -> str:
-    h = str(h or '').strip().lower().replace('_', ' ')
+    h = str(h or '').strip().lower().replace('_', ' ').removesuffix(' (optional)')
     aliases = {
         'applies to': 'applies_to',
         GROUPS: 'applies_to',
@@ -397,11 +377,14 @@ def _rows_from_table(table: list[list]) -> tuple[list[dict], list[str]]:
     head = [_norm_head(h) for h in table[0]]
     if 'name' not in head or 'techniques' not in head or 'score' not in head:
         return [], [
-            'The first row must be the column names: name, tool, techniques, score, note (and optionally machine groups, ways, looks for) '
-            f'(found: {_seen(table[0])}). '
-            'Download the example file and copy its first row.'
+            f'The first row must be the column names: Name, Techniques, Score and the others of the template (found: {_seen(table[0])}). '
+            'Download the template and fill it in.'
         ]
     rows = []
+    start = RUNS_ON.strip().lower()
+    runs_on = [
+        (i, n[len(start) :].strip()) for i, h in enumerate(table[0]) if (n := str(h).strip()).lower().startswith(start)
+    ]
     have = head.index('have') if 'have' in head else None  # a use-case checklist: only the ticked rows are rules
     for number, line in zip(numbers[1:], table[1:], strict=True):
         if have is not None and str(line[have] if have < len(line) else '').strip().lower() not in HAVE_YES:
@@ -411,6 +394,8 @@ def _rows_from_table(table: list[list]) -> tuple[list[dict], list[str]]:
         looks = (
             {LOOKS: '\n'.join(x for x in texts if x.strip())} if texts else {}
         )  # a file can have a search and a query
+        if runs_on:
+            cells[RUNS] = {g: str(line[i] if i < len(line) else '').strip() for i, g in runs_on}
         rows.append({**cells, **looks, ROW: number})
     if have is not None and not rows:
         return [], ['No row has "yes" in the "have it" column, so there is nothing to add.']
@@ -534,15 +519,6 @@ def _col_index(col: str) -> int:
     return n - 1
 
 
-def _col_name(i: int) -> str:
-    s = ''
-    i += 1
-    while i:
-        i, r = divmod(i - 1, 26)
-        s = chr(65 + r) + s
-    return s
-
-
 def raw_table(filename: str | None, data: bytes) -> list[list]:
     """The uploaded sheet as rows of cells ([] when it is not a readable CSV or .xlsx)."""
     fn = (filename or '').lower()
@@ -601,7 +577,9 @@ def parse_upload(filename: str | None, data: bytes) -> tuple[list[dict], list[st
             ]
         if len(listed) > MAX_ROWS:
             return [], [TOO_MANY]
-        return [dict(r) for r in listed], []
+        # one name in the place of the list is one name, also with a comma in it
+        whole = lambda x: [x] if isinstance(x, str) and x.strip() else x
+        return [{**r, 'applies_to': whole(r.get('applies_to'))} for r in listed], []
     try:
         return _rows_from_table(_csv_table(text))
     except TableError as e:
@@ -639,70 +617,24 @@ def left_out_xlsx(rows: list[dict]) -> bytes:
     buf = io.BytesIO()
     book = xlsxwriter.Workbook(buf, {'in_memory': True, 'strings_to_formulas': False, 'strings_to_urls': False})
     sheet = book.add_worksheet('Left out')
-    bold = book.add_format({'bold': True, 'bg_color': '#E8EEF4', 'border': 1, 'valign': 'top'})
+    bold = book.add_format({'bold': True, 'bg_color': '#E8EEF4', 'border': 1, 'text_wrap': True, 'valign': 'top'})
     wrap = book.add_format({'text_wrap': True, 'valign': 'top'})
-    sheet.write_row(0, 0, [*EXAMPLE_HEAD, LEFT_WHY, LEFT_ROW], bold)
-    for i, r in enumerate(rows, 1):
-        for c, k in enumerate([*EXAMPLE_COLUMNS, 'why', 'row']):
-            v = r.get(k)
+    groups = list(dict.fromkeys(g for r in rows for g in r.get(RUNS) or {}))
+    columns = [
+        (h, w, lambda r, k=k: r.get(k))
+        for h, k, w in zip(TABLE_HEAD, TABLE_COLUMNS, (44, 20, 24, 7, 30, 18, 40, 60), strict=True)
+        if k != 'applies_to' or not groups or any(r.get(k) for r in rows)
+    ]
+    # a row of the template keeps its columns: a row with nothing marked must not come back as “all”
+    columns += [(RUNS_ON + g, 17, lambda r, g=g: (r.get(RUNS) or {}).get(g)) for g in groups]
+    columns += [(LEFT_WHY, 70, lambda r: r.get('why')), (LEFT_ROW, 12, lambda r: r.get('row'))]
+    for c, (head, width, of) in enumerate(columns):
+        sheet.write_string(0, c, head, bold)
+        sheet.set_column(c, c, width)
+        for i, r in enumerate(rows, 1):
+            v = of(r)
             text = ', '.join(map(str, v)) if isinstance(v, list | tuple) else '' if v is None else str(v)
             sheet.write_string(i, c, text, wrap)
-    for c, width in enumerate((44, 20, 24, 7, 30, 18, 40, 60, 70, 12)):
-        sheet.set_column(c, c, width)
     sheet.freeze_panes(1, 0)
     book.close()
-    return buf.getvalue()
-
-
-# ------------------------------------------------------------------ example files
-def example_csv() -> str:
-    """An example rules file as CSV text."""
-    buf = io.StringIO()
-    w = csv.writer(buf, lineterminator='\n')
-    w.writerows([EXAMPLE_HEAD, *([r[c] for c in EXAMPLE_COLUMNS] for r in EXAMPLE_ROWS)])
-    return buf.getvalue()
-
-
-def example_xlsx() -> bytes:
-    """A minimal .xlsx with the same columns (inline strings; opens in Excel and LibreOffice)."""
-    from xml.sax.saxutils import escape
-
-    rows = [EXAMPLE_HEAD] + [[r[c] for c in EXAMPLE_COLUMNS] for r in EXAMPLE_ROWS]
-    xml_rows = []
-    for i, row in enumerate(rows, 1):
-        cells = ''.join(
-            f'<c r="{_col_name(j)}{i}" t="inlineStr"><is><t>{escape(str(v))}</t></is></c>' for j, v in enumerate(row)
-        )
-        xml_rows.append(f'<row r="{i}">{cells}</row>')
-    sheet = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f'<sheetData>{"".join(xml_rows)}</sheetData></worksheet>'
-    )
-    files = {
-        '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-        '<Default Extension="xml" ContentType="application/xml"/>'
-        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        '</Types>',
-        '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-        '</Relationships>',
-        'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets><sheet name="My rules" sheetId="1" r:id="rId1"/></sheets></workbook>',
-        'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        '</Relationships>',
-        'xl/worksheets/sheet1.xml': sheet,
-    }
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
-        for n, c in files.items():
-            z.writestr(n, c)
     return buf.getvalue()

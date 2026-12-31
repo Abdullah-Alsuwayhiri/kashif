@@ -4,6 +4,23 @@ All notable changes to Kashif are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] – 2026-12-31
+
+The short version is in the [release notes](release-notes-1.2.1.md).
+
+### Fixed
+
+- **Machine groups in a file of rules were cut at spaces.** "linux servers" became "linux" and "servers" without a warning, and the rule counted for the wrong machines. A name is now never cut
+  at a space. This was in every version since 1.0.0.
+- A log-source file with an empty list `systems` showed "Traceback (most recent call last)". It now says that the file has no machine groups.
+
+### New
+
+- **Template for rules**, in place of the example files: a column for every machine group of the log sources, lists for *yes* and for the score, and a sheet with help. The old addresses
+  `/rules/example.xlsx` and `/rules/example.csv` give the template.
+- **The check page asks** when a file names a machine group that no log source has, or when a row of the template has nothing marked. Nothing is saved before the answer.
+- **Rules** says how many saved rules have a machine group that is not in any log sources, and shows them. It changes nothing by itself.
+
 ## [1.2.0] – 2026-12-30
 
 The short version is in the [release notes](release-notes-1.2.0.md).

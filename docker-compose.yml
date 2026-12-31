@@ -9,7 +9,7 @@ name: kashif
 
 services:
   kashif:
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:${KASHIF_VERSION:-1.2.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:${KASHIF_VERSION:-1.2.1}
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       DETTECT_EDITOR_PORT: ${DETTECT_EDITOR_PORT:-8080}
@@ -27,13 +27,13 @@ services:
   pdf:
     # Server-side PDF of reports (headless Chromium). Internal network only, no published port.
     profiles: [full]
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:pdf-${KASHIF_VERSION:-1.2.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:pdf-${KASHIF_VERSION:-1.2.1}
     restart: unless-stopped
 
   navigator:
     # Official ATT&CK Navigator 5.3.2 (unmodified), offline on ATT&CK 18.1.
     profiles: [full]
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:navigator-${KASHIF_VERSION:-1.2.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:navigator-${KASHIF_VERSION:-1.2.1}
     ports:
       - "${KASHIF_BIND:-127.0.0.1}:${NAVIGATOR_PORT:-4200}:4200"
     restart: unless-stopped
@@ -41,7 +41,7 @@ services:
   dettect:
     # Official DeTT&CT 2.2.0 Editor (unmodified files, served offline).
     profiles: [full]
-    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:dettect-${KASHIF_VERSION:-1.2.0}
+    image: ${KASHIF_IMAGE:-ghcr.io/abdullah-alsuwayhiri/kashif}:dettect-${KASHIF_VERSION:-1.2.1}
     ports:
       - "${KASHIF_BIND:-127.0.0.1}:${DETTECT_EDITOR_PORT:-8080}:8080"
     restart: unless-stopped

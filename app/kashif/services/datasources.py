@@ -267,6 +267,9 @@ def validate_import(text: str, catalogue: 'Catalogue') -> tuple[dict | None, lis
         )
     if doc.get('domain', DOMAIN) != DOMAIN:
         errors.append(f"Domain is '{doc.get('domain')}'; Kashif works with enterprise-attack only.")
+    systems = doc.get('systems')
+    if not isinstance(systems, list) or not systems:
+        errors.append('The file has no machine groups: the list “systems” is empty. Add at least one.')
     dss = doc.get('data_sources')
     if not isinstance(dss, list) or not dss:
         errors.append('The file has no data sources.')

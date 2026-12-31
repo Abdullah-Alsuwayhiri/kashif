@@ -14,14 +14,26 @@
   <label>File (Excel or CSV){{ g.file('.xlsx,.csv,.yaml,.yml') }}</label>
   <div class="wizard-nav"><a class="ghost" href="/rules?set={{ set_name }}">Back</a><button class="go" type="submit">Check file</button></div>
 </form>
-<p>Example: <a href="/rules/example.xlsx" id="ex-xlsx">Excel</a> · <a href="/rules/example.csv" id="ex-csv">CSV</a> · List of ways: <a href="/rules/ways?set={{ set_name }}">Ways</a></p>
+{% if not groups %}<p id="no-groups">No machine groups yet. Add them in <a href="/datasources">Log sources</a></p>{% endif %}
+<p>Template: <a href="/rules/template.xlsx" id="ex-xlsx">Excel</a> · <a href="/rules/template.csv" id="ex-csv">CSV</a> · List of ways: <a href="/rules/ways?set={{ set_name }}">Ways</a></p>
 {% else %}
 {% set n_old = preview|selectattr('replaces')|list|length %}
 {{ p.figures([{'value': preview|length - n_old - bad, 'label': 'New'}, {'value': n_old, 'label': 'Updated'}, {'value': bad, 'label': 'With errors'}] if not bad else [{'value': preview|length, 'label': 'Rows'}]) }}
-<p{% if token and not bad %} role="status"{% endif %}>Not saved yet</p>
+<p{% if save and not bad %} role="status"{% endif %}>Not saved yet</p>
 {% if bad %}<div class="box error" role="alert" id="upload-problems"><strong>Rows with errors: {{ bad }}</strong>{% if dup %} · same rule more than once: {{ dup }}{% endif %}{% if left_token %} <a class="ghost" id="left-out" href="/rules/upload/left-out/{{ left_token }}.xlsx">Download as Excel</a>{% endif %}</div>{% endif %}
-{% set long = token and not bad and preview|length > 15 %}{% if long %}<details class="secondary"><summary>Show rows ({{ preview|length }})</summary>{% endif %}<table id="preview"><thead><tr><th>Rule</th><th>Tool</th><th>Machine groups</th><th>Techniques</th>{% if ways_column %}<th>Ways</th>{% endif %}<th>Score</th><th>Note</th>{% if looks_column %}<th>Search</th>{% endif %}<th>Result</th></tr></thead><tbody>
-{% for p in preview %}<tr class="{{ 'removed' if p.errors }}"><td>{{ p.rule.name }}</td><td>{{ p.rule.system }}</td><td class="small">{{ (p.rule.applies_to or ['all'])|join(', ') }}</td>
+{% if questions %}<section id="ask-groups"><h2>Which machine groups?</h2>
+{% set add %}<a href="/datasources" target="_blank" rel="noopener" id="add-group">Log sources</a>{% endset %}
+{% set again %}<noscript> <button class="ghost" type="submit" form="save-form" formaction="/rules/upload/{{ token }}/groups?{{ into }}">Update this list</button></noscript>{% endset %}
+{% if no_groups %}<p id="groups-first">No machine groups yet. Add them in {{ add }} first. This file waits here.{{ again }}</p>
+{% else %}<p>A group is missing? Add it in {{ add }}.{{ again }}</p>{% endif %}
+{% set first = questions|selectattr('missing')|first %}
+{% macro group_boxes(q) %}<input type="hidden" form="save-form" name="question" value="{{ q.field }}"><div class="chips" role="group" aria-label="{{ q.name or q.rules[0][1] }}">{% for g_ in ['all'] + groups %}<label class="chip"><input type="checkbox" form="save-form" name="{{ q.field }}" value="{{ g_ }}"{% if g_ in q.ticked %} checked{% endif %}{% if loop.first and first and first.field == q.field %} autofocus{% endif %}> {{ g_ }}</label>{% endfor %}</div>{% if q.missing and not no_groups %}<p class="bad" role="alert">Pick at least one</p>{% endif %}{% endmacro %}
+{% macro ask(id, heads, asked) %}{% if asked %}<div class="tw"><table class="stack" id="{{ id }}"><thead><tr>{% for h in heads %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for q in asked %}<tr{% if q.missing and not no_groups %} class="missing"{% endif %}>{{ caller(q) }}{% if not (no_groups and q.name) %}<td data-head="Runs on">{{ group_boxes(q) }}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>{% endif %}{% endmacro %}
+{% call(q) ask('ask-names', ['Not in any log sources', 'Rules'] + ([] if no_groups else ['Runs on']), questions|selectattr('name')|list) %}<td data-head="Not in any log sources"><b>{{ q.name }}</b></td><td data-head="Rules"><details><summary>{{ q.rules|length|many('rule') }}</summary><ul>{% for n, rule in q.rules %}<li>{{ rule }} <span class="muted">row {{ n }}</span></li>{% endfor %}</ul></details></td>{% endcall %}
+{% call(q) ask('ask-rows', ['No machine group marked', 'Row', 'Runs on'], questions|rejectattr('name')|list) %}<td data-head="No machine group marked"><b>{{ q.rules[0][1] }}</b></td><td data-head="Row">{{ q.rules[0][0] }}</td>{% endcall %}
+</section><h2>Rules in the file</h2>{% endif %}
+{% set long = save and not bad and preview|length > 15 %}{% if long %}<details class="secondary"><summary>Show rows ({{ preview|length }})</summary>{% endif %}<table id="preview"><thead><tr><th>Rule</th><th>Tool</th><th>Machine groups</th><th>Techniques</th>{% if ways_column %}<th>Ways</th>{% endif %}<th>Score</th><th>Note</th>{% if looks_column %}<th>Search</th>{% endif %}<th>Result</th></tr></thead><tbody>
+{% for p in preview %}<tr class="{{ 'removed' if p.errors }}"><td>{{ p.rule.name }}</td><td>{{ p.rule.system }}</td><td class="small">{% if p.unmarked %}?{% else %}{{ (p.rule.applies_to or ['all'])|join(', ') }}{% endif %}</td>
   <td>{% for t in p.rule.techniques %}<code title="{{ att.techniques.get(t, {}).get('name', 'unknown') }}">{{ t }}</code> {% endfor %}</td>
   {% if ways_column %}<td class="small">{% for t, names in p.detects.items() if names %}<div><code>{{ t }}</code> {{ names|join('; ') }}</div>{% else %}{% if p.typed %}{{ p.typed }}{% elif p.replaces %}no change{% else %}{{ words.NOT_ANSWERED.label }}{% endif %}{% endfor %}</td>{% endif %}
   <td>{{ p.rule.score if p.rule.score is not none else '?' }}</td><td class="small">{{ p.rule.note }}</td>{% if looks_column %}<td class="small cut">{{ (p.rule.looks_for or '')|truncate(120) }}</td>{% endif %}
@@ -29,10 +41,10 @@
 </tbody></table>{% if long %}</details>{% endif %}
 {% if ways_n %}<div class="box info" id="upload-ways">Ways in the file: {{ ways_n|many('technique') }}</div>{% endif %}
 {% if gone %}<div class="box warn" id="register-removals"><strong>Rules that will be removed: {{ gone|length }}</strong> (listed in the file, not marked “yes”): {% for r in gone %}{{ r.name }}{{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}
-{% if ids_token %}<form method="post" action="/rules/upload/{{ ids_token }}/new-ids?{{ into }}" id="new-ids" class="box info">Rows with an ID that ATT&amp;CK replaced: {{ old_ids }}
+{% if old_ids %}<form method="post" action="/rules/upload/{{ token }}/new-ids?{{ into }}" id="new-ids" class="box info">Rows with an ID that ATT&amp;CK replaced: {{ old_ids }}
   <button class="ghost" type="submit">Use new IDs</button></form>{% endif %}
 <div class="wizard-nav upload-foot"><a class="ghost" href="/rules/upload?{{ into }}">Choose another file</a>
-{% if token %}<form method="post" action="/rules/upload/{{ token }}?{{ into }}">{% if bad %}<button class="go" type="submit" id="rules-partly">Save without {{ bad }} row{{ bad|s }}</button>{% else %}<button class="go" type="submit" id="rules-confirm">Save {{ preview|length|many('rule') }}</button>{% endif %}</form>{% endif %}</div>
+{% if save %}<form method="post" action="/rules/upload/{{ token }}?{{ into }}" id="save-form">{% if no_groups %}{% elif bad %}<button class="go" type="submit" id="rules-partly">Save without {{ bad }} row{{ bad|s }}</button>{% else %}<button class="go" type="submit" id="rules-confirm">Save {{ preview|length|many('rule') }}</button>{% endif %}</form>{% endif %}</div>
 {% endif %}
 {% endblock %}
 {% block scripts %}<script>
@@ -41,4 +53,15 @@
   const fit = () => { const on = pick.value === '+new'; box.hidden = !on; box.querySelector('input').required = on; };
   pick.addEventListener('change', () => { fit(); if (!box.hidden) box.querySelector('input').focus(); }); fit();
 })();
+{% if preview and save %}(function () {
+  // the page has an address of its own, and shows a new machine group when you come back from the log sources; ticks stay
+  const here = '/rules/upload/{{ token }}', q = '?{{ into|safe }}', form = document.getElementById('save-form'), add = document.getElementById('add-group');
+  history.replaceState(null, '', here + q);
+  if (!add) return;
+  let away = false; const again = () => { away = false; form.action = here + '/groups' + q; form.submit(); };
+  add.addEventListener('click', () => { away = true; });
+  const back = () => { if (away && !document.hidden) again(); };
+  document.addEventListener('visibilitychange', back); addEventListener('focus', back);
+  addEventListener('pageshow', (e) => { if (e.persisted) again(); });
+})();{% endif %}
 </script>{% endblock %}

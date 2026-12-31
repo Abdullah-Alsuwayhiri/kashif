@@ -73,9 +73,6 @@ def test_the_column_is_optional_and_an_old_file_keeps_the_text(client):
     assert saved() == {'A': 'one\ntwo', 'B': None}
     page = upload(client, f'name,tool,techniques,score,looks for\nA,SIEM,{T},2,{"x" * 32_001}\n')
     assert 'is longer than 32,000 characters' in page.text and saved()['A'] == 'one\ntwo'
-    for text in (mr.example_csv().encode(), mr.example_xlsx()):
-        rows, errors = mr.parse_upload('x.csv' if text[:2] != b'PK' else 'x.xlsx', text)
-        assert not errors and all(r['looks_for'] for r in rows)
 
 
 @pytest.mark.parametrize(

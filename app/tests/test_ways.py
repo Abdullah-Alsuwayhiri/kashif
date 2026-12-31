@@ -607,8 +607,6 @@ def test_a_rules_file_can_have_a_column_for_ways(client):
     for cell, says in (('typo', 'is not a way of'), (f'T1047: {ns[1]}', 'does not have this technique')):
         r = rules_file(client, ['PS', 'SIEM', T, 2, '', cell])
         assert r.status_code == 422 and 'Row 2' in r.text and says in r.text and '/rules/upload/' + 'a' not in r.text
-    r = client.post('/rules/upload', files={'file': ('example.csv', client.get('/rules/example.csv').content)})
-    assert r.status_code == 200 and 'Open malicious file/attachment' in r.text
 
 
 def test_a_technique_mitre_lists_no_way_for_is_not_unfinished(client):

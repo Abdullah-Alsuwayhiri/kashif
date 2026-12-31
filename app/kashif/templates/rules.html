@@ -44,6 +44,7 @@
 {% if rules or (this and this.sample) %}<p class="actions" id="rules-actions"><a class="go" href="/rules/add?set={{ set_q }}" id="rules-add">Add rule</a> <a class="ghost" href="/rules/upload?set={{ set_q }}" id="rules-upload">Upload rules</a>
 {% if n_open %}<span id="rules-questions"><a class="ghost" id="next-go" href="/rules/start?set={{ set_q }}">Review ways ({{ n_open }})</a>{% if last_open and last_open < n_open %} <a class="ghost" id="next-threat" href="/rules/review?set={{ set_q }}&amp;threat=a:{{ last.id }}">Review ways for {{ last.title }} ({{ last_open }})</a>{% endif %}</span>{% endif %}</p>{% endif %}
 
+{% if n_unknown %}<p id="unknown-groups">Rules with a machine group that is not in any log sources: {% if ask.tab == 'groups' %}<b>{{ n_unknown }}</b> <a href="{{ link(tab='', page='') }}">Show all rules</a>{% else %}<a href="/rules?set={{ set_q }}&amp;tab=groups"><b>{{ n_unknown }}</b></a>{% endif %}</p>{% endif %}
 {% set names = {'': 'All', 'open': words.NOT_ANSWERED.label, 'owner': words.WAITING.label, 'records': words.RECORDS.label, 'cannot': words.CANNOT.label} %}
 <nav class="tabs" id="rules-tabs" aria-label="Which rules">{% for k, text in names.items() if rules or not k %}<a href="{{ link(tab=k, page='') }}"{% if k == ask.tab %} aria-current="page"{% endif %} data-tab="{{ k }}">{{ text }}{% if k != 'cannot' or cannot.ids is not none %} {{ p.num(tabs[k]) }}{% endif %}</a>{% endfor %}
   <a href="/sigma?set={{ set_q }}" id="rules-published">Published rules</a></nav>
@@ -66,7 +67,7 @@
 {% for r in shown %}<tr id="rule-{{ r._i }}"><td data-head="Rule"><div><b>{{ r.name }}</b>{% if r._sample %} {{ p.tag('sample') }}{% endif %}{% if r.note %}<small>{{ r.note }}</small>{% endif %}</div></td>
   <td data-head="Tool"><div>{{ r.system or '–' }}</div></td>
   <td data-head="Techniques"><div>{% for t in r.techniques %}<div><span class="id">{{ t }}</span> {{ att.name(t) }}</div>{% endfor %}{% for t, text in r._why or [] %}<small class="cannot-why">{% if r.techniques|length > 1 %}{{ t }}: {% endif %}{{ text }}</small>{% endfor %}</div></td>
-  <td data-head="Machine groups" class="applies-col"><div>{{ (r.applies_to or ['all'])|join(', ') }}</div></td>
+  <td data-head="Machine groups" class="applies-col"><div>{{ (r.applies_to or ['all'])|join(', ') }}{% if ask.tab == 'groups' %}<small>not in any log sources: {{ r._unknown|join(', ') }}</small>{% endif %}</div></td>
   <td data-head="{{ words.RULE_SCORE.label }}"><div>{% if r.score is none or r.score < 0 %}{{ p.pips(none) }}<span>{{ words.NO_SCORE }}</span>{% else %}<span class="nowrap">{{ p.pips(r.score) }}<span class="num" data-k="rule_score" data-t="{{ r.name }}">{{ r.score }}</span> {{ levels.detection[r.score] }}</span>{% if r.score == 0 %}<small>{{ words.RECORDS.label|lower }}</small>{% endif %}{% endif %}</div></td>
   <td data-head="{{ words.WAYS.label }}" class="ways-col"><div>{{ rule_ways(r) }}</div></td>
   <td><div class="item-actions"><a href="/rules/{{ r._i }}/edit?set={{ set_q }}">Edit</a><details class="row-menu"><summary aria-label="More for {{ r.name }}">⋯</summary><div><form method="post" action="/rules/{{ r._i }}/duplicate?set={{ set_q }}"><button type="submit">Duplicate</button></form><a class="danger-link" href="/rules/{{ r._i }}/delete?set={{ set_q }}">Delete</a></div></details></div></td></tr>{% endfor %}

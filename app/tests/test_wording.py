@@ -79,7 +79,6 @@ def test_rule_files_with_every_older_column_name_are_read():
             'r.csv', f'name,{tool},techniques,score,{groups}\nA,SIEM,T1059,2,servers\n'.encode()
         )
         assert not errors and rows[0]['system'] == 'SIEM' and rows[0]['applies_to'] == 'servers', tool
-    assert myrules.example_csv().splitlines()[0] == 'name,tool,techniques,score,note,machine groups,ways,looks for'
 
 
 def test_a_waiting_page_does_not_promise_another_speed_than_it_has():

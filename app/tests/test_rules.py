@@ -9,6 +9,7 @@ from ruamel.yaml import YAML
 
 from kashif.engine.attack import attack
 from kashif.services import myrules as mr
+from tests import lab
 from tests.conftest import CORE, SAMPLES
 from tests.formparse import as_dict, form_fields
 from tests.shown import said
@@ -93,6 +94,9 @@ def test_add_rejects_unknown_revoked_and_bad_score(client, data_dir):
 
 
 def test_upload_sample_csv_preview_then_save(client, data_dir):
+    lab.add_logs(
+        client, groups=[('workstations', ['Windows']), ('servers', ['Linux'])]
+    )  # a rule runs on a group of the log sources
     data = open(RULES_CSV, 'rb').read()
     r, t = upload(client, 'sample-rules-email.csv', data)
     assert r.status_code == 200, t[-1500:]
@@ -153,10 +157,11 @@ def test_the_correct_rows_can_be_saved_without_the_wrong_ones(client, data_dir):
     done = confirm(client, r.text)
     assert done.status_code == 303 and [x['name'] for x in saved_rules(data_dir)] == ['Good', 'Also good']
     after = text(client.get(done.headers['location']))
-    assert '2 added, 0 updated, 3 left out' in after and 'Rows with errors left out' in after and link in after
+    assert '2 added, 0 updated, 3 left out' in after and 'Rows with errors left out' in after
+    assert client.get(re.search(r'/rules/upload/left-out/[0-9a-f]{16}\.xlsx', after)[0]).status_code == 200
     book = client.get(link).content
     head, *left = mr.xlsx_table(book)
-    assert head == [*mr.EXAMPLE_HEAD, 'why it was left out', 'row in your file']
+    assert head == [*mr.TABLE_HEAD, 'why it was left out', 'row in your file']
     assert [(x[0], x[9]) for x in left] == [('Bad', '3'), ('Twice', '4'), ('Twice', '5')]
     assert (
         left[0][2:5] == ['T1566 X1', '9', '=1+1']
@@ -202,21 +207,6 @@ def test_row_numbers_are_those_of_excel(client):
         sheet.write_row(i, 0, line)
     book.close()
     assert "Row 7: 'NOTHING' is not a technique ID" in upload(client, 'gaps.xlsx', buf.getvalue())[1]
-
-
-def test_example_files_parse_back(client):
-    csv_ = client.get('/rules/example.csv')
-    xl = client.get('/rules/example.xlsx')
-    assert csv_.status_code == xl.status_code == 200 and xl.content[:2] == b'PK'
-    att = attack(CORE)
-    for name, data in (('e.csv', csv_.content), ('e.xlsx', xl.content)):
-        rows, errors = mr.parse_upload(name, data)
-        assert not errors
-        checked = mr.validate_rows(rows, att)
-        assert [e for _, e in checked] == [[], []]
-        assert [r for r, _ in checked] == [mr.check(r, att)[0] for r in mr.EXAMPLE_ROWS]
-    r, t = upload(client, 'e.xlsx', xl.content)
-    assert r.status_code == 200 and new_rows(r) == 2
 
 
 def test_prefill_highest_score_and_labels():
@@ -273,7 +263,7 @@ def test_where_the_rule_runs_is_the_name_of_the_field_and_the_column(client):
     """ "system" is only a group of machines; files with the old column name still upload."""
     form, page, up = (text(client.get(u)) for u in ('/rules/add', '/rules', '/rules/upload'))
     assert '<label>Tool (optional)<input name="system"' in form
-    assert client.get('/rules/example.csv').text.startswith('name,tool,techniques,score')
+    assert 'Tool (optional)' in client.get('/rules/example.csv').text
     assert 'System' not in page + up
     for i, head in enumerate(('system', 'where the rule runs', 'Where it runs', 'tool')):
         r, t = upload(client, 'r.csv', f'name,{head},techniques,score\nR{i},EDR,T1566.001,2\n'.encode())

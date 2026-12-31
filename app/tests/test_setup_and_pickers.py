@@ -142,8 +142,8 @@ def test_i_rules_applies_to_does_not_raise_all_systems():
     # CSV without the column still works; with it, it is read
     rows, err = mr.parse_upload('a.csv', b'name,techniques,score\nA,T1204,1\n')
     assert not err and mr.check(rows[0], att)[0]['applies_to'] == ['all']
-    rows, err = mr.parse_upload('a.csv', b'name,techniques,score,applies to\nA,T1204,1,servers workstations\n')
-    assert mr.check(rows[0], att)[0]['applies_to'] == ['servers', 'workstations']
+    rows, err = mr.parse_upload('a.csv', b'name,techniques,score,applies to\nA,T1204,1,"linux servers, workstations"\n')
+    assert mr.check(rows[0], att)[0]['applies_to'] == ['linux servers', 'workstations']
 
 
 def test_j_report_sentences_say_log_sources():

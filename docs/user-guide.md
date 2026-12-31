@@ -94,8 +94,12 @@ The detection rules of the SIEM, the EDR or the mail gateway: name, tool, techni
 - **Machine groups**: *all*, or some of them.
 - **Search or note** (optional): it stays on this machine. It is never in a report, in a layer or in a DeTT&CT file.
 
-**Upload rules** takes Excel or CSV, one rule for each row. Columns: `name, tool, techniques, score, note, machine groups`, and optional `looks for` and `ways`. Every row and every error is
-shown before anything is saved. Rows with errors can be left out and downloaded with the reason.
+**Upload rules** takes Excel or CSV, one rule for each row. **Template** has a column for every machine group of your log sources: pick *yes* under the groups on which the rule runs. Every
+row and every error is shown before anything is saved. Rows with errors can be left out and downloaded with the reason.
+
+- Machine groups are defined in the **log sources** only. Add them there first, then download the template.
+- A name in the file that no log source has: Kashif asks once which groups it means, for all its rules. It never cuts or guesses a name.
+- Files with one column *machine groups* still work. Separate several groups with a comma, a semicolon, "|" or a new line. An empty cell means *all*.
 
 ### Ways
 

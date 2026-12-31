@@ -113,11 +113,11 @@ Docker Desktop needs a paid subscription in larger companies (more than 250 empl
 
 ```bash
 # Linux
-curl -fsSLO https://github.com/abdullah-alsuwayhiri/kashif/releases/download/v1.2.0/docker-compose.yml
+curl -fsSLO https://github.com/abdullah-alsuwayhiri/kashif/releases/download/v1.2.1/docker-compose.yml
 ```
 ```powershell
 # Windows PowerShell
-curl.exe -fsSLO https://github.com/abdullah-alsuwayhiri/kashif/releases/download/v1.2.0/docker-compose.yml
+curl.exe -fsSLO https://github.com/abdullah-alsuwayhiri/kashif/releases/download/v1.2.1/docker-compose.yml
 ```
 
 **Option 1 – Use it on this machine** (Linux and Windows):
@@ -231,7 +231,7 @@ On Linux, ports published by Docker bypass UFW rules: restrict access in the `DO
 | [FAQ](docs/faq.md) | Common questions |
 | [Offline install](docs/offline-install.md) | Isolated networks |
 | [Plugins](docs/PLUGINS.md) | Add your own rules, or a report of your own |
-| [Release notes](docs/release-notes-1.2.0.md) · [Known fault of 1.0.0](docs/known-issue-1.0.0.md) | What is new, and what to check after 1.0.0 |
+| [Release notes](docs/release-notes-1.2.1.md) · [Known fault of 1.0.0](docs/known-issue-1.0.0.md) | What is new, and what to check after 1.0.0 |
 | [Contributing](docs/CONTRIBUTING.md) · [Security](docs/SECURITY.md) · [Changelog](docs/CHANGELOG.md) | |
 
 ## Credits and licence

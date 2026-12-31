@@ -128,6 +128,7 @@ def test_no_colour_value_outside_the_block():
         'services/myrules.py',
         'services/ways_excel.py',
         'services/logs_excel.py',
+        'services/rules_excel.py',
     }:  # they write Excel files
         text = split()[1] if f == 'static/kashif.css' else read(f)
         text = re.sub(r'href="#[^"]*"|\(\'#\w+\'', '', text)
